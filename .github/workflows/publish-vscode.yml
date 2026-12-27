@@ -1,7 +1,9 @@
-# The Marketplace trusts this file by its name (Trusted Publishing, on the
-# publisher's page), so there is no token. Renaming it stops publishing
-# until the name is changed there too.
-name: Publish to the VS Code Marketplace
+# Publishes the extension to the VS Code Marketplace, and to Open VSX for the
+# editors that use that instead, like Cursor and VSCodium. Both trust this
+# file by its name (Trusted Publishing, in the publisher's settings on each),
+# so there is no token. Renaming it stops publishing until the name is changed
+# there too.
+name: Publish the VS Code extension
 
 on:
   workflow_dispatch:
@@ -61,9 +63,9 @@ jobs:
           path: ${{ runner.temp }}/splat-script.vsix
           if-no-files-found: error
 
-  # Publishes that same file. Safe to run again: a version that is already
-  # there is skipped.
-  publish:
+  # These two publish that same file, and neither waits for the other. Safe to
+  # run again: a version that is already there is skipped.
+  marketplace:
     needs: [prepare, package]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
@@ -91,3 +93,32 @@ jobs:
         run: |
           pnpm exec vsce publish --oidc --skip-duplicate --packagePath "$RUNNER_TEMP/splat-script.vsix"
           echo "Published [Splat Script](https://marketplace.visualstudio.com/items?itemName=splatlabsgames.splat-script)" >> "$GITHUB_STEP_SUMMARY"
+
+  open-vsx:
+    needs: [prepare, package]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: splat-script-vsix
+          path: ${{ runner.temp }}
+      - name: Publish
+        working-directory: packages/vscode
+        run: |
+          pnpm exec ovsx publish --trusted-publishing --skip-duplicate --packagePath "$RUNNER_TEMP/splat-script.vsix"
+          echo "Published [Splat Script](https://open-vsx.org/extension/splatlabsgames/splat-script)" >> "$GITHUB_STEP_SUMMARY"

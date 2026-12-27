@@ -39,8 +39,8 @@ back the same way.
 For maintainers. Releases are usually made on GitHub:
 
 1. Check that each package you're releasing has notes under `## Unreleased`.
-2. Go to **Actions**, then **Publish to npm** or **Publish to the VS Code
-   Marketplace**, then **Run workflow**.
+2. Go to **Actions**, then **Publish to npm** or **Publish the VS Code
+   extension**, then **Run workflow**.
 3. Pick `patch`, `minor` or `major`, and for npm the package. While a version starts
    with `0.`, use `minor` for a breaking change. `major` makes it 1.0.0.
 
@@ -49,10 +49,11 @@ To see what would happen first, tick **Dry run**.
 If publishing fails after the version was committed, use **Re-run failed
 jobs**. It publishes the same version, without raising it again.
 
-npm trusts this repository's `publish.yml` workflow, and the VS Code
-Marketplace trusts `publish-vscode.yml`, so there are no tokens to look after.
-If one of those files is renamed, change its name there too: in each package's
-settings on npm, or on the publisher's Trusted Publishing page.
+npm trusts this repository's `publish.yml` workflow. The VS Code Marketplace and
+[Open VSX](https://open-vsx.org), which editors like Cursor and VSCodium use,
+trust `publish-vscode.yml`. So there are no tokens to look after. If one of those
+files is renamed, change its name there too: in each package's settings on npm,
+or on the Trusted Publishing page of the other two.
 
 ### Publishing to npm by hand
 
