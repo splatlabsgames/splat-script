@@ -224,24 +224,24 @@ export const SPLAT_LABS_RULES: HighlightRules = {
     setting: [
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
           "step",
         ],
       ],
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|words|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|words|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
           "property",
         ],
       ],
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
           "look",
         ],
       ],
       [
-        ["(?<![\\w'-])(?:is|are)", "set"],
+        ["(?<![\\w'-])(?:is|are|=)", "set"],
         ["[ \\t]+"],
         [
           "(?:ball-and-chain|run[ \\t]+and[ \\t]+leap|lobbed[ \\t]+shot|spluttering|extra[ \\t]+fast|fireballs|lightning|slimeball|crossbow|electric|fireball|slippery|sparkles|bobbing|bubbles|pecking|ray[ \\t]+gun|charge|hearts|leaves|normal|petals|shadow|spooky|sticky|dizzy|frost|heavy|light|music|right|small|splat|sword|beam|bomb|dark|down|fast|fire|left|none|poof|slow|big|off|pop|zap|on|up)(?![\\w'-])",
@@ -250,7 +250,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       ],
       [
         [
-          "(?<![\\w'-])(?:goes[ \\t]+down[ \\t]+by|goes[ \\t]+up[ \\t]+by|starts[ \\t]+at|are|is)(?![\\w'-])",
+          "(?<![\\w'-])(?:goes[ \\t]+down[ \\t]+by|goes[ \\t]+up[ \\t]+by|starts[ \\t]+at|are|is|=)(?![\\w'-])",
           "set",
         ],
       ],

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Highlight canonical `=` assignment and symbolic comparison operators in
+  both generated grammars.
 ## 0.1.2 (2026-12-27)
 
 - Uses `@splatlabsgames/splat-script` 0.3.0, so a project with both gets one copy.

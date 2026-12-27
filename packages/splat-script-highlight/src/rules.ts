@@ -291,7 +291,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
       setting: [
         ...byRole(words.settings).map(([role, names]): WordRule => [
           [
-            `(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))${anyOf(names)}(?=${SPACE}(?:is|are)\\b)`,
+            `(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))${anyOf(names)}(?=${SPACE}(?:is|are|=)\\b)`,
             role,
           ],
         ]),
@@ -299,13 +299,13 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         ...(choices.length
           ? [
               [
-                [`${WORD_START}(?:is|are)`, "set"],
+                [`${WORD_START}(?:is|are|=)`, "set"],
                 [SPACE],
                 [anyOf(choices), "number"],
               ] satisfies WordRule,
             ]
           : []),
-        word("set", "is", "are", "goes up by", "goes down by", "starts at"),
+        word("set", "is", "are", "=", "goes up by", "goes down by", "starts at"),
         word("number", "goes up", "goes down"),
       ],
       properties: [word("property", ...properties)],

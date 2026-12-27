@@ -19,6 +19,7 @@ const chapters = fs
 export const TOUR = `# The guard by the gate
 when I start
   @count is 0
+  @score = 0
   my size is 2 blocks slowly
   patrol
   log "ready"
@@ -28,6 +29,9 @@ when I see the {Hero} within 5 blocks
     say "Stop, @name! # not a note" # a note
   else if @seen is yes
     jump right 3 blocks, up 2 blocks
+  end
+  if @score >= 3 and @count != 0
+    log "canonical"
   end
   chase the {Hero} for 2 seconds
   @count goes up by 1
