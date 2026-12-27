@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.1 (2026-12-27)
+
 - The README shows what a colored script looks like.
 
 ## 0.1.0 (2026-12-27)
