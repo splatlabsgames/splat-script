@@ -1,0 +1,66 @@
+/**
+ * Uses Splat Script as npm would give it (see packed.mjs): the README's
+ * own program, and the math and timing that need no vocabulary.
+ *
+ *   pnpm --filter @splatlabsgames/splat-script smoke
+ */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { readmeProgram, smokePacked } from "./packed.mjs";
+
+const packageDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+const NAME = JSON.stringify("@splatlabsgames/splat-script");
+const readme = readmeProgram(packageDir);
+
+/** What the README says its program makes. */
+const readmeChecks = `
+  import assert from "node:assert/strict";
+  assert.deepEqual(
+    read.problems.map((problem) => [problem.line, problem.code]),
+    [[6, "word.wrong-owner"], [7, "phrase.read-as"]],
+  );
+  assert.equal(read.problems[1].suggestion, "roll back 1 metre");
+  assert.equal(read.rules[0].body[0].args.metres, 3);
+  assert.equal(tidy.split("\\n")[1], "  roll forward 3 metres");
+  assert.equal(colors[1][2], "step");
+  assert.equal(examples.at(-1), "roll to the {Dock}");
+  assert.equal(politeNote, 'Did you mean "roll"? I read it that way.');
+  assert.equal(ceiling, "The ceiling is 3 metres up.");
+  assert.equal(carefulNote, "The ceiling is 3 metres up. Lift less.");
+  assert.equal(same, true);
+`;
+
+const mathAndTiming = `
+  const sum = { math: "*", left: { math: "+", left: { variable: "coins" }, right: 2 }, right: 3 };
+  const value = api.scriptMathValue(sum, (read) => ("variable" in read ? 4 : 0));
+  if (value !== 18) throw new Error("math gave " + value + ", not 18");
+  const eased = api.scriptTimingValue(api.SCRIPT_TIMING_KEYWORDS["ease-in"], 0.5);
+  if (Math.abs(eased - 0.3154) > 0.001) throw new Error("ease-in gave " + eased);
+  const toy = api.createSplatScript({ name: "toy" });
+  const made = toy.parse('when "go"\\n  wait 1 second', { owner: { traits: {} } });
+  if (made.problems.length || made.rules.length !== 1)
+    throw new Error("a script of the language's own words didn't read");
+`;
+
+smokePacked({
+  packageDir,
+  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\n${mathAndTiming}`,
+  cjs: `const api = require(${NAME});\n${mathAndTiming}`,
+  types: [
+    readme,
+    `import { scriptMathValue, readTimingFunction, type ScriptMath, type ScriptToken } from ${NAME};`,
+    `const sum: ScriptMath = { math: "+", left: 1, right: { variable: "x" } };`,
+    `const value: number = scriptMathValue(sum, () => 2);`,
+    `const token: ScriptToken = { type: "word", value: "say", line: 1, start: 0, end: 3 };`,
+    `// @ts-expect-error a word token isn't a function token`,
+    `readTimingFunction(token);`,
+    `// @ts-expect-error an owner needs its traits`,
+    `robots.parse("", { owner: {} });`,
+    `export { value };`,
+    "",
+  ].join("\n"),
+});

@@ -1,0 +1,88 @@
+/**
+ * The tokens a Splat Script is split into: words, numbers, words in quotes,
+ * @variables, IDs in braces, functions like "cubic-bezier(0.5, 0, 1, 1)",
+ * math like "(2 + 2) / 2", and the end of each line. Each one says where it
+ * is written, so a problem can point at it.
+ */
+import type { ScriptMath } from "./math";
+import type { ScriptProblemData } from "./problems";
+
+/** Where a token is: its line (from 1) and its character offsets on it. */
+type Place = { line: number; start: number; end: number };
+
+export type ScriptToken =
+  | (Place & { type: "word"; value: string })
+  | (Place & {
+      type: "number";
+      value: number;
+      /** Written with "%" stuck to it, "30%". */
+      percent: boolean;
+    })
+  | (Place & { type: "text"; value: string })
+  /** A variable, "@answer": its name in small letters, without the "@". */
+  | (Place & { type: "variable"; value: string })
+  /**
+   * A thing's or place's ID, "{Old well}": its name as written, without
+   * the braces. Only with a name and a closing brace on the same line; a
+   * lone "{" is skipped. A part of a thing, "my {left head}" or
+   * "{Big Flower}'s {left head}", is one ID from its first word to its last
+   * brace: "boss, left head" and "Big Flower, left head". A "the" before an
+   * ID is dropped.
+   */
+  | (Place & { type: "id"; value: string })
+  /**
+   * A function, "steps(4, jump-start)": its name, and its arguments (split
+   * at the commas), each the numbers and words written in it.
+   */
+  | (Place & { type: "function"; name: string; args: FunctionArg[][] })
+  /**
+   * Math, "(2 + 2) / @count": one value, worked out when its line runs
+   * (see math.ts). Math that is one number, "(3)", is a number token.
+   */
+  | (Place & { type: "math"; value: ScriptMath })
+  /**
+   * A function in brackets, "(double with 2)": its tokens. The parser,
+   * which knows the functions, runs it before its line and puts a
+   * "result" in its place.
+   */
+  | (Place & { type: "group"; tokens: ScriptToken[] })
+  /** What the line's `value`th function gave back (made by the parser). */
+  | (Place & { type: "result"; value: number })
+  /**
+   * A line that couldn't be read (a quote left open). The lexer has
+   * already said why; the parser skips the line.
+   */
+  | (Place & { type: "broken" })
+  | (Place & { type: "newline" })
+  | (Place & { type: "end-of-script" });
+
+/**
+ * A math sign, a bracket or a comma, as the lexer first reads it.
+ * foldScriptMath makes each sum one "math" token and drops the rest, so no
+ * symbol is left in a script's tokens.
+ */
+export type ScriptSymbolToken = Place & {
+  type: "symbol";
+  value: "+" | "-" | "*" | "/" | "(" | ")" | ",";
+};
+
+/** A line's tokens before its math is read. */
+export type ScriptRawToken = ScriptToken | ScriptSymbolToken;
+
+/** One number or word written inside a function's brackets. */
+export type FunctionArg =
+  | { type: "number"; value: number; percent: boolean }
+  | { type: "word"; value: string };
+
+/** Something wrong found while splitting a script into tokens. */
+export type ScriptLexProblem = {
+  line: number;
+  start: number;
+  end: number;
+  /** Which problem it is: never changes, whatever words say it (see messages.ts). */
+  code?: string;
+  /** What the message was filled in with. */
+  data?: ScriptProblemData;
+  message: string;
+  suggestion?: string;
+};

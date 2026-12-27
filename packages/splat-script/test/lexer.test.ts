@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  createSplatScript,
+  propertyVariable,
+  readPropertyVariable,
+  scriptPropertyShown,
+  scriptVariableShown,
+  scriptWhoOfId,
+  theirVariable,
+  triggerOwnRead,
+  triggerOwnSource,
+  triggerValueOf,
+  type ScriptToken,
+} from "../src/index";
+
+import { ROBOT_VOCABULARY } from "./fixtures/robot-vocabulary";
+
+/** A game with no vocabulary at all: the language on its own. */
+const plain = createSplatScript({ name: "plain" });
+const robots = createSplatScript(ROBOT_VOCABULARY);
+
+/** A line's tokens, each as its type and value, without where it is. */
+function read(
+  splat: { lex: typeof plain.lex },
+  line: string,
+): (string | number)[][] {
+  return splat
+    .lex(line)
+    .tokens.filter(
+      (token) => token.type !== "newline" && token.type !== "end-of-script",
+    )
+    .map((token: ScriptToken) =>
+      "value" in token && typeof token.value !== "object"
+        ? [token.type, token.value]
+        : [token.type],
+    );
+}
+
+test("the language reads words, numbers, quotes, @variables and IDs with no vocabulary", () => {
+  assert.deepEqual(
+    read(plain, 'Whenever @Count is 3 say "Hi there" to the {Old Well} # note'),
+    [
+      ["word", "when"],
+      ["variable", "count"],
+      ["word", "is"],
+      ["number", 3],
+      ["word", "say"],
+      ["text", "Hi there"],
+      ["word", "to"],
+      ["id", "Old Well"],
+    ],
+  );
+});
+
+test("another's @variable and what a trigger brought are one value each", () => {
+  assert.deepEqual(read(plain, "if {Guard}'s @coins is trigger @amount"), [
+    ["word", "if"],
+    ["variable", theirVariable("Guard", "coins")],
+    ["word", "is"],
+    ["variable", "trigger:amount"],
+  ]);
+  assert.deepEqual(read(plain, "log trigger 2nd value"), [
+    ["word", "log"],
+    ["variable", "trigger:#2"],
+  ]);
+  // Every game's triggers know their name and who sent them.
+  assert.deepEqual(read(plain, "log trigger name"), [
+    ["word", "log"],
+    ["variable", "trigger:.name"],
+  ]);
+});
+
+test("a property is one value only where the game's vocabulary has it", () => {
+  const battery = propertyVariable({ property: "battery", who: "me" });
+  assert.deepEqual(read(robots, "if my battery is under 20"), [
+    ["word", "if"],
+    ["variable", battery],
+    ["word", "is"],
+    ["word", "under"],
+    ["number", 20],
+  ]);
+  assert.deepEqual(read(plain, "if my battery is under 20"), [
+    ["word", "if"],
+    ["word", "my"],
+    ["word", "battery"],
+    ["word", "is"],
+    ["word", "under"],
+    ["number", 20],
+  ]);
+});
+
+test("a property a step sets stays words where a line starts with it", () => {
+  assert.deepEqual(read(robots, "my battery is 50"), [
+    ["word", "my"],
+    ["word", "battery"],
+    ["word", "is"],
+    ["number", 50],
+  ]);
+  // One that is given a value is a value there too.
+  assert.deepEqual(read(robots, "my aisle is 4")[0], [
+    "variable",
+    propertyVariable({ property: "aisle", who: "me" }),
+  ]);
+});
+
+test("whose a property is: mine, an entity's by its word or its ID, or a thing's", () => {
+  const dock = propertyVariable({ property: "aisle", who: "dock" });
+  for (const line of [
+    "log the dock's aisle",
+    "log dock aisle",
+    "log {Dock}'s aisle",
+    "log {dock} aisle",
+  ])
+    assert.deepEqual(read(robots, line)[1], ["variable", dock], line);
+  const lexed = robots.lex("log {Bolt}'s aisle");
+  assert.deepEqual(read(robots, "log {Bolt}'s aisle")[1], [
+    "variable",
+    propertyVariable({ property: "aisle", who: { id: "Bolt" } }),
+  ]);
+  // The ID inside it is still there to be checked; an entity's isn't.
+  assert.deepEqual(
+    lexed.placeIds.map((token) => (token.type === "id" ? token.value : "")),
+    ["Bolt"],
+  );
+  assert.deepEqual(robots.lex("log {Dock}'s aisle").placeIds, []);
+});
+
+test("a property measured to a second thing", () => {
+  const lexed = robots.lex("if my gap to {Shelf 3} is under 2");
+  assert.deepEqual(read(robots, "if my gap to {Shelf 3} is under 2")[1], [
+    "variable",
+    propertyVariable({ property: "gap", who: "me", to: { id: "Shelf 3" } }),
+  ]);
+  assert.equal(lexed.placeIds.length, 1);
+  assert.deepEqual(read(robots, "log {Bolt} gap from the dock")[1], [
+    "variable",
+    propertyVariable({
+      property: "gap",
+      who: { id: "Bolt" },
+      to: "dock",
+    }),
+  ]);
+  // Without the second thing it isn't that property.
+  assert.deepEqual(read(robots, "log my gap"), [
+    ["word", "log"],
+    ["word", "my"],
+    ["word", "gap"],
+  ]);
+});
+
+test("a property only one entity has, and one led in by a word", () => {
+  assert.deepEqual(read(robots, "log {Warehouse} stock list")[1], [
+    "variable",
+    propertyVariable({ property: "stock", who: { id: "Warehouse" } }),
+  ]);
+  assert.deepEqual(read(robots, "log {Bolt} stock list"), [
+    ["word", "log"],
+    ["id", "Bolt"],
+    ["word", "stock"],
+    ["word", "list"],
+  ]);
+  // The longest name that fits wins.
+  assert.deepEqual(read(robots, "log factory top speed")[1], [
+    "variable",
+    propertyVariable({ property: "factory.top speed", who: "me" }),
+  ]);
+  assert.deepEqual(read(robots, "log factory speed")[1], [
+    "variable",
+    propertyVariable({ property: "factory.speed", who: "me" }),
+  ]);
+});
+
+test("a step that names a property keeps it as words", () => {
+  assert.deepEqual(read(robots, "then recharge my battery"), [
+    ["word", "then"],
+    ["word", "recharge"],
+    ["word", "my"],
+    ["word", "battery"],
+  ]);
+});
+
+test("a game's own trigger values, written with a space or a hyphen", () => {
+  for (const line of ["log trigger parcel size", "log trigger parcel-size"])
+    assert.deepEqual(
+      read(robots, line)[1],
+      ["variable", "trigger:.parcel-size"],
+      line,
+    );
+  assert.equal(triggerOwnRead(robots, "Parcel Size"), ".parcel-size");
+  assert.equal(triggerOwnRead(plain, "parcel size"), undefined);
+  assert.equal(triggerOwnSource(robots), "name|id|aisle|parcel[- ]size");
+  assert.deepEqual(triggerValueOf(robots, "trigger:.parcel-size")?.choices, [
+    "small",
+    "big",
+  ]);
+  // In a game without it, the words stay words.
+  assert.deepEqual(read(plain, "log trigger parcel size"), [
+    ["word", "log"],
+    ["word", "trigger"],
+    ["word", "parcel"],
+    ["word", "size"],
+  ]);
+});
+
+test("a thing's parts are one ID where the game has parts", () => {
+  assert.deepEqual(read(robots, "tell my {left arm} to wave")[1], [
+    "id",
+    "robot, left arm",
+  ]);
+  assert.deepEqual(read(robots, "tell my {Chassis} to wave")[1], [
+    "id",
+    "robot",
+  ]);
+  assert.deepEqual(read(robots, "tell {Bolt}'s {left arm} to wave")[1], [
+    "id",
+    "Bolt, left arm",
+  ]);
+  assert.deepEqual(read(plain, "tell my {left arm} to wave").slice(1, 3), [
+    ["word", "my"],
+    ["id", "left arm"],
+  ]);
+});
+
+test("a problem has a code, its data, and the game's own words for it", () => {
+  const [open] = plain.lex('say "hello').problems;
+  assert.equal(open.code, "lex.open-quote");
+  assert.equal(
+    open.message,
+    "I can't find the end of these words. Put a \" after them.",
+  );
+  assert.equal(open.suggestion, 'say "hello"');
+
+  const [comma] = robots.lex("tell {Bolt, left arm} to wave").problems;
+  assert.equal(comma.code, "lex.part-comma");
+  assert.deepEqual(comma.data, { better: "{Bolt}'s {left arm}" });
+
+  const loud = createSplatScript({
+    name: "loud",
+    messages: { "lex.open-quote": "CLOSE THE QUOTE!" },
+  });
+  assert.equal(loud.lex('say "hello').problems[0].message, "CLOSE THE QUOTE!");
+
+  const [math] = plain.lex("@x is 2 +").problems;
+  assert.equal(math.code, "math.sign-needs-value");
+  assert.deepEqual(math.data, { sign: "+", example: "+ 2" });
+});
+
+test("a script that is too long is cut where the game says", () => {
+  const long = Array.from({ length: 45 }, () => "wait").join("\n");
+  const cut = robots.lex(long);
+  assert.equal(cut.lines.length, 40);
+  assert.equal(cut.problems[0].code, "lex.too-many-lines");
+  assert.deepEqual(cut.problems[0].data, { max: 40 });
+  assert.deepEqual(plain.lex(long).problems, []);
+});
+
+test("values are shown as a kid would write them", () => {
+  const shown = (name: string) => scriptVariableShown(robots, name);
+  assert.equal(shown("count"), "@count");
+  assert.equal(shown("shared:count"), "shared @count");
+  assert.equal(shown(theirVariable("Bolt", "count")), "{Bolt} @count");
+  assert.equal(shown("trigger:#2"), "trigger 2nd value");
+  assert.equal(shown("trigger:.parcel-size"), "trigger parcel-size");
+  assert.equal(
+    shown(propertyVariable({ property: "battery", who: "me" })),
+    "my battery",
+  );
+  assert.equal(
+    shown(propertyVariable({ property: "serial", who: "dock" })),
+    "{Dock}'s serial number",
+  );
+  assert.equal(
+    shown(propertyVariable({ property: "gap", who: "me", to: "dock" })),
+    "my gap to {Dock}",
+  );
+  assert.equal(
+    scriptPropertyShown(robots, {
+      property: "stock",
+      who: { id: "Warehouse" },
+    }),
+    "{Warehouse} stock list",
+  );
+  assert.equal(
+    shown(propertyVariable({ property: "factory.top speed", who: "me" })),
+    "factory top speed",
+  );
+});
+
+test("a property's name is read back as it was made", () => {
+  const value = {
+    property: "gap",
+    who: { id: "Bolt" },
+    to: "dock",
+  } as const;
+  assert.deepEqual(readPropertyVariable(propertyVariable(value)), value);
+  assert.equal(readPropertyVariable("count"), undefined);
+  assert.equal(scriptWhoOfId(robots, "DOCK"), "dock");
+  assert.deepEqual(scriptWhoOfId(robots, "Bolt"), { id: "Bolt" });
+});

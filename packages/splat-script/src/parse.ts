@@ -1,0 +1,382 @@
+/**
+ * Reads a script into a tree of rules and steps, and lists its problems
+ * in words a kid can follow. It never throws: a line it can't read is
+ * reported and left out, and the rest still works.
+ *
+ *   script     = { setup-line | rule | function | blank }
+ *   rule       = event-line { statement } [ "end" ]
+ *   function   = "learn" ["to"] name ["with" @values] { statement } "end"
+ *   statement  = repeat | if | "stop repeating" | phrase-line
+ *   repeat     = "repeat" (N | @variable) ["times"] { statement } "end"
+ *              | "repeat until" condition { statement } "end"
+ *              | "repeat for" @variable "from" N "to" N ["by" N]
+ *                { statement } "end"
+ *   if         = "if" condition { statement }
+ *                { "else if" condition { statement } }
+ *                [ "else" { statement } ] "end"
+ *
+ * A rule starts at a line beginning "when", "every" or "after", and runs
+ * to the next one (or an "end" of its own, which it doesn't need). A line
+ * outside any rule sets the script's owner up: it runs when the owner
+ * starts, before its rules. Each line's phrase ("run away 3 blocks") is
+ * read against the game's words (phrases.ts).
+ *
+ * Reading goes in steps, each in its own file: the lexer (lexer.ts) and
+ * the tree (lines.ts, tree.ts) give the script's shape; read/statements.ts
+ * reads the tree into statements; read/names.ts reads functions' names;
+ * type-check.ts works out @variables' types; check/*.ts check what's
+ * read, with the game's own checks among them (see ReviewHook); and
+ * red-lines.ts takes out the lines with red notes, so they never run.
+ */
+import type { ParsedScript, ScriptOwnWord } from "./ast";
+import {
+  idProblems,
+  propertyProblems,
+  theirVariableProblems,
+  triggerTips,
+} from "./check/names";
+import {
+  callerProblems,
+  givesNothingNotes,
+  mixedListProblems,
+  wordAsRule,
+  wordLoops,
+} from "./check/steps";
+import { mathNotes, mathPlaced, misspeltVariables } from "./check/values";
+import type { SplatScript } from "./language";
+import { commentStart } from "./lexer";
+import { isLearnLine } from "./lines";
+import { type ScriptProblem, scriptSaid } from "./problems";
+import { readLearnHeader } from "./read/names";
+import { scriptTriggerKey } from "./read/statement-helpers";
+import { Parser } from "./read/statements";
+import type {
+  ReviewHook,
+  ScriptCheckName,
+  ScriptOwnVariable,
+  ScriptReadContext,
+  ScriptReview,
+  ScriptTriggerIndex,
+} from "./reading";
+import { redLines, runsDespiteRed, withoutRedLines } from "./red-lines";
+import { retiredWordProblems } from "./retired";
+import { readScriptTree } from "./tree";
+import { scriptOwnVariableTypes, scriptTypeProblems } from "./type-check";
+import type { ScriptOwner } from "./words";
+
+/**
+ * A script's own @variables (`my @x is …`, `secret my @x is …`), as other
+ * scripts know them (ScriptIdEntry.variables): they reach them as "the
+ * {Guard} @x". Read quickly from its lines (no full reading).
+ */
+export function scriptOwnVariables(
+  splat: SplatScript,
+  source: string,
+): ScriptOwnVariable[] {
+  const found = new Map<string, ScriptOwnVariable>();
+  for (const match of source.matchAll(
+    /^[ \t]*(?:log[ \t]+)?(secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]+is\b/gim,
+  )) {
+    const name = match[2]!.toLowerCase();
+    if (!found.has(name))
+      found.set(name, { name, ...(match[1] ? { secret: true as const } : {}) });
+  }
+  // "{Guard} @blocks" takes the type the Guard's line gives it.
+  for (const { name, type } of scriptOwnVariableTypes(splat, source)) {
+    const own = found.get(name);
+    if (own && type) found.set(name, { ...own, type });
+  }
+  return [...found.values()];
+}
+
+/**
+ * A script's lines as written, with each one that ends in a comma joined
+ * to the deeper lines under it that carry it on (see groupLines): a long
+ * trigger's values, one to a line, read as one line.
+ */
+function carriedOnLines(source: string): string[] {
+  const joined: { text: string; indent: number }[] = [];
+  for (const raw of source.split("\n")) {
+    const comment = commentStart(raw);
+    const code = (comment < 0 ? raw : raw.slice(0, comment)).trimEnd();
+    const indent = code.length - code.trimStart().length;
+    const before = joined.at(-1);
+    if (
+      before &&
+      code.trim() !== "" &&
+      indent > before.indent &&
+      before.text.endsWith(",")
+    ) {
+      before.text = `${before.text} ${code.trim()}`;
+      continue;
+    }
+    joined.push({ text: code, indent });
+  }
+  return joined.map((line) => line.text);
+}
+
+/**
+ * The triggers in some scripts, read quickly from their lines (no full
+ * reading), for the tips in each script (ScriptReadContext.triggers).
+ */
+export function scriptTriggerIndex(
+  sources: readonly (string | undefined)[],
+): ScriptTriggerIndex {
+  const heard = new Set<string>();
+  const sent = new Map<string, Set<string> | null>();
+  for (const source of sources)
+    for (const raw of carriedOnLines(source ?? "")) {
+      const line = raw.replace(/^\s*(?:log|debug)\s+/i, "").trim();
+      const when = /^when\s+"([^"]+)"\s*(?:#.*)?$/i.exec(line);
+      if (when) heard.add(scriptTriggerKey(when[1]!));
+      const send = /^trigger\s+"([^"]+)"(.*)$/i.exec(line);
+      if (!send) continue;
+      const key = scriptTriggerKey(send[1]!);
+      const rest = send[2]!.replace(/#.*$/, "");
+      const names = [...rest.matchAll(/@([a-z0-9_]+)\s+is\b/gi)].map((match) =>
+        match[1]!.toLowerCase(),
+      );
+      const before = sent.get(key);
+      if (/\bwith\b/i.test(rest) && names.length === 0) sent.set(key, null);
+      else if (before !== null)
+        sent.set(key, new Set([...(before ?? []), ...names]));
+    }
+  return { heard, sent };
+}
+
+/**
+ * Reads a script for its owner, against what is known of its game (see
+ * ScriptReadContext). Whatever goes wrong in the reading, a script only
+ * ever has problems.
+ */
+export function parseScript(
+  splat: SplatScript,
+  source: string,
+  owner: ScriptOwner,
+  context: ScriptReadContext = {},
+): ParsedScript {
+  try {
+    return readScript(splat, source, owner, context);
+  } catch {
+    return {
+      setup: [],
+      rules: [],
+      problems: [
+        {
+          line: 1,
+          start: 0,
+          end: 0,
+          severity: "error",
+          ...scriptSaid(splat, "script.unreadable"),
+        },
+      ],
+      words: [],
+      sharedWords: [],
+    };
+  }
+}
+
+/** The language's own checks, in the order they run. */
+const CHECK_ORDER: readonly ScriptCheckName[] = [
+  "math",
+  "functions",
+  "variables",
+  "callers",
+  "ids",
+  "properties",
+  "their-variables",
+  "triggers",
+  "lists",
+  "types",
+];
+
+function readScript(
+  splat: SplatScript,
+  source: string,
+  owner: ScriptOwner,
+  context: ScriptReadContext,
+): ParsedScript {
+  const tree = readScriptTree(splat, source);
+  const { lexed, lines } = tree;
+  const scopes = context.scopes ?? {};
+  // The functions of the script it runs after are its own, none of them
+  // secret to it; the rest are a shared script's.
+  const ownBefore: ScriptOwnWord[] = (scopes.own ?? []).map(
+    ({ secret: _secret, ...word }) => word,
+  );
+  const sharedAll: ScriptOwnWord[] = [
+    ...ownBefore,
+    ...(scopes.shared ?? []).filter(
+      (word) => !ownBefore.some((own) => own.name === word.name),
+    ),
+  ];
+  // Its family's functions come between its own and the shared ones: its
+  // own win over the family's, and the family's over the shared.
+  const familyWords = scopes.family?.words ?? [];
+  const outerWords = [
+    ...familyWords,
+    ...sharedAll.filter(
+      (word) => !familyWords.some((family) => family.name === word.name),
+    ),
+  ];
+  // Their secret ones are their own: no other script can call them.
+  const callable = outerWords.filter((word) => !word.secret);
+  const ownNames = lines.flatMap((line) => {
+    if (!isLearnLine(line)) return [];
+    const head = readLearnHeader(splat, line);
+    return "error" in head ? [] : [head];
+  });
+  const known = [
+    ...ownNames,
+    ...callable.filter(
+      (word) => !ownNames.some((own) => own.name === word.name),
+    ),
+  ];
+  const parser = new Parser(splat, tree, owner, known, {
+    ids: context.ids,
+    self: context.self,
+    sharedWords: sharedAll.filter((word) => !word.secret),
+    sharedSecrets: sharedAll.filter(
+      (word) =>
+        word.secret && !familyWords.some((family) => family.name === word.name),
+    ),
+    familySecrets: familyWords.filter((word) => word.secret),
+    // The two run as one script, so this one can't make a function the
+    // one before it has.
+    ...(scopes.own ? { taken: ownBefore } : {}),
+    ...(scopes.lends ? { lends: true } : {}),
+    ...(scopes.family
+      ? {
+          family: {
+            rules: scopes.family.rules,
+            ...(scopes.family.name ? { name: scopes.family.name } : {}),
+          },
+        }
+      : {}),
+    ...(scopes.isFamily ? { isFamily: true } : {}),
+  });
+  const rules = parser.parseScript();
+  const { setup, words } = parser;
+  const everyBody = [...rules, ...words.map(wordAsRule)];
+  // The family's @variables are the owner's too.
+  const familyNames = (scopes.family?.variables ?? []).map(
+    (variable) => variable.name,
+  );
+  const loops = wordLoops(splat, words, outerWords);
+  const review: ScriptReview = {
+    splat,
+    owner,
+    context,
+    lexed,
+    lines,
+    setup,
+    rules,
+    words,
+    outerWords,
+    everyBody,
+  };
+  // The game's checks, then the caller's, in the order they are given.
+  const hooks: readonly ReviewHook[] = [
+    ...(splat.vocabulary.hooks?.review ?? []),
+    ...(context.review ?? []),
+  ];
+  const named = [...lexed.tokens, ...lexed.placeIds];
+  const checks: Record<ScriptCheckName, () => ScriptProblem[]> = {
+    math: () => [
+      ...lexed.problems.map((problem) => ({
+        ...problem,
+        severity: "error" as const,
+      })),
+      ...mathPlaced(splat, parser.problems, lines, parser.expanded),
+      ...mathNotes(splat, lines),
+    ],
+    functions: () => [
+      ...givesNothingNotes(splat, everyBody, words, outerWords, lexed.lines),
+      ...loops,
+    ],
+    variables: () =>
+      misspeltVariables(
+        splat,
+        setup,
+        everyBody,
+        lexed.lines,
+        words,
+        familyNames,
+      ),
+    callers: () =>
+      callerProblems(
+        splat,
+        everyBody,
+        words,
+        outerWords,
+        owner,
+        lexed.lines,
+        scopes.lends === true,
+      ),
+    ids: () =>
+      context.ids
+        ? idProblems(splat, named, lexed.lines, context.ids, owner)
+        : [],
+    properties: () =>
+      propertyProblems(splat, lexed.tokens, lexed.lines, owner, context),
+    "their-variables": () =>
+      context.ids
+        ? theirVariableProblems(splat, lexed.lines, context.ids, context.self)
+        : [],
+    triggers: () =>
+      context.triggers ? triggerTips(splat, parser, context.triggers) : [],
+    // Without the game's @variable types, the types below aren't checked;
+    // a list written out mixing words and numbers needs none of them.
+    lists: () =>
+      context.variableTypes
+        ? []
+        : mixedListProblems(splat, everyBody, lexed.lines),
+    types: () =>
+      scriptTypeProblems(
+        splat,
+        { setup, rules, words, sharedWords: sharedAll },
+        lexed.lines,
+        owner,
+        {
+          ids: context.ids,
+          variableTypes: context.variableTypes,
+          editing: context.editing,
+          ...(scopes.family ? { family: scopes.family } : {}),
+        },
+        familyNames,
+      ),
+  };
+  const hooked = (before: ScriptCheckName | undefined) =>
+    hooks
+      .filter((hook) => hook.before === before)
+      .flatMap((hook) => hook.check(review));
+  const found: ScriptProblem[] = [
+    ...CHECK_ORDER.flatMap((name) => [...hooked(name), ...checks[name]()]),
+    ...hooked(undefined),
+  ];
+  // A retired wording says what's written now, instead of the line's
+  // other problems.
+  const retired = retiredWordProblems(splat, lexed.lines, owner);
+  const retiredLines = new Set(retired.map((problem) => problem.line));
+  const problems = [
+    ...retired,
+    ...found.filter((problem) => !retiredLines.has(problem.line)),
+  ].sort((a, b) => a.line - b.line);
+  const red = redLines(problems, lines);
+  return {
+    setup: setup.filter((command) => runsDespiteRed(command, red)),
+    rules: rules
+      .filter((rule) => !red.lines.has(rule.event.line))
+      .map((rule) => ({ ...rule, body: withoutRedLines(rule.body, red) })),
+    problems,
+    words: words
+      .filter((word) => !loops.some((problem) => problem.line === word.line))
+      .map((word) => ({
+        ...word,
+        // A red "learn" line: its function does nothing, so its calls
+        // still read, and give back nothing.
+        body: red.lines.has(word.line) ? [] : withoutRedLines(word.body, red),
+      })),
+    sharedWords: sharedAll,
+  };
+}

@@ -1,0 +1,210 @@
+/**
+ * The words every Splat Script has, whatever the game: rules that hear a
+ * trigger or keep time, waiting, @variables and lists, and notes for the
+ * one writing the script. The language reads these itself, so a game
+ * can't change how they are written.
+ *
+ * A game that lists one of them in its vocabulary (by spreading it from
+ * here) says where it goes in its word list, who can say it, and how its
+ * help reads. One a game leaves out is everyone's, and comes first.
+ */
+import type { WordDef } from "./words";
+
+export type ScriptCoreWordId =
+  | "heard"
+  | "every"
+  | "after"
+  | "becomes_true"
+  | "wait"
+  | "trigger"
+  | "stop_triggering"
+  | "log"
+  | "log_value"
+  | "test"
+  | "set_variable"
+  | "add_to_list"
+  | "remove_from_list"
+  | "set_item"
+  | "set_whether"
+  | "set_random"
+  | "goes_up_by"
+  | "goes_down_by"
+  | "give_back";
+
+export const SCRIPT_CORE_WORDS: Readonly<
+  Record<ScriptCoreWordId, WordDef<ScriptCoreWordId>>
+> = {
+  heard: {
+    id: "heard",
+    kind: "event",
+    patterns: ["when {text}"],
+    example: 'when "alarm"',
+    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger who for who set it off.",
+  },
+  every: {
+    id: "every",
+    kind: "event",
+    patterns: ["every {seconds}"],
+    example: "every 3 seconds",
+    help: "Again and again, this long apart. “every 2 to 4 seconds” picks a new time in between each round.",
+    limits: { seconds: { min: 0.5, max: 30 } },
+    secondsRange: true,
+  },
+  after: {
+    id: "after",
+    kind: "event",
+    patterns: [
+      "after {seconds}",
+      "when {seconds} pass",
+      "when {seconds} passes",
+      "when {seconds} have passed",
+      "when {seconds} elapse",
+      "when {seconds} elapses",
+    ],
+    example: "after 3 seconds",
+    help: "Once, this long after the script starts.",
+    limits: { seconds: { min: 0.5, max: 120 } },
+  },
+  becomes_true: {
+    id: "becomes_true",
+    kind: "event",
+    // "when" and a check: the parser reads the check itself.
+    patterns: [],
+    example: "when @apples is at least 3",
+    help: "When a check comes true. It has to stop being true before it can set the rule off again.",
+  },
+  wait: {
+    id: "wait",
+    kind: "step",
+    patterns: ["wait {seconds}", "wait for {seconds}"],
+    example: "wait 1 second",
+    help: "Do nothing for this long, then go on to the next step. “wait 2 to 4 seconds” picks a time in between.",
+    secondsRange: true,
+    beat: true,
+  },
+  trigger: {
+    id: "trigger",
+    kind: "step",
+    patterns: ["trigger {text}"],
+    example: 'trigger "alarm"',
+    help: "Set off every rule that starts with when and this name, in any script. Send values along after “with”, like trigger “alarm” with 3.",
+  },
+  stop_triggering: {
+    id: "stop_triggering",
+    kind: "step",
+    patterns: ["stop triggering"],
+    example: "stop triggering",
+    help: "Leave the rule a trigger started: the steps after this one are skipped.",
+  },
+  log: {
+    id: "log",
+    kind: "step",
+    patterns: ["log {text}", "debug {text}"],
+    example: 'log "I got here"',
+    help: "Write a note only the one making the game sees, to find out what a script is doing.",
+  },
+  log_value: {
+    id: "log_value",
+    kind: "step",
+    // "log" and a value: the parser reads the value itself.
+    patterns: [],
+    example: "log @count",
+    help: "Write what a value holds right now, in a note only the one making the game sees.",
+  },
+  test: {
+    id: "test",
+    kind: "step",
+    // "test if" and a check: the parser reads the check itself.
+    patterns: [],
+    example: "test if @count is over 3",
+    help: "Write whether a check is true right now, in a note only the one making the game sees.",
+  },
+  set_variable: {
+    id: "set_variable",
+    kind: "remember",
+    sets: true,
+    variableType: "value",
+    patterns: ["{variable} is {value}"],
+    example: "@count is 0",
+    help: "Remember a number, words, yes or no, or a thing, under a name of your own.",
+  },
+  add_to_list: {
+    id: "add_to_list",
+    kind: "remember",
+    sets: true,
+    variableType: "list",
+    patterns: ["add {value} to {variable}"],
+    example: 'add "May" to @months',
+    help: "Put a value at the end of a list.",
+  },
+  remove_from_list: {
+    id: "remove_from_list",
+    kind: "remember",
+    patterns: ["remove {value} from {variable}"],
+    example: 'remove "Jan" from @months',
+    help: "Take the first value like this one out of a list.",
+  },
+  set_item: {
+    id: "set_item",
+    kind: "remember",
+    sets: true,
+    variableType: "list",
+    patterns: ["set item {count} of {variable} to {value}"],
+    example: 'set item 2 of @months to "Feb"',
+    help: "Change the value at one place in a list, counting from 1.",
+    limits: { count: { min: 1, max: 200 } },
+  },
+  set_whether: {
+    id: "set_whether",
+    kind: "remember",
+    sets: true,
+    variableType: "yes_no",
+    // "@x is whether" and a check: the parser reads the check itself.
+    patterns: [],
+    example: "@big is whether @count is over 3",
+    help: "Remember whether a check is true right now, as yes or no.",
+  },
+  set_random: {
+    id: "set_random",
+    kind: "remember",
+    sets: true,
+    variableType: "number",
+    patterns: ["{variable} is a random number from {range}"],
+    example: "@roll is a random number from 1 to 100",
+    help: "Remember a whole number picked by chance, from the first to the second.",
+  },
+  goes_up_by: {
+    id: "goes_up_by",
+    kind: "remember",
+    sets: true,
+    variableType: "number",
+    patterns: ["{variable} goes up by {value}"],
+    example: "@count goes up by 1",
+    help: "Add to the number a variable holds.",
+  },
+  goes_down_by: {
+    id: "goes_down_by",
+    kind: "remember",
+    sets: true,
+    variableType: "number",
+    patterns: ["{variable} goes down by {value}"],
+    example: "@count goes down by 1",
+    help: "Take away from the number a variable holds.",
+  },
+  give_back: {
+    id: "give_back",
+    kind: "remember",
+    patterns: ["give back {value}", "gives back {value}"],
+    example: "give back @a + @b",
+    help: "In a function: hand a value to the line that ran it, and leave the function.",
+  },
+};
+
+/** The language's own words, in the order they come when a game doesn't place them. */
+export const SCRIPT_CORE_WORD_LIST: readonly WordDef<ScriptCoreWordId>[] =
+  Object.values(SCRIPT_CORE_WORDS);
+
+/** Whether an id is one of the language's own words. */
+export function isScriptCoreWord(id: string): id is ScriptCoreWordId {
+  return Object.hasOwn(SCRIPT_CORE_WORDS, id);
+}

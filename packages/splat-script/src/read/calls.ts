@@ -1,0 +1,705 @@
+/**
+ * Reading a step line: its phrase, the functions it uses for their values
+ * (which run before it), calls to the script's own functions, and checks
+ * kept as values.
+ */
+import type { ScriptFamilyRule, ScriptLearned, ScriptOwnCall } from "../ast";
+import {
+  readScriptBuiltin,
+  scriptBuiltinName,
+  scriptBuiltinNamed,
+  scriptFilterNamed,
+  scriptFilterNames,
+} from "../builtins";
+import { readScriptCondition } from "../conditions";
+import { lexScript, SCRIPT_RESULT_MARK, scriptVariableShown } from "../lexer";
+import { isWordToken, scopedVariables, type ScriptLine } from "../lines";
+import { isScriptCallGroup, isScriptMath, type ScriptMathSide } from "../math";
+import {
+  type PhraseToken,
+  phraseTokens,
+  readScriptPhrase,
+  type ScriptCall,
+  type ScriptValueArg,
+} from "../phrases";
+import type { ScriptProblem, ScriptSaid } from "../problems";
+import { scriptTestText } from "../test-text";
+import type { ScriptOwner } from "../words";
+import { ownerIsAny, StatementReader } from "./statement-base";
+import {
+  callValue,
+  callValues,
+  valuesByName,
+  wordOf,
+  writtenList,
+  writtenListProblem,
+} from "./statement-helpers";
+
+export abstract class CallReader extends StatementReader {
+  /**
+   * A step line, and what the game's own code makes of it: it may change
+   * the step, or say why it can't go here (the step is then null).
+   */
+  protected readStep(line: ScriptLine) {
+    const call = this.readStepPhrase(line);
+    return call && this.hooks.step
+      ? this.hooks.step(call, line, this.reading, "step")
+      : call;
+  }
+
+  /**
+   * A step line's phrase. In a function every script can call, a step may
+   * be any owner's (a step the caller can't do is skipped when it runs).
+   */
+  protected readStepPhrase(line: ScriptLine) {
+    const whether = this.readWhether(line);
+    if (whether !== undefined) return whether;
+    const test = this.readTest(line);
+    if (test !== undefined) return test;
+    const own = this.hooks.read?.(line, this.reading);
+    if (own !== undefined) return own;
+    const read = (owner: ScriptOwner, problems: ScriptProblem[]) =>
+      readScriptPhrase(
+        this.splat,
+        line.tokens,
+        { ...line.text, number: line.number },
+        ["mode", "step", "look", "remember"],
+        owner,
+        problems,
+      );
+    const readers = this.splat.vocabulary.sharedReaders;
+    if (!this.inSharedWord || !readers) return read(this.owner, this.problems);
+    for (const traits of readers) {
+      const scratch: ScriptProblem[] = [];
+      const call = read(
+        { ...this.owner, traits: { ...this.owner.traits, ...traits } },
+        scratch,
+      );
+      if (call && !scratch.some((problem) => problem.severity === "error")) {
+        this.problems.push(...scratch);
+        return call;
+      }
+    }
+    return read(this.owner, this.problems);
+  }
+
+  /**
+   * "@big is whether @count is over 3": a check's answer, yes or no,
+   * stored when the line runs.
+   * Undefined when the line isn't one; null when the check can't be read
+   * (the problem is reported).
+   */
+  protected readWhether(line: ScriptLine): ScriptCall | null | undefined {
+    const [into, is, whether, ...rest] = line.tokens;
+    if (
+      into?.type !== "variable" ||
+      !isWordToken(is, "is") ||
+      !isWordToken(whether, "whether")
+    )
+      return undefined;
+    if (rest.length === 0) {
+      this.error(
+        line,
+        this.say("whether.needs-check", {
+          variable: scriptVariableShown(this.splat, into.value),
+          check: this.examples.check,
+        }),
+      );
+      return null;
+    }
+    const checked: ScriptProblem[] = [];
+    const condition = readScriptCondition(
+      this.splat,
+      rest,
+      { ...line.text, number: line.number },
+      this.owner,
+      checked,
+    );
+    this.problems.push(...checked);
+    if (!condition) return null;
+    return {
+      word: "set_whether",
+      args: { variable: into.value, condition },
+      line: line.number,
+    };
+  }
+
+  /**
+   * `test if @count is over 3`, or with a name to show, `test "The door
+   * is open" if …`: a check that reports whether it held and changes
+   * nothing.
+   * Undefined when the line isn't one, so a word a kid named "test" still
+   * works; null when the check can't be read (the problem is reported).
+   */
+  protected readTest(line: ScriptLine): ScriptCall | null | undefined {
+    const [test, second, third] = line.tokens;
+    if (!isWordToken(test, "test")) return undefined;
+    const named = second?.type === "text" && isWordToken(third, "if");
+    if (!named && !isWordToken(second, "if")) return undefined;
+    const rest = line.tokens.slice(named ? 3 : 2);
+    if (rest.length === 0) {
+      this.error(line, this.say("test.needs-check"));
+      return null;
+    }
+    const checked: ScriptProblem[] = [];
+    const condition = readScriptCondition(
+      this.splat,
+      rest,
+      { ...line.text, number: line.number },
+      this.owner,
+      checked,
+    );
+    this.problems.push(...checked);
+    if (!condition) return null;
+    return {
+      word: "test",
+      args: {
+        text: (scriptTestText(line.text.text) ?? "").slice(0, 200),
+        condition,
+      },
+      line: line.number,
+    };
+  }
+
+  /**
+   * A call to a word of your own, with its values: undefined when the line
+   * isn't one, null when it is but has a mistake (reported).
+   */
+  protected readOwnCall(line: ScriptLine): ScriptOwnCall | null | undefined {
+    const call = this.readCallOf(line.tokens, this.knownByLength, line);
+    return call ? { type: "call", ...call, line: line.number } : call;
+  }
+
+  /**
+   * A line with the functions it uses for their values taken out of it
+   * ("@x is 1 + (double with 2)", "if sum with 1, 2 is 3"): each is a
+   * call to run before the line, in order, with a "result" token left in
+   * its place. A function in brackets can go anywhere a value can; one
+   * that is a line's whole value needs no brackets. `failed` when one
+   * can't be read (the problem is reported).
+   */
+  protected expandCalls(line: ScriptLine): {
+    line: ScriptLine;
+    calls: ScriptOwnCall[];
+    failed: boolean;
+  } {
+    this.expanded.add(line.number);
+    const calls: ScriptOwnCall[] = [];
+    let failed = false;
+    const fail = (message: ScriptSaid) => {
+      if (!failed) this.error(line, message);
+      failed = true;
+    };
+    /** Whether tokens start with a function's name, or a built-in's. */
+    const named = (tokens: readonly PhraseToken[]) =>
+      scriptBuiltinNamed(tokens) !== undefined ||
+      this.knownByLength.some((word) =>
+        word.parts.every((part, index) => isWordToken(tokens[index], part)),
+      );
+    /** The function `tokens` write, run before the line: its place. */
+    const call = (tokens: readonly PhraseToken[]): number => {
+      const thenAt = tokens.findIndex((token) => isWordToken(token, "then"));
+      if (thenAt >= 0) return filtered(tokens, thenAt);
+      const resolved = resolve(tokens);
+      const builtin = readScriptBuiltin(resolved, this.splat.message);
+      if (builtin && "error" in builtin) {
+        fail({
+          code: builtin.code,
+          data: builtin.data,
+          message: builtin.error,
+        });
+        return 0;
+      }
+      const read = builtin
+        ? { name: scriptBuiltinName(builtin.id), values: builtin.values }
+        : this.readCallOf(resolved, this.knownByLength, line);
+      if (read === undefined)
+        fail(
+          named(tokens)
+            ? this.say("call.needs-with")
+            : this.say("call.unknown-function", {
+                name: tokens
+                  .flatMap((token) =>
+                    token.type === "word" ? [token.value] : [],
+                  )
+                  .join(" "),
+              }),
+        );
+      if (!read) {
+        failed = true;
+        return 0;
+      }
+      calls.push({
+        type: "call",
+        ...read,
+        line: line.number,
+        result: calls.length,
+      });
+      return calls.length - 1;
+    };
+    /**
+     * A value and the filters after it ("@name then reverse then upper
+     * case"): each filter a call run before the line, given the value
+     * before it, the last one's place the answer.
+     */
+    const filtered = (tokens: readonly PhraseToken[], thenAt: number) => {
+      const head = resolve(tokens.slice(0, thenAt));
+      let value: ScriptValueArg | undefined =
+        head.length === 1 ? callValue(head[0]) : undefined;
+      if (value === undefined && named(head)) value = { result: call(head) };
+      if (value === undefined) {
+        fail(
+          head.length === 0
+            ? this.say("then.needs-value")
+            : this.say("then.one-value"),
+        );
+        return 0;
+      }
+      if (failed) return 0;
+      let at = thenAt;
+      let last = 0;
+      while (at < tokens.length) {
+        const next = tokens.findIndex(
+          (token, index) => index > at && isWordToken(token, "then"),
+        );
+        const part = tokens.slice(at + 1, next < 0 ? tokens.length : next);
+        const filter = scriptFilterNamed(part);
+        // A kid's own: "learn the filter shout with @words" is the function
+        // "filter shout" (lines leave "the" out).
+        const own = filter
+          ? undefined
+          : this.knownByLength.find(
+              (word) =>
+                word.params.length === 1 &&
+                word.parts.length === part.length + 1 &&
+                word.parts[0] === "filter" &&
+                part.every((token, index) =>
+                  isWordToken(token, word.parts[index + 1]),
+                ),
+            );
+        if (own) {
+          calls.push({
+            type: "call",
+            name: own.name,
+            values: [value],
+            line: line.number,
+            result: calls.length,
+          });
+          last = calls.length - 1;
+          value = { result: last };
+          at = next < 0 ? tokens.length : next;
+          continue;
+        }
+        if (!filter) {
+          const written = part
+            .map((token) =>
+              "value" in token && typeof token.value !== "object"
+                ? String(token.value)
+                : "…",
+            )
+            .join(" ");
+          fail(
+            part.length
+              ? this.say("then.unknown-filter", {
+                  name: written,
+                  filters: scriptFilterNames(),
+                })
+              : this.say("then.needs-filter"),
+          );
+          return 0;
+        }
+        calls.push({
+          type: "call",
+          name: scriptBuiltinName(filter),
+          values: [value],
+          line: line.number,
+          result: calls.length,
+        });
+        last = calls.length - 1;
+        value = { result: last };
+        at = next < 0 ? tokens.length : next;
+      }
+      return last;
+    };
+    const side = (math: ScriptMathSide): ScriptMathSide => {
+      if (isScriptCallGroup(math))
+        return {
+          result: call(
+            scopedVariables(
+              phraseTokens(this.splat, math.call as PhraseToken[]),
+            ),
+          ),
+        };
+      if (isScriptMath(math))
+        return { ...math, left: side(math.left), right: side(math.right) };
+      return math;
+    };
+    /** Tokens with each function in brackets run, and its result there. */
+    const resolve = (tokens: readonly PhraseToken[]): PhraseToken[] =>
+      tokens.map((token): PhraseToken => {
+        if (token.type === "group")
+          return {
+            type: "result",
+            value: call(
+              scopedVariables(
+                phraseTokens(this.splat, token.tokens as PhraseToken[]),
+              ),
+            ),
+            line: token.line,
+            start: token.start,
+            end: token.end,
+          };
+        if (token.type === "math") {
+          const value = side(token.value);
+          return isScriptMath(value) ? { ...token, value } : token;
+        }
+        return token;
+      });
+    /** `tokens[from..to)`, a function without brackets, made its result. */
+    const bare = (tokens: PhraseToken[], from: number, to: number) => {
+      const first = tokens[from];
+      const last = tokens[to - 1];
+      if (!first || !last) return tokens;
+      return [
+        ...tokens.slice(0, from),
+        {
+          type: "result" as const,
+          value: call(tokens.slice(from, to)),
+          line: first.line,
+          start: first.start,
+          end: last.end,
+        },
+        ...tokens.slice(to),
+      ];
+    };
+
+    /**
+     * Words in quotes with code in brackets, "Hi (@name then upper case)":
+     * each bit of code a call run before the line (a lone value or math,
+     * the "value" built-in), and a mark for its answer in its place. Only
+     * "(@" and "({" start code; `\(` is a plain bracket.
+     */
+    const quotedCode = (token: PhraseToken): PhraseToken => {
+      if (token.type !== "text" || !/\((?=[@{])/.test(token.value))
+        return token;
+      const text = token.value;
+      let out = "";
+      let at = 0;
+      while (at < text.length) {
+        const open = text.indexOf("(", at);
+        if (open < 0 || !/[@{]/.test(text[open + 1] ?? "")) {
+          out += text.slice(at, open < 0 ? text.length : open + 1);
+          at = open < 0 ? text.length : open + 1;
+          continue;
+        }
+        let level = 0;
+        let close = -1;
+        for (let index = open; index < text.length; index += 1) {
+          if (text[index] === "(") level += 1;
+          else if (text[index] === ")" && --level === 0) {
+            close = index;
+            break;
+          }
+        }
+        if (close < 0) {
+          fail(this.say("words.open-bracket"));
+          return token;
+        }
+        const inside = text.slice(open + 1, close);
+        const lexed = lexScript(this.splat, inside);
+        const code = lexed.tokens.filter(
+          (each): each is PhraseToken =>
+            each.type !== "newline" && each.type !== "end-of-script",
+        );
+        if (
+          lexed.problems.length ||
+          code.some((each) => (each.type as string) === "broken")
+        ) {
+          fail(this.say("words.code-unread", { code: inside }));
+          return token;
+        }
+        const read = scopedVariables(phraseTokens(this.splat, code));
+        const lone = read.length === 1 ? callValue(read[0]) : undefined;
+        let place: number;
+        if (lone !== undefined) {
+          calls.push({
+            type: "call",
+            name: scriptBuiltinName("value"),
+            values: [lone],
+            line: line.number,
+            result: calls.length,
+          });
+          place = calls.length - 1;
+        } else place = call(read);
+        if (failed) return token;
+        out += `${text.slice(at, open)}${SCRIPT_RESULT_MARK}${place}${SCRIPT_RESULT_MARK}`;
+        at = close + 1;
+      }
+      return { ...token, value: out };
+    };
+
+    let tokens = resolve(line.tokens).map(quotedCode);
+    const lead = wordOf(tokens[0]);
+    const second = wordOf(tokens[1]);
+    if (
+      // "@x is sum with 1, 2".
+      (tokens[0]?.type === "variable" && second === "is") ||
+      // "give back sum with 1, 2".
+      ((lead === "give" || lead === "gives") && second === "back")
+    ) {
+      // "@x is "hi" then upper case": a value and its filters.
+      const value = tokens.slice(2);
+      const listed = writtenList(line, value);
+      if (named(value) || value.some((token) => isWordToken(token, "then")))
+        tokens = bare(tokens, 2, tokens.length);
+      // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
+      else if (listed) {
+        const wrong = writtenListProblem(this.splat, listed);
+        if (wrong) fail(wrong);
+        else {
+          calls.push({
+            type: "call",
+            name: scriptBuiltinName("list"),
+            values: listed,
+            line: line.number,
+            result: calls.length,
+          });
+          tokens = [
+            ...tokens.slice(0, 2),
+            {
+              type: "result",
+              value: calls.length - 1,
+              line: value[0].line,
+              start: value[0].start,
+              end: value.at(-1)!.end,
+            },
+          ];
+        }
+      }
+    } else if (lead === "if" || (lead === "else" && second === "if")) {
+      // "if sum with 1, 2 is 3 and double with 2 is over 3": each check
+      // may start with a function, up to its "is" or "equals".
+      const joins = tokens.some((token) => isWordToken(token, "and"))
+        ? "and"
+        : "or";
+      const out: PhraseToken[] = tokens.slice(0, lead === "if" ? 1 : 2);
+      let part: PhraseToken[] = [];
+      const flush = () => {
+        const from = isWordToken(part[0], "not") ? 1 : 0;
+        const filters = (some: readonly PhraseToken[]) =>
+          some.some((token) => isWordToken(token, "then"));
+        const to = part.findIndex(
+          (token, index) =>
+            index > from &&
+            (isWordToken(token, "is") ||
+              isWordToken(token, "equals") ||
+              (isWordToken(token, "not") &&
+                isWordToken(part[index + 1], "equals"))),
+        );
+        // What it's checked against may be a function or have filters:
+        // "if @best is the bigger of @a, @b", "if @x is @y then upper case".
+        let rightAt: number | undefined;
+        if (to >= 0) {
+          let at = to + 1;
+          if (isWordToken(part[to], "not")) at += 1;
+          if (isWordToken(part[at], "not")) at += 1;
+          if (
+            isWordToken(part[at], "at") &&
+            (isWordToken(part[at + 1], "least") ||
+              isWordToken(part[at + 1], "most"))
+          )
+            at += 2;
+          else if (
+            isWordToken(part[at], "under") ||
+            isWordToken(part[at], "over")
+          )
+            at += 1;
+          const right = part.slice(at);
+          if (right.length && (named(right) || filters(right))) rightAt = at;
+        }
+        // The left side's function first, then the right's: they run in
+        // the order they're written (the help's "from left to right").
+        if (
+          named(part.slice(from)) ||
+          filters(part.slice(from, to < 0 ? part.length : to))
+        ) {
+          if (to < 0) fail(this.say("call.check-needs-is", { joins }));
+          else {
+            const before = part.length;
+            part = bare(part, from, to);
+            if (rightAt !== undefined) rightAt -= before - part.length;
+          }
+        }
+        if (rightAt !== undefined) part = bare(part, rightAt, part.length);
+        out.push(...part);
+        part = [];
+      };
+      /**
+       * Whether the "and" at `at` is a function's own, before its last
+       * value ("the bigger of 3, 9 and 4"), not one joining two checks.
+       * Before its "is" a function's values can't be a check yet; after
+       * it, "and" and one value that can't be a check on its own (a
+       * number, words, a sum) end the function's values.
+       */
+      const valuesGoOn = (rest: readonly PhraseToken[], at: number) => {
+        if (!isWordToken(rest[at], "and")) return false;
+        const from = isWordToken(part[0], "not") ? 1 : 0;
+        const compared = part.findIndex(
+          (token, index) =>
+            index > from &&
+            (isWordToken(token, "is") || isWordToken(token, "equals")),
+        );
+        if (compared < 0) return named(part.slice(from));
+        let right = compared + 1;
+        while (
+          ["not", "at", "least", "most", "under", "over"].some((word) =>
+            isWordToken(part[right], word),
+          )
+        )
+          right += 1;
+        const value = rest[at + 1];
+        const after = rest[at + 2];
+        return (
+          named(part.slice(right)) &&
+          (value?.type === "number" ||
+            value?.type === "text" ||
+            value?.type === "math" ||
+            value?.type === "group") &&
+          (after === undefined ||
+            isWordToken(after, "and") ||
+            isWordToken(after, "or"))
+        );
+      };
+      const rest = tokens.slice(out.length);
+      rest.forEach((token, at) => {
+        if (
+          (isWordToken(token, "and") || isWordToken(token, "or")) &&
+          !valuesGoOn(rest, at)
+        ) {
+          flush();
+          out.push(token);
+        } else part.push(token);
+      });
+      flush();
+      tokens = out;
+    }
+    if (calls.length === 0 && !failed) return { line, calls, failed };
+    return { line: { ...line, tokens }, calls, failed };
+  }
+
+  /**
+   * `tokens` as a call to one of `words` (longest name first): undefined
+   * when they name none of them, null when they do with a mistake (reported).
+   */
+  protected readCallOf(
+    tokens: readonly PhraseToken[],
+    words: readonly (ScriptLearned & { parts: string[] })[],
+    line: ScriptLine,
+  ): { name: string; values: ScriptValueArg[] } | null | undefined {
+    for (const word of words) {
+      const parts = word.parts;
+      const named = parts.every((part, index) =>
+        isWordToken(tokens[index], part),
+      );
+      if (!named) continue;
+      const rest = tokens.slice(parts.length);
+      const usage =
+        word.params.length === 0
+          ? `"${word.name}"`
+          : `"${word.name} with ${word.params.map((param) => `@${param}`).join(", ")}"`;
+      // A function with one value can leave "with" out: "double 2".
+      const bare =
+        word.params.length === 1 && rest.length > 0 && rest[0].type !== "word";
+      if (rest.length > 0 && !bare && !isWordToken(rest[0], "with")) continue;
+      const given = bare ? rest : rest.slice(1);
+      const read = callValues(given);
+      if (!read) {
+        this.error(
+          line,
+          given.some((token) => isWordToken(token, "and"))
+            ? this.say("call.values-commas", { usage })
+            : given.some((token) => isWordToken(token, "is"))
+              ? this.say("call.values-named", {
+                  name: word.params[0] ?? "count",
+                })
+              : this.say("call.values-kinds", { usage }),
+        );
+        return null;
+      }
+      // "with @words is "Hi", @times is 2": by name, in any order.
+      if (read.names) {
+        const ordered = valuesByName(this.splat, read, word.params, word.name);
+        if (!Array.isArray(ordered)) {
+          this.error(line, ordered);
+          return null;
+        }
+        return { name: word.name, values: ordered };
+      }
+      const values = read.values;
+      if (values.length !== word.params.length) {
+        const things =
+          word.params.length === 1 ? "1 thing" : `${word.params.length} things`;
+        this.error(
+          line,
+          word.params.length === 0
+            ? this.say("call.takes-nothing", { name: word.name })
+            : this.say("call.needs-values", {
+                name: word.name,
+                things,
+                values: word.params.map((param) => `@${param}`).join(" and "),
+                usage,
+              }),
+        );
+        return null;
+      }
+      return { name: word.name, values };
+    }
+    return undefined;
+  }
+
+  /**
+   * `trigger my family`: only in a character's rule (not a function), and
+   * never "and go", as a character does one thing at a time. Tips when it
+   * would do nothing: no family, or no family rule for this event.
+   */
+  protected readFamilyRule(line: ScriptLine): ScriptFamilyRule | null {
+    if (line.tokens.length > 3) {
+      this.error(
+        line,
+        isWordToken(line.tokens[3], "and") && isWordToken(line.tokens[4], "go")
+          ? this.say("family.and-go")
+          : this.say("family.whole-line"),
+      );
+      return null;
+    }
+    const familyRules = this.splat.vocabulary.familyRules;
+    if (ownerIsAny(this.owner, familyRules?.notFor)) {
+      this.error(line, this.say("family.not-for-owner"));
+      return null;
+    }
+    if (this.context.isFamily) {
+      this.error(line, this.say("family.is-family"));
+      return null;
+    }
+    if (this.inLearn || !this.rule) {
+      this.error(line, this.say("family.only-in-when"));
+      return null;
+    }
+    const family = this.context.family;
+    if (!family) {
+      // Some owners get no tip: theirs come in a family or not one by one.
+      if (!ownerIsAny(this.owner, familyRules?.noTip))
+        this.tip(line, this.say("family.none-yet"));
+    } else if (!family.rules.has(this.rule.key))
+      this.tip(
+        line,
+        family.name
+          ? this.say("family.no-rule-named", {
+              family: family.name,
+              rule: this.rule.written,
+            })
+          : this.say("family.no-rule", { rule: this.rule.written }),
+      );
+    return { type: "familyRule", line: line.number };
+  }
+}

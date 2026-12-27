@@ -1,0 +1,519 @@
+/**
+ * Reading lines that reach other scripts: `trigger "alarm"`, what a
+ * trigger brings, and telling another script's owner what to do
+ * ("{Baker} wave").
+ */
+import type { ScriptLearned, ScriptTell, ScriptTrigger } from "../ast";
+import {
+  idParts,
+  scriptIdKey,
+  scriptThingShown,
+  scriptVariableId,
+} from "../ids";
+import {
+  readTheirVariable,
+  readTriggerVariable,
+  scriptTriggerValues,
+  scriptVariableShown,
+  triggerOwnOf,
+  triggerOwnRead,
+  triggerVariableShown,
+} from "../lexer";
+import { isWordToken, type ScriptLine } from "../lines";
+import { scriptMathVariables } from "../math";
+import {
+  editDistance,
+  readScriptPhrase,
+  type ScriptCall,
+  type ScriptValueArg,
+} from "../phrases";
+import { isScriptLostProblem, type ScriptProblem } from "../problems";
+import type { ScriptTold, ScriptToldRead } from "../reading";
+import type { EntityDef } from "../vocabulary";
+import type { ScriptOwner } from "../words";
+import { CallReader } from "./calls";
+import { byLength, callValues, pointsAtTrigger } from "./statement-helpers";
+
+/** An owner nothing is known about: every word is one it may have. */
+const ANY_OWNER: ScriptOwner = { traits: {} };
+
+export abstract class TellReader extends CallReader {
+  protected readTrigger(line: ScriptLine): ScriptTrigger | null {
+    let tokens = line.tokens.slice(1);
+    const go =
+      tokens.length >= 2 &&
+      isWordToken(tokens.at(-2), "and") &&
+      isWordToken(tokens.at(-1), "go");
+    if (go) tokens = tokens.slice(0, -2);
+    const name = tokens[0];
+    // "trigger @count is 3", "trigger power-up is super flight": what a trigger
+    // brought can't be changed.
+    const setAt = tokens.findIndex(
+      (token) => isWordToken(token, "is") || isWordToken(token, "goes"),
+    );
+    const before = setAt > 0 ? tokens.slice(0, setAt) : [];
+    const own = before.every((token) => token.type === "word")
+      ? triggerOwnRead(
+          this.splat,
+          before.map((token) => (token as { value: string }).value).join(" "),
+        )
+      : undefined;
+    if (
+      own !== undefined ||
+      (this.inHeard && name?.type === "variable" && setAt === 1)
+    ) {
+      const shown =
+        own !== undefined
+          ? triggerVariableShown(own)
+          : `trigger ${scriptVariableShown(this.splat, (name as { value: string }).value)}`;
+      this.error(line, this.say("trigger.read-only", { shown }));
+      return null;
+    }
+    if (name?.type !== "text" || !name.value.trim()) {
+      this.error(line, this.say("trigger.needs-name"));
+      return null;
+    }
+    const rest = tokens.slice(1);
+    let read: ReturnType<typeof callValues> = { values: [] };
+    if (rest.length > 0) {
+      const given = isWordToken(rest[0], "with") ? rest.slice(1) : null;
+      read = given && given.length > 0 ? callValues(given) : null;
+      if (!read) {
+        this.error(
+          line,
+          given?.some((token) => isWordToken(token, "is"))
+            ? this.say("trigger.values-named")
+            : this.say("trigger.values-after-with", { name: name.value }),
+        );
+        return null;
+      }
+      const names = read.names ?? [];
+      const twice = names.find((each, index) => names.indexOf(each) !== index);
+      if (twice) {
+        this.error(line, this.say("call.value-twice", { name: twice }));
+        return null;
+      }
+    }
+    return {
+      type: "trigger",
+      name: name.value,
+      values: read.values,
+      ...(read.names ? { names: read.names } : {}),
+      ...(go ? { go: true as const } : {}),
+      line: line.number,
+      ...(line.logged ? { log: line.text.text } : {}),
+    };
+  }
+
+  /**
+   * `trigger @count` and the like are read only in a `when "alarm"` rule,
+   * and never set: false when the line uses one where it can't (reported).
+   */
+  protected triggerValuesFit(line: ScriptLine): boolean {
+    const used = line.tokens.flatMap(function each(token): string[] {
+      if (token.type === "variable")
+        return readTriggerVariable(token.value) === undefined
+          ? []
+          : [token.value];
+      if (token.type === "math") return scriptMathVariables(token.value);
+      return [];
+    });
+    const each = this.eachDepth === 0 ? this.entityOn(line, "each") : undefined;
+    if (each) {
+      this.error(
+        line,
+        this.say("each.outside-repeat", {
+          id: each.entity.id,
+          group: this.examples.group,
+        }),
+      );
+      return false;
+    }
+    // An entity only some owners have ({Blocks}, a block's own unit).
+    const others = this.entityOn(line, "owners");
+    if (others) {
+      this.error(
+        line,
+        this.say(others.entity.message ?? "entity.wrong-owner", {
+          id: others.written.trim(),
+        }),
+      );
+      return false;
+    }
+    if (
+      pointsAtTrigger(line.tokens) &&
+      (this.inLearn || (!this.inHeard && !this.inTarget))
+    ) {
+      this.error(line, this.say("trigger.id-outside-heard"));
+      return false;
+    }
+    // Whatever else the game's own words can't have here.
+    if (this.hooks.fits && !this.hooks.fits(line, this.reading)) return false;
+    const first = used.find((name) => readTriggerVariable(name) !== undefined);
+    if (first === undefined) return true;
+    const shown = triggerVariableShown(readTriggerVariable(first)!);
+    for (const name of used) {
+      const read = readTriggerVariable(name)!;
+      const own = triggerOwnOf(read);
+      // "trigger power-up": only in a rule the game starts that brings it.
+      if (own !== undefined && this.brought.has(own)) {
+        if (!this.inLearn && this.brings?.includes(own)) continue;
+        this.error(line, this.broughtOnly(own));
+        return false;
+      }
+      if (this.inHeard && !this.inLearn) continue;
+      const written = triggerVariableShown(read);
+      const brings = this.inLearn ? undefined : this.brings;
+      this.error(
+        line,
+        brings?.length
+          ? this.say("trigger.value-outside-heard-brings", {
+              brings: brings.map((thing) => `trigger ${thing}`).join(" and "),
+              written,
+            })
+          : this.say("trigger.value-outside-heard", { written }),
+      );
+      return false;
+    }
+    if (this.inHeard)
+      for (const name of used) {
+        const read = readTriggerVariable(name)!;
+        if (!read.startsWith("#") && triggerOwnOf(read) === undefined)
+          this.triggerReads.push({ key: this.heardKey, name: read, line });
+      }
+    const lead = line.tokens[0];
+    if (
+      lead?.type === "variable" &&
+      readTriggerVariable(lead.value) !== undefined &&
+      (isWordToken(line.tokens[1], "is") || isWordToken(line.tokens[1], "goes"))
+    ) {
+      this.error(line, this.say("trigger.read-only", { shown }));
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * "the {Baker} say hello": another character told what to do. Null when it
+   * can't be read (the problem is reported).
+   */
+  protected readTell(line: ScriptLine): ScriptTell | null {
+    // "all {Ghosts} attack": every member of a family. "@boss attack",
+    // "all @ghosts attack": what a @variable points at.
+    const all = isWordToken(line.tokens[0], "all");
+    const idToken = line.tokens[all ? 1 : 0];
+    const held = idToken?.type === "variable" ? idToken.value : undefined;
+    if (idToken?.type !== "id" && held === undefined) return null;
+    const idValue =
+      held !== undefined
+        ? scriptVariableId(held)
+        : (idToken as { value: string }).value;
+    let rest = line.tokens.slice(all ? 2 : 1);
+    const go =
+      rest.length >= 2 &&
+      isWordToken(rest.at(-2), "and") &&
+      isWordToken(rest.at(-1), "go");
+    if (go) rest = rest.slice(0, -2);
+    const [head, part] = held !== undefined ? [idValue] : idParts(idValue);
+    const parts = this.splat.vocabulary.parts;
+    const shown =
+      held !== undefined ? `@${held}` : scriptThingShown(idValue, parts?.own);
+    const ownWhole = parts !== undefined && scriptIdKey(head) === parts.own;
+    if (part === undefined && ownWhole) {
+      this.error(line, this.say("parts.whole-not-told", { own: parts.own }));
+      return null;
+    }
+    const first = rest[0];
+    const last = rest.at(-1);
+    if (!first || !last) {
+      const step = this.examples.step;
+      this.error(
+        line,
+        step === undefined
+          ? this.say("tell.needs-step", { who: shown })
+          : this.say("tell.needs-step-like", { who: shown, step }),
+        step === undefined ? undefined : `${shown} ${step}`,
+      );
+      return null;
+    }
+    if (first.type === "id") {
+      this.error(
+        line,
+        this.say("tell.one-at-a-time", {
+          who: shown,
+          next: scriptThingShown(first.value, parts?.own),
+        }),
+      );
+      return null;
+    }
+    const text = {
+      text: line.text.text.slice(
+        first.start - line.text.start,
+        last.end - line.text.start,
+      ),
+      start: first.start,
+      end: last.end,
+      number: line.number,
+    };
+    const made = (
+      what: Pick<ScriptTell, "name" | "values" | "command">,
+    ): ScriptTell => ({
+      type: "tell",
+      id: idValue,
+      said: text.text,
+      ...what,
+      ...(go ? { go: true as const } : {}),
+      ...(all ? { all: true as const } : {}),
+      line: line.number,
+    });
+    const failed = (problems: readonly ScriptProblem[]) =>
+      problems.some((problem) => problem.severity === "error");
+    const telling: ScriptTold = {
+      line,
+      all,
+      head,
+      part,
+      held: held !== undefined,
+      shown,
+      rest,
+      text,
+    };
+    // One of the script's own things may be told in a way of its own.
+    const ownStep = this.hooks.tellOwn?.(telling, this.reading);
+    if (ownStep === null) return null;
+    if (ownStep)
+      return made({ command: { word: ownStep.word, args: ownStep.args } });
+    const { ids } = this.context;
+    if (!ids || held !== undefined) {
+      // The game's characters aren't known (in play), or a @variable says
+      // who: keep every reading, and the character told takes the one it
+      // can do.
+      const with_ = rest.findIndex((token) => isWordToken(token, "with"));
+      // One value can come with no "with": "the {Baker} wave 2".
+      const bare = with_ < 0 && rest.length > 1 && rest.at(-1)?.type !== "word";
+      const at = bare ? rest.length - 1 : with_;
+      const nameTokens = at < 0 ? rest : rest.slice(0, at);
+      const read =
+        at < 0
+          ? { values: [] as ScriptValueArg[] }
+          : callValues(rest.slice(bare ? at : at + 1));
+      const named =
+        read && nameTokens.every((token) => token.type === "word")
+          ? {
+              name: nameTokens
+                .map((token) => (token.type === "word" ? token.value : ""))
+                .join(" "),
+              values: read.values,
+              ...(read.names ? { names: read.names } : {}),
+            }
+          : {};
+      // Who it is isn't known, so neither is what it can do: the game
+      // says how it may read, or else any word will do.
+      const step = this.hooks.tellUnknown
+        ? this.hooks.tellUnknown(telling, this.reading)
+        : this.readToldAs(telling, ANY_OWNER).call;
+      const command: ScriptTell["command"] = step
+        ? { word: step.word, args: step.args }
+        : undefined;
+      if (!("name" in named) && !command) {
+        this.error(
+          line,
+          this.say("phrase.not-understood", { line: text.text }),
+        );
+        return null;
+      }
+      return made({ ...named, ...(command ? { command } : {}) });
+    }
+
+    const target = ids.get(
+      scriptIdKey(ownWhole && this.context.self ? this.context.self : head),
+    );
+    // An ID the game doesn't have is reported with the other IDs.
+    if (!target) return null;
+    const partTarget =
+      part === undefined
+        ? undefined
+        : target.partCharacters?.[scriptIdKey(part)];
+    const told =
+      part === undefined
+        ? `{${target.id}}`
+        : ownWhole
+          ? `my {${part}}`
+          : `{${target.id}}'s {${part}}`;
+    // A family is told as one, "all {Ghosts} …"; anything else on its own.
+    if (target.family && !all) {
+      this.error(
+        line,
+        this.say("tell.family-needs-all", { told, said: text.text }),
+        `all ${told} ${text.text}${go ? " and go" : ""}`,
+      );
+      return null;
+    }
+    if (all && !target.family) {
+      this.error(
+        line,
+        this.say("tell.all-not-family", { told, said: text.text }),
+        `${told} ${text.text}${go ? " and go" : ""}`,
+      );
+      return null;
+    }
+    const targetOwner = partTarget?.owner ?? target.owner;
+    if (!targetOwner) {
+      this.error(line, this.say("tell.not-character", { told }));
+      return null;
+    }
+    const self =
+      this.context.self !== undefined &&
+      scriptIdKey(this.context.self) === scriptIdKey(head);
+    if (self)
+      this.problems.push({
+        line: line.number,
+        start: line.text.start,
+        end: line.text.end,
+        severity: "tip",
+        ...this.say("tell.self", { told, said: text.text }),
+        suggestion: text.text,
+      });
+    const own = partTarget?.words ?? target.words ?? [];
+    // Telling itself, it can use every function this script can, as written
+    // now (the game's list of its functions is from when it was last saved).
+    const functions: readonly (ScriptLearned & { parts: string[] })[] = self
+      ? this.knownByLength
+      : byLength([
+          ...own,
+          ...(this.context.sharedWords ?? []).filter(
+            (word) => !own.some((each) => each.name === word.name),
+          ),
+        ]);
+    const secret = functions.find(
+      (word) =>
+        !self &&
+        word.secret &&
+        word.parts.every((each, index) => isWordToken(rest[index], each)),
+    );
+    if (secret) {
+      this.error(line, this.say("tell.secret", { name: secret.name, told }));
+      return null;
+    }
+    const call = this.readCallOf(rest, functions, line);
+    if (call) return made(call);
+    if (call === null) return null;
+    const read = this.hooks.tellKnown
+      ? this.hooks.tellKnown(telling, targetOwner, this.reading)
+      : this.readToldAs(telling, targetOwner);
+    if (read === null) return null;
+    if (read.call && !failed(read.problems)) {
+      this.problems.push(...read.problems);
+      return made({ command: { word: read.call.word, args: read.call.args } });
+    }
+    const scratch = read.problems;
+    // A mistake in a step it does know ("wait" with no time) says more.
+    const lost = scratch.every(
+      (problem) => problem.severity !== "error" || isScriptLostProblem(problem),
+    );
+    if (!lost) {
+      this.problems.push(...scratch);
+      return null;
+    }
+    const written = rest
+      .map((token) => (token.type === "word" ? token.value : ""))
+      .filter(Boolean)
+      .join(" ");
+    const near = functions
+      .filter((word) => !word.secret)
+      .map((word) => {
+        // No more than 20, however long the names are.
+        const most = Math.min(
+          20,
+          Math.max(2, Math.floor(word.name.length / 3)),
+        );
+        return { word, far: editDistance(word.name, written, most) };
+      })
+      .filter(({ far }) => far < Infinity)
+      .sort((a, b) => a.far - b.far)[0]?.word;
+    const example = this.examples.step;
+    this.error(
+      line,
+      near
+        ? this.say("tell.unknown-meant", {
+            told,
+            said: text.text,
+            name: near.name,
+          })
+        : example === undefined
+          ? this.say("tell.unknown", { told, said: text.text })
+          : this.say("tell.unknown-like", {
+              told,
+              said: text.text,
+              step: example,
+            }),
+      near ? `${told} ${near.name}${go ? " and go" : ""}` : undefined,
+    );
+    return null;
+  }
+
+  /** A telling's words read as a step of this owner's. */
+  protected readToldAs(told: ScriptTold, owner: ScriptOwner): ScriptToldRead {
+    const problems: ScriptProblem[] = [];
+    const call: ScriptCall | null = readScriptPhrase(
+      this.splat,
+      told.rest,
+      told.text,
+      ["mode", "step"],
+      owner,
+      problems,
+    );
+    return { call, problems };
+  }
+
+  /** What a trigger can bring only in a rule the game starts: the things with choices. */
+  protected get brought(): ReadonlySet<string> {
+    return this.splat.kept(
+      "reader.brought",
+      () =>
+        new Set(
+          scriptTriggerValues(this.splat)
+            .filter((value) => value.choices)
+            .map((value) => value.key),
+        ),
+    );
+  }
+
+  /**
+   * The first entity a line names that is marked `each`, or that this
+   * owner can't name (`owners`): the entity, and the ID as written.
+   */
+  protected entityOn(
+    line: ScriptLine,
+    what: "each" | "owners",
+  ): { entity: EntityDef; written: string } | undefined {
+    const entities = this.splat.kept("reader.entities", () => {
+      const byKey = new Map<string, EntityDef>();
+      for (const entity of this.splat.vocabulary.entities ?? [])
+        for (const id of [entity.id, ...(entity.also ?? [])])
+          byKey.set(scriptIdKey(id), entity);
+      return byKey;
+    });
+    const wanted = (entity: EntityDef | undefined) =>
+      entity !== undefined &&
+      (what === "each"
+        ? entity.each === true
+        : entity.owners !== undefined &&
+          !Object.entries(entity.owners).every(([trait, values]) => {
+            const mine = this.owner.traits[trait];
+            return mine === undefined || values.includes(mine);
+          }));
+    for (const token of line.tokens) {
+      const written =
+        token.type === "id"
+          ? token.value
+          : token.type === "variable" && what === "each"
+            ? readTheirVariable(token.value)?.id
+            : undefined;
+      if (written === undefined) continue;
+      const entity = entities.get(scriptIdKey(written));
+      if (entity && wanted(entity)) return { entity, written };
+    }
+    return undefined;
+  }
+}

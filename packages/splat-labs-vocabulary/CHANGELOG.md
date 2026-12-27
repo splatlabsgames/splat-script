@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to `@splatlabsgames/splat-labs-vocabulary` are listed here.
+While the version starts with `0.`, any release may change the API.
+
+## 0.1.0 (2026-12-26)
+
+The vocabulary of the Splat Labs games, moved out of the Splat Labs game
+engine. It needs `@splatlabsgames/splat-script` 0.2.
+
+- `SPLAT_LABS`: the whole vocabulary, for `createSplatScript`.
+- Owners: `SplatLabsOwner` (a game and a kind of character),
+  `splatLabsOwner` to read a script for one, and the ready-made ones
+  (`PLATFORMER_ENEMY`, `ADVENTURE_VILLAGER` and the rest).
+- The words (`SCRIPT_WORDS`), what an `if` can ask
+  (`SCRIPT_CONDITION_WORDS`), and the names a script can use: weapons,
+  items, weather, effects.
+- The games' own messages (`SPLAT_LABS_MESSAGES`), each with a code that
+  starts `splat-labs/`.
+- The games' hooks: lines with a grammar of their own (a shop keeper's
+  offers, a villager's questions), the checks that words alone can't say,
+  and the old wordings that get a fix to the new one.

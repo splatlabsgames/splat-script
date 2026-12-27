@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to `@splatlabsgames/splat-script` are listed here. While the
+version starts with `0.`, any release may change the API.
+
+## 0.2.0 (2026-12-26)
+
+Splat Script reads scripts, for any game. Everything that reads a script
+without running it moved out of the Splat Labs game engine: the lexer, the
+reader and its checks, the formatter, the colors and the blocks.
+
+- **Vocabularies.** A game says what its scripts can say with
+  `defineVocabulary`: its owners, words, slots, entities, properties, checks
+  and messages, as plain data, plus `hooks` for the few rules data can't say.
+  `createSplatScript(vocabulary)` makes the language for that game. Two games
+  can be read side by side: nothing is kept outside the instance.
+- **Reading.** `splat.parse(source, { owner, … })` gives a script's rules and
+  steps and every problem with it. It never throws.
+- **Messages with codes.** Every problem has a `code` that never changes and
+  the `data` its words were made from. A vocabulary's `messages` can give any
+  code other words, or another language.
+- **Editor tools.** `splat.format`, `splat.roles` (colors), `splat.blocks`,
+  and the functions that change a script block by block (`moveBlock`,
+  `addWords`, `withSlot` and the rest).
+- **Data only.** `vocabularyData` gives a vocabulary without its hooks, as
+  JSON. An instance made from it formats and colors the same.
+- The language's own words (`@count is 0`, `when "alarm"`, `trigger`, `wait`,
+  `log`, lists and functions) need no vocabulary: `SCRIPT_CORE_WORDS`.
+- Values, types and the built-in functions (`scriptValueType`,
+  `SCRIPT_BUILTINS`, `scriptTypeFits` and the rest).
+
+## 0.1.0 (not published)
+
+The first pieces of Splat Script, moved out of the Splat Labs game engine:
+
+- Token types: `ScriptToken`, `ScriptRawToken`, `ScriptSymbolToken`,
+  `FunctionArg`, `ScriptLexProblem`.
+- Math: `foldScriptMath` reads the sums in a line's tokens, and
+  `scriptMathValue` works one out.
+- Timing: `readTimingFunction` and `scriptTimingValue`, for timings written the
+  way CSS writes them (`ease-in`, `cubic-bezier(…)`, `linear(…)`, `steps(…)`).

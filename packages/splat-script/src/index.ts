@@ -1,0 +1,467 @@
+/**
+ * Splat Script: a plain-words scripting language for games.
+ *
+ * Everything a host can use is named here. A file in this package that
+ * isn't exported from this one is private, and can change at any time.
+ */
+export { createSplatScript } from "./language";
+export type { SplatScript } from "./language";
+
+export {
+  defineVocabulary,
+  SCRIPT_DEFAULT_LIMITS,
+  vocabularyData,
+  vocabularyProblems,
+} from "./vocabulary";
+export type {
+  ColorsDef,
+  EntityDef,
+  PartsDef,
+  PropertyDef,
+  PropertyStepDef,
+  ScriptLimits,
+  ThingKindDef,
+  TriggerValueDef,
+  Vocabulary,
+  VocabularyHooks,
+} from "./vocabulary";
+
+export {
+  fillScriptMessage,
+  isHostMessageCode,
+  isScriptLostProblem,
+  scriptSaid,
+} from "./problems";
+export type {
+  ScriptMessages,
+  ScriptProblem,
+  ScriptProblemData,
+  ScriptSaid,
+} from "./problems";
+export { SCRIPT_MESSAGES, scriptOwnWords } from "./messages";
+export type { ScriptMessageCode, ScriptSay } from "./messages";
+
+export {
+  SCRIPT_ANSWER_MAX_LETTERS,
+  SCRIPT_CORE_ARG_LIMITS,
+  SCRIPT_GLIDE_LIMITS,
+  SCRIPT_GLIDES,
+  SCRIPT_MODE_FOR_LIMITS,
+  SCRIPT_REPEAT_FOREVER,
+  SCRIPT_REPEAT_LIMITS,
+  SCRIPT_VALUE_MAX_LETTERS,
+  scriptArgLimits,
+  scriptKindLimits,
+  scriptListedWords,
+  scriptOwnerIs,
+  scriptOwnerKey,
+  scriptOwnerOne,
+  scriptOwnerThing,
+  scriptOwnerTraits,
+  scriptReadWords,
+  scriptWordFits,
+  scriptWordOf,
+  scriptWordReads,
+  scriptWordsFor,
+  scriptWordWrongTrait,
+} from "./words";
+export type {
+  ArgKindDef,
+  OwnerTest,
+  OwnerTraitDef,
+  ScriptArgLimits,
+  ScriptCoreArgKind,
+  ScriptOwner,
+  ScriptWordKind,
+  WordDef,
+} from "./words";
+
+export {
+  isScriptCoreWord,
+  SCRIPT_CORE_WORD_LIST,
+  SCRIPT_CORE_WORDS,
+} from "./core-words";
+export type { ScriptCoreWordId } from "./core-words";
+
+export {
+  isNothing,
+  isScriptList,
+  isScriptNumeric,
+  isScriptPointer,
+  NOTHING,
+  SCRIPT_LIST_MOST,
+  scriptListHas,
+  scriptListIndex,
+  scriptListThings,
+  scriptNumber,
+  scriptPointer,
+  scriptValueKidName,
+  scriptValuesCompare,
+  scriptValueText,
+  scriptValueType,
+  scriptValueWritten,
+} from "./values";
+export type {
+  ScriptList,
+  ScriptListItem,
+  ScriptLiteral,
+  ScriptPointer,
+  ScriptValue,
+  ScriptValueCompare,
+  ScriptValueType,
+} from "./values";
+
+export {
+  amountText,
+  clampAmount,
+  editDistance,
+  EVENT_STARTS,
+  isEventWithoutWhen,
+  isScriptValueAsIs,
+  phraseTokens,
+  readEmptyList,
+  readScriptPhrase,
+  SCRIPT_VALUE_WORDS,
+  scriptAndList,
+  scriptCatalogEntry,
+  scriptCatalogNearest,
+  scriptListOfNames,
+  scriptChoicesFor,
+  scriptOrList,
+  scriptPhraseTrace,
+  scriptSlotInPattern,
+  SKIPPED_WORDS,
+  wordAt,
+} from "./phrases";
+export type {
+  LineText,
+  PatternToken,
+  PhraseHookLine,
+  PhraseHookMatch,
+  PhraseHookProblem,
+  PhraseHooks,
+  PhraseToken,
+  ScriptArgs,
+  ScriptCall,
+  ScriptCoreArgs,
+  ScriptNumberRef,
+  ScriptPatternPart,
+  ScriptPlainValue,
+  ScriptValueArg,
+} from "./phrases";
+
+export {
+  cleanScriptId,
+  cleanScriptThing,
+  idParts,
+  SCRIPT_ID_MAX,
+  SCRIPT_ME_ID,
+  scriptIdKey,
+  scriptThingKey,
+  scriptThingShown,
+  scriptVariableId,
+  variableOfScriptId,
+} from "./ids";
+
+export {
+  commentStart,
+  lexScript,
+  PROPERTY_VARIABLE,
+  propertyVariable,
+  readPropertyVariable,
+  readTheirVariable,
+  readTriggerVariable,
+  sameScriptWho,
+  SCRIPT_PLAIN_AT,
+  SCRIPT_PLAIN_BRACKET,
+  SCRIPT_PLAIN_WORD,
+  SCRIPT_RESULT_MARK,
+  SCRIPT_VARIABLE_MAX,
+  scriptPropertyShown,
+  scriptQuotedParts,
+  scriptQuotedText,
+  scriptTriggerValues,
+  scriptVariableShown,
+  scriptWhoOfId,
+  scriptWhoShown,
+  scriptWords,
+  SHARED_VARIABLE,
+  THEIR_VARIABLE,
+  THEIR_VARIABLE_IN_WORDS,
+  theirVariable,
+  TRIGGER_ID_KEY,
+  TRIGGER_VARIABLE,
+  triggerOwnOf,
+  triggerOwnRead,
+  triggerOwnSource,
+  triggerValueOf,
+  triggerVariableShown,
+} from "./lexer";
+export type { ScriptLexed, ScriptPropertyValue, ScriptWho } from "./lexer";
+
+export type {
+  FunctionArg,
+  ScriptLexProblem,
+  ScriptRawToken,
+  ScriptSymbolToken,
+  ScriptToken,
+} from "./tokens";
+
+export {
+  foldScriptMath,
+  isScriptCallGroup,
+  isScriptMath,
+  SCRIPT_MATH_MAX_DEPTH,
+  scriptMathDividesByZero,
+  scriptMathShown,
+  scriptMathValue,
+  scriptMathVariables,
+  scriptTokenVariables,
+} from "./math";
+export type {
+  ScriptCallGroup,
+  ScriptMath,
+  ScriptMathSide,
+  ScriptMathSign,
+} from "./math";
+
+export {
+  isTimingKeyword,
+  readTimingFunction,
+  SCRIPT_TIMING_FUNCTIONS,
+  SCRIPT_TIMING_KEYWORDS,
+  SCRIPT_TIMING_WORDS,
+  scriptTimingValue,
+  timingText,
+} from "./timing";
+export type {
+  ScriptFunctionToken,
+  ScriptTiming,
+  StepsPosition,
+  TimingRead,
+} from "./timing";
+
+export {
+  compareWords,
+  firstWord,
+  groupLines,
+  isElseLine,
+  isEndLine,
+  isEventLine,
+  isIfLine,
+  isLearnLine,
+  isLookLine,
+  isRepeatLine,
+  isWordToken,
+  scopedVariables,
+  scriptLogLead,
+} from "./lines";
+export type { ScriptLine } from "./lines";
+
+export {
+  readScriptTree,
+  scriptTreeHead,
+  scriptTreeLines,
+  scriptTreeText,
+} from "./tree";
+export type {
+  ScriptTree,
+  ScriptTreeBody,
+  ScriptTreeLine,
+  ScriptTreeNode,
+} from "./tree";
+
+export {
+  isPlainListOf,
+  isScriptListType,
+  isThingListType,
+  joinScriptTypes,
+  SCRIPT_THING,
+  scriptItemType,
+  scriptListTypeOf,
+  scriptThingKindName,
+  scriptTypeFits,
+  scriptTypeName,
+  scriptTypePointer,
+} from "./types";
+export type { ScriptListOf, ScriptType } from "./types";
+
+export {
+  isScriptTimeZone,
+  readScriptBuiltin,
+  SCRIPT_BUILTINS,
+  SCRIPT_FILTERS,
+  scriptBuiltinName,
+  scriptBuiltinNameClash,
+  scriptBuiltinNamed,
+  scriptBuiltinOf,
+  scriptBuiltinType,
+  scriptBuiltinValue,
+  scriptBuiltinWants,
+  scriptBuiltinWritten,
+  scriptFilterNamed,
+  scriptFilterNames,
+  scriptFilterWords,
+} from "./builtins";
+export type { ScriptBuiltinId, ScriptBuiltinWord } from "./builtins";
+
+export {
+  readScriptCondition,
+  SCRIPT_COMPARES,
+  scriptCheckNumberToEnd,
+  scriptChecksFor,
+  scriptCoreCheck,
+  scriptCompareAt,
+} from "./conditions";
+export type {
+  CheckDef,
+  CheckHookLine,
+  CheckHookProblem,
+  CheckHooks,
+  ScriptCheckMarks,
+  ScriptCompare,
+  ScriptCondition,
+  ScriptConditionAtom,
+  ScriptCoreCheck,
+  ScriptGameCheck,
+} from "./conditions";
+
+export { SCRIPT_WORD_DEPTH } from "./ast";
+export type {
+  ParsedScript,
+  ScriptBreak,
+  ScriptCommand,
+  ScriptCounter,
+  ScriptFamilyRule,
+  ScriptIf,
+  ScriptLearned,
+  ScriptLinePart,
+  ScriptOwnCall,
+  ScriptOwnWord,
+  ScriptRepeat,
+  ScriptRepeatTimes,
+  ScriptReturn,
+  ScriptRule,
+  ScriptStatement,
+  ScriptStopTriggering,
+  ScriptTell,
+  ScriptTrigger,
+} from "./ast";
+
+export type {
+  LineHooks,
+  LineReading,
+  ReviewHook,
+  ScriptCheckName,
+  ScriptIdEntry,
+  ScriptIds,
+  ScriptOwnVariable,
+  ScriptReadContext,
+  ScriptReview,
+  ScriptScopes,
+  ScriptTold,
+  ScriptToldRead,
+  ScriptTriggerIndex,
+} from "./reading";
+
+export { scriptTestLines, scriptTestText } from "./test-text";
+
+export {
+  builtinClash,
+  readLearnHeader,
+  scriptLearnedFunctions,
+  scriptLearns,
+} from "./read/names";
+
+export {
+  scriptLineParts,
+  scriptRuleKey,
+  scriptTriggerKey,
+  valuesByName,
+} from "./read/statement-helpers";
+
+export { parseScript, scriptOwnVariables, scriptTriggerIndex } from "./parse";
+export {
+  scriptOwnVariableTypes,
+  scriptTypeProblems,
+  scriptVariableSets,
+  settleScriptTypes,
+} from "./type-check";
+export type {
+  ScriptSetType,
+  ScriptSettledTypes,
+  ScriptTypeContext,
+  ScriptTypedParts,
+  ScriptTypeIndex,
+  ScriptTypeSource,
+  ScriptVariableSet,
+} from "./type-check";
+
+export { scriptEntityOf } from "./check/names";
+export type { ScriptOwnTriggers } from "./check/names";
+export { eachScriptStatement } from "./check/steps";
+
+export type { ScriptRedLines } from "./red-lines";
+
+export type { RetiredWording, RetiredWords } from "./retired";
+
+export {
+  scriptEndsOf,
+  scriptLineRoles,
+  scriptRoleRuns,
+  scriptRoles,
+} from "./roles";
+export type { ScriptEndOf, ScriptPartRole, ScriptRoleRun } from "./roles";
+
+export { formatScript, SCRIPT_WRAP_LETTERS } from "./format";
+
+export {
+  blockKind,
+  blockSegments,
+  blocksToScript,
+  blockTokenStart,
+  scriptToBlocks,
+} from "./blocks";
+export type {
+  BlockBody,
+  BlockLine,
+  BlockSegment,
+  ScriptBlock,
+  ScriptBlocks,
+} from "./blocks";
+
+export {
+  blockEndings,
+  numberSlot,
+  scriptVariables,
+  slotNumber,
+  withLog,
+  withSlot,
+  withWords,
+} from "./block-edits";
+export type { BlockEnding, NumberSlot } from "./block-edits";
+
+export {
+  addBranch,
+  addWords,
+  blockById,
+  blockId,
+  blockOrder,
+  blockPlace,
+  blockText,
+  canPlace,
+  copyBlock,
+  dragKind,
+  firstLine,
+  insertWords,
+  moveBlock,
+  movePlaces,
+  placeNeighbours,
+  placesFor,
+  removeBlock,
+  removeBranch,
+  TOP,
+  wordsKind,
+  wordsToBlocks,
+} from "./block-moves";
+export type { BlockChange, BlockPlace, DragKind } from "./block-moves";

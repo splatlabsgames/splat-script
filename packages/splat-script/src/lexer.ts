@@ -1,0 +1,1294 @@
+/**
+ * Splits a Splat Script into tokens: words, numbers, words in quotes,
+ * @variables, functions like "cubic-bezier(0.5, 0, 1, 1)", math like
+ * "(2 + 2) / 2", and the end of each line. Capitals, curly quotes and
+ * punctuation like : { } , ! are smoothed away here, so the parser never
+ * sees them (commas count only inside a function, and between values: see
+ * foldScriptMath), and a "#" starts a comment that runs to the end of the
+ * line.
+ */
+import { cleanScriptThing, scriptIdKey, scriptThingShown } from "./ids";
+import type { SplatScript } from "./language";
+import { foldScriptMath } from "./math";
+import type { ScriptProblemData } from "./problems";
+import type {
+  FunctionArg,
+  ScriptLexProblem,
+  ScriptRawToken,
+  ScriptSymbolToken,
+  ScriptToken,
+} from "./tokens";
+import type { PartsDef, PropertyDef, TriggerValueDef } from "./vocabulary";
+
+/**
+ * Words that come before a value, so a "(" stuck to one opens math, not a
+ * function: "@x is(2 + 2)".
+ */
+const BEFORE_VALUE = new Set([
+  "gets",
+  "is",
+  "with",
+  "and",
+  "by",
+  "to",
+  "from",
+  "back",
+  "at",
+  "equals",
+  "if",
+  "not",
+  "or",
+]);
+
+const SYMBOLS: Record<string, ScriptSymbolToken["value"]> = {
+  "+": "+",
+  "-": "-",
+  "*": "*",
+  "×": "*",
+  "/": "/",
+  "÷": "/",
+  "(": "(",
+  ")": ")",
+  ",": ",",
+};
+
+/** The timings written with brackets (see timing.ts). */
+const TIMING_FUNCTIONS = new Set(["cubic-bezier", "linear", "steps"]);
+
+/** A word, with hyphens inside it ("ease-in-out", "jump-start"). */
+const WORD = /^[a-z][a-z']*(?:-[a-z][a-z']*)*/i;
+
+export type ScriptLexed = {
+  tokens: ScriptToken[];
+  problems: ScriptLexProblem[];
+  /** Each line as written, curly quotes made straight, for messages. */
+  lines: string[];
+  /**
+   * The IDs inside properties ("{Door}" in "my distance to {Door}"),
+   * which are one variable token in `tokens`: so they're still checked.
+   */
+  placeIds: ScriptToken[];
+};
+
+/** Words that mean the same as another, so either can be written. */
+const SAME_WORDS = new Map([
+  ["whenever", "when"],
+  ["towards", "toward"],
+]);
+
+/**
+ * Names every JavaScript object already answers to: a @variable can't have
+ * one, so no store of them ever hands back something that isn't a value.
+ */
+const RESERVED_VARIABLES = new Set(["constructor", "__proto__"]);
+
+/** The most letters a @variable's name can have. */
+export const SCRIPT_VARIABLE_MAX = 60;
+
+/**
+ * A plain "@" in quoted words, written `\@`: it stands in the words until
+ * they're shown, so filling in @variables passes it by (see scriptWords).
+ */
+export const SCRIPT_PLAIN_AT = "\uE000";
+
+/**
+ * In front of a plain "shared" in quoted words, written `\shared`: so
+ * "shared @x" there isn't read as the shared @x (see scriptWords).
+ */
+export const SCRIPT_PLAIN_WORD = "\uE001";
+
+/**
+ * A plain "(" in quoted words, written `\(`: one that never starts code,
+ * even with "@" or "{" after it (see SCRIPT_RESULT_MARK, scriptWords).
+ */
+export const SCRIPT_PLAIN_BRACKET = "\uE002";
+
+/**
+ * Code in brackets in quoted words, "Hi (@name then upper case)": the
+ * parser runs it before the line, and leaves this mark, the answer's place
+ * and the mark again, where it was; filling in the words puts the answer
+ * there.
+ */
+export const SCRIPT_RESULT_MARK = "\uE003";
+
+/**
+ * A variable's name for "shared @x": always the game's @x, never a
+ * script's own.
+ */
+export const SHARED_VARIABLE = "shared:";
+
+/**
+ * A variable's name for another script's own @x, written "{Guard} @blocks"
+ * or "{Guard}'s @blocks": THEIR_VARIABLE, the ID as written, THEIR_SPLIT,
+ * then the name.
+ */
+export const THEIR_VARIABLE = "their:";
+const THEIR_SPLIT = "\uE003";
+
+/** The variable's name for `{id} @name`. */
+export function theirVariable(id: string, name: string): string {
+  return `${THEIR_VARIABLE}${id}${THEIR_SPLIT}${name}`;
+}
+
+/** Whose @variable a name is, for `{Guard} @blocks`: the ID as written, and the name. */
+export function readTheirVariable(
+  name: string,
+): { id: string; name: string } | undefined {
+  if (!name.startsWith(THEIR_VARIABLE)) return undefined;
+  const split = name.indexOf(THEIR_SPLIT);
+  if (split < 0) return undefined;
+  return {
+    id: name.slice(THEIR_VARIABLE.length, split),
+    name: name.slice(split + THEIR_SPLIT.length),
+  };
+}
+
+/**
+ * What a trigger brought, read inside its "when": `trigger @count` (a
+ * value given by name), `trigger 2 value` or `trigger 2nd value` (by
+ * number), and what it knows without being given it, `trigger name`,
+ * `trigger id`, and whatever the game's vocabulary adds (`trigger row`,
+ * `trigger power-up`). Each is one variable: TRIGGER_VARIABLE then "count",
+ * "#2", or TRIGGER_OWN and the thing (".name", ".power-up"), so `trigger
+ * name` and a value named @name stay apart.
+ */
+export const TRIGGER_VARIABLE = "trigger:";
+
+/** In front of a known thing's name in its variable. */
+const TRIGGER_OWN = ".";
+
+/** `{trigger id}` as scriptIdKey gives it: the sender of a trigger. */
+export const TRIGGER_ID_KEY = "trigger id";
+
+/** What every trigger knows without being given it: its name, and who sent it. */
+const TRIGGER_BUILT_INS: readonly TriggerValueDef[] = [
+  { key: "name", words: ["name"] },
+  { key: "id", words: ["id"] },
+];
+
+/**
+ * Everything a trigger can know without being given it: its name and
+ * sender, then what the game's vocabulary adds.
+ */
+export function scriptTriggerValues(
+  splat: SplatScript,
+): readonly TriggerValueDef[] {
+  return tablesOf(splat).triggerValues;
+}
+
+/**
+ * `name`, `power-up`… after "trigger", as a regex group's source: for
+ * `trigger name` in words in quotes and in math.
+ */
+export function triggerOwnSource(splat: SplatScript): string {
+  return scriptTriggerValues(splat)
+    .map((value) => value.words.join("[- ]"))
+    .join("|");
+}
+
+/** A known thing as written after "trigger" ("power up"): its read name. */
+export function triggerOwnRead(
+  splat: SplatScript,
+  written: string,
+): string | undefined {
+  const words = written.toLowerCase().split(/[- ]+/).join(" ");
+  const value = scriptTriggerValues(splat).find(
+    (each) => each.words.join(" ") === words,
+  );
+  return value ? TRIGGER_OWN + value.key : undefined;
+}
+
+/** The known thing ("name", "power-up") a trigger value is, if it's one. */
+export function triggerOwnOf(read: string): string | undefined {
+  return read.startsWith(TRIGGER_OWN)
+    ? read.slice(TRIGGER_OWN.length)
+    : undefined;
+}
+
+/** What a variable is when it is a known thing a trigger brings (`trigger power-up`). */
+export function triggerValueOf(
+  splat: SplatScript,
+  variable: string,
+): TriggerValueDef | undefined {
+  const read = readTriggerVariable(variable);
+  const thing = read === undefined ? undefined : triggerOwnOf(read);
+  return thing === undefined
+    ? undefined
+    : scriptTriggerValues(splat).find((value) => value.key === thing);
+}
+
+/** The shortcuts "1st" to "5th"; past that it's "trigger 7 value". */
+const TRIGGER_ORDINALS: ReadonlyMap<number, string> = new Map([
+  [1, "st"],
+  [2, "nd"],
+  [3, "rd"],
+  [4, "th"],
+  [5, "th"],
+]);
+
+/** A trigger value's name ("count", "#2", ".name"), if `name` is one. */
+export function readTriggerVariable(name: string): string | undefined {
+  return name.startsWith(TRIGGER_VARIABLE)
+    ? name.slice(TRIGGER_VARIABLE.length)
+    : undefined;
+}
+
+/** How a trigger value is written: "trigger @count", "trigger 2nd value". */
+export function triggerVariableShown(name: string): string {
+  if (name.startsWith("#")) {
+    const number = Number(name.slice(1));
+    const ordinal = TRIGGER_ORDINALS.get(number);
+    return `trigger ${number}${ordinal ?? ""} value`;
+  }
+  const own = triggerOwnOf(name);
+  return own !== undefined ? `trigger ${own}` : `trigger @${name}`;
+}
+
+/**
+ * Joins a property led in by a word ("settings speed", "settings rest
+ * between presses") into one value: the script's own. The longest name
+ * that fits wins, so "settings belt speed" is the belt's.
+ */
+function joinLedProperties(tokens: ScriptRawToken[], tables: LexerTables) {
+  if (!tables.led.size) return;
+  // At the start of a line the leading word isn't a value.
+  for (let at = 1; at < tokens.length; at += 1) {
+    const token = tokens[at];
+    const led = token.type === "word" ? tables.led.get(token.value) : undefined;
+    if (!led) continue;
+    const property = led.find((each) =>
+      each.words.every((word, index) => {
+        const next = tokens[at + 1 + index];
+        return next?.type === "word" && next.value === word;
+      }),
+    );
+    if (!property) continue;
+    const last = at + property.words.length;
+    tokens.splice(at, last - at + 1, {
+      type: "variable",
+      value: propertyVariable({ property: property.key, who: "me" }),
+      line: token.line,
+      start: token.start,
+      end: tokens[last]!.end,
+    });
+  }
+}
+
+/** Joins "trigger @count", "trigger 1st value" and the like into one variable. */
+function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
+  // At the start of a line "trigger" sets one off: never a value.
+  for (let at = 1; at < tokens.length; at += 1) {
+    const token = tokens[at];
+    if (token.type !== "word" || token.value !== "trigger") continue;
+    const next = tokens[at + 1];
+    let name: string | undefined;
+    let last = at + 1;
+    if (next?.type === "variable" && !next.value.includes(":"))
+      name = next.value;
+    else if (next?.type === "word") {
+      // "trigger power-up" (one word) or "trigger power up" (two).
+      for (const { key, words } of tables.triggerValues) {
+        if (next.value === words.join("-")) {
+          name = TRIGGER_OWN + key;
+          break;
+        }
+        const said = words.every((word, index) => {
+          const token = tokens[at + 1 + index];
+          return token?.type === "word" && token.value === word;
+        });
+        if (!said) continue;
+        name = TRIGGER_OWN + key;
+        last = at + words.length;
+        break;
+      }
+    } else if (
+      next?.type === "number" &&
+      Number.isInteger(next.value) &&
+      next.value >= 1 &&
+      !next.percent
+    ) {
+      // "2nd value": the ending is stuck to the number.
+      const ending = tokens[at + 2];
+      const valueAt =
+        ending?.type === "word" &&
+        ending.start === next.end &&
+        TRIGGER_ORDINALS.get(next.value) === ending.value
+          ? at + 3
+          : at + 2;
+      const value = tokens[valueAt];
+      if (value?.type === "word" && value.value === "value") {
+        name = `#${next.value}`;
+        last = valueAt;
+      }
+    }
+    if (name === undefined) continue;
+    tokens.splice(at, last - at + 1, {
+      type: "variable",
+      value: TRIGGER_VARIABLE + name,
+      line: token.line,
+      start: token.start,
+      end: tokens[last]!.end,
+    });
+  }
+}
+
+/**
+ * Another's @variable in words in quotes: "{Guard} @blocks" or
+ * "{Guard}'s @blocks". Group 1 is the ID, group 2 the name.
+ */
+export const THEIR_VARIABLE_IN_WORDS =
+  /\{([^{}\n]+)\}(?:'s)?[ \t]*@([a-z0-9_]+)/gi;
+
+/**
+ * Who a property is about: the script's own ("me"), an entity named by
+ * its plain word ("hero" for "the hero's row"), or the thing with this
+ * ID, as written.
+ */
+export type ScriptWho<Named extends string = string> =
+  "me" | Named | { id: string };
+
+/**
+ * A property read as a value: "my row", "the hero's column", "{Guard}'s
+ * weapon", "my distance to {Door}". `property` is its key in the
+ * vocabulary; `to` is the second thing, for one measured between two.
+ */
+export type ScriptPropertyValue = {
+  property: string;
+  who: ScriptWho;
+  to?: ScriptWho;
+};
+
+/**
+ * A property's name, so checks, math and "is" read it as they read a
+ * @variable: PROPERTY_VARIABLE and its key, then who (and to whom), parted
+ * by THEIR_SPLIT. Nothing stores one: the runner works it out each time.
+ * (The mark says "place" because the first properties were places.)
+ */
+export const PROPERTY_VARIABLE = "place:";
+
+function whoKey(who: ScriptWho): string {
+  return typeof who === "string" ? who : `{${who.id}}`;
+}
+
+function readWho(key: string | undefined): ScriptWho | undefined {
+  if (!key) return undefined;
+  if (key.length > 2 && key.startsWith("{") && key.endsWith("}"))
+    return { id: key.slice(1, -1) };
+  return key.includes("{") || key.includes("}") ? undefined : key;
+}
+
+/** The variable's name for a property. */
+export function propertyVariable(value: ScriptPropertyValue): string {
+  return [
+    PROPERTY_VARIABLE + value.property,
+    whoKey(value.who),
+    ...(value.to ? [whoKey(value.to)] : []),
+  ].join(THEIR_SPLIT);
+}
+
+/** The property a variable's name is, for "my row" and the like. */
+export function readPropertyVariable(
+  name: string,
+): ScriptPropertyValue | undefined {
+  if (!name.startsWith(PROPERTY_VARIABLE)) return undefined;
+  const [property, who, to] = name
+    .slice(PROPERTY_VARIABLE.length)
+    .split(THEIR_SPLIT);
+  const whom = readWho(who);
+  if (!property || !whom) return undefined;
+  const toWhom = readWho(to);
+  return { property, who: whom, ...(toWhom ? { to: toWhom } : {}) };
+}
+
+/** An entity named by its plain word, as kids write it: "{Hero}". */
+function entityShown(splat: SplatScript, word: string): string {
+  return `{${tablesOf(splat).idOfWord.get(word) ?? word}}`;
+}
+
+/** Whose, as kids write it: "my", "{Hero}'s", "{Guard}'s". */
+function whoseShown(splat: SplatScript, who: ScriptWho): string {
+  return who === "me"
+    ? "my"
+    : typeof who === "string"
+      ? `${entityShown(splat, who)}'s`
+      : `{${who.id}}'s`;
+}
+
+/** Who, as kids write it: "me", "{Hero}", "{Door}". */
+export function scriptWhoShown(splat: SplatScript, who: ScriptWho): string {
+  return who === "me"
+    ? "me"
+    : typeof who === "string"
+      ? entityShown(splat, who)
+      : `{${who.id}}`;
+}
+
+/** A property as kids write it: "my row", "my distance to {Door}". */
+export function scriptPropertyShown(
+  splat: SplatScript,
+  value: ScriptPropertyValue,
+): string {
+  const property = tablesOf(splat).properties.get(value.property);
+  const words = property?.words.join(" ") ?? value.property;
+  if (property?.of && "lead" in property.of)
+    return `${property.of.lead} ${words}`;
+  if (property?.of && "entity" in property.of)
+    return `${scriptWhoShown(splat, value.who)} ${words}`;
+  const whose = `${whoseShown(splat, value.who)} ${words}`;
+  return value.to
+    ? `${whose} ${property?.to?.[0] ?? "to"} ${scriptWhoShown(splat, value.to)}`
+    : whose;
+}
+
+/**
+ * Who an ID names in a property: an entity with a plain word of its own
+ * (`{Hero}` is "hero"), anything else the thing with that ID.
+ */
+export function scriptWhoOfId(splat: SplatScript, id: string): ScriptWho {
+  return tablesOf(splat).wordOfId.get(scriptIdKey(id)) ?? { id };
+}
+
+/** Whether two name the same one ("{Door}" and "{door}"). */
+export function sameScriptWho(a: ScriptWho, b: ScriptWho): boolean {
+  if (typeof a === "string" || typeof b === "string") return a === b;
+  return scriptIdKey(a.id) === scriptIdKey(b.id);
+}
+
+/**
+ * A @variable as kids write it: "@x", "shared @x", "{Guard} @x", or a
+ * property, "my row".
+ */
+export function scriptVariableShown(splat: SplatScript, name: string): string {
+  const property = readPropertyVariable(name);
+  if (property) return scriptPropertyShown(splat, property);
+  const theirs = readTheirVariable(name);
+  if (theirs) return `{${theirs.id}} @${theirs.name}`;
+  const fromTrigger = readTriggerVariable(name);
+  if (fromTrigger !== undefined) return triggerVariableShown(fromTrigger);
+  return name.startsWith(SHARED_VARIABLE)
+    ? `shared @${name.slice(SHARED_VARIABLE.length)}`
+    : `@${name}`;
+}
+
+/** What the lexer works out from a vocabulary, once. */
+type LexerTables = {
+  /** A "my" line that sets settings: a comma on it parts them. */
+  settingsLine: RegExp;
+  /** The plain words that name an entity: "hero". */
+  whoWords: ReadonlySet<string>;
+  /** An entity's ID, as scriptIdKey gives it, to its plain word. */
+  wordOfId: ReadonlyMap<string, string>;
+  /** An entity's plain word to its ID as written: "Hero". */
+  idOfWord: ReadonlyMap<string, string>;
+  /** The properties that are someone's, longest name first. */
+  owned: readonly PropertyDef[];
+  /** The first word of each of them: a line with none has nothing to join. */
+  ownedStarts: ReadonlySet<string>;
+  /** The properties led in by a word, by that word, longest name first. */
+  led: ReadonlyMap<string, readonly PropertyDef[]>;
+  /** Every property, by its key. */
+  properties: ReadonlyMap<string, PropertyDef>;
+  /** Lines where a property's words are a step's. */
+  steps: readonly PropertyStep[];
+  triggerValues: readonly TriggerValueDef[];
+  parts: PartsDef | undefined;
+};
+
+/** A property step with each of its words as the list of what it can be. */
+type PropertyStep = { words: readonly (readonly string[])[]; whole: boolean };
+
+function tablesOf(splat: SplatScript): LexerTables {
+  return splat.kept("lexer", () => {
+    const { vocabulary } = splat;
+    const entities = vocabulary.entities ?? [];
+    const named = entities.filter((entity) => entity.word !== undefined);
+    const properties = vocabulary.properties ?? [];
+    const longestFirst = (list: readonly PropertyDef[]) =>
+      [...list].sort((a, b) => b.words.length - a.words.length);
+    const owned = longestFirst(
+      properties.filter((property) => !(property.of && "lead" in property.of)),
+    );
+    const led = new Map<string, PropertyDef[]>();
+    for (const property of properties)
+      if (property.of && "lead" in property.of)
+        led.set(property.of.lead, [
+          ...(led.get(property.of.lead) ?? []),
+          property,
+        ]);
+    for (const [lead, list] of led) led.set(lead, longestFirst(list));
+    // "my row is …" gives a value, whose math may have commas: not a
+    // settings line.
+    const assigned = [
+      ...new Set(
+        owned
+          .filter((property) => property.assignable)
+          .map((property) => property.words[0]!),
+      ),
+    ];
+    return {
+      settingsLine: new RegExp(
+        assigned.length
+          ? `^\\s*my\\b(?!\\s+(?:${assigned.join("|")})\\b)`
+          : "^\\s*my\\b",
+        "i",
+      ),
+      whoWords: new Set(named.map((entity) => entity.word!)),
+      wordOfId: new Map(
+        named.map((entity) => [scriptIdKey(entity.id), entity.word!]),
+      ),
+      idOfWord: new Map(named.map((entity) => [entity.word!, entity.id])),
+      owned,
+      ownedStarts: new Set(owned.map((property) => property.words[0]!)),
+      led,
+      properties: new Map(
+        properties.map((property) => [property.key, property]),
+      ),
+      steps: (vocabulary.propertySteps ?? []).map((step) => ({
+        words: step.words.map((word) =>
+          typeof word === "string" ? [word] : word,
+        ),
+        whole: step.line === "is",
+      })),
+      triggerValues: [
+        ...TRIGGER_BUILT_INS,
+        ...(vocabulary.triggerValues ?? []),
+      ],
+      parts: vocabulary.parts,
+    };
+  });
+}
+
+/** A problem's words and what they were filled in with, by its code. */
+function said(
+  splat: SplatScript,
+  code: string,
+  data?: ScriptProblemData,
+): Pick<ScriptLexProblem, "code" | "data" | "message"> {
+  return {
+    code,
+    ...(data ? { data } : {}),
+    message: splat.message(code, data),
+  };
+}
+
+/** Words in quotes as shown: a plain "@" put back (see SCRIPT_PLAIN_AT). */
+export function scriptWords(text: string): string {
+  return text.includes(SCRIPT_PLAIN_AT) ||
+    text.includes(SCRIPT_PLAIN_WORD) ||
+    text.includes(SCRIPT_PLAIN_BRACKET)
+    ? text
+        .replaceAll(SCRIPT_PLAIN_AT, "@")
+        .replaceAll(SCRIPT_PLAIN_WORD, "")
+        .replaceAll(SCRIPT_PLAIN_BRACKET, "(")
+    : text;
+}
+
+/** Where a "#" comment starts on a line, outside quotes, or -1. */
+export function commentStart(line: string): number {
+  let inQuote = false;
+  for (let index = 0; index < line.length; index += 1) {
+    // Inside quotes, a "\" keeps the character after it ("\"" is a quote).
+    if (inQuote && line[index] === "\\") index += 1;
+    else if (line[index] === '"') inQuote = !inQuote;
+    else if (line[index] === "#" && !inQuote) return index;
+  }
+  return -1;
+}
+
+/**
+ * A line cut into its parts in quotes and out of them, in order, as the
+ * reader sees them: inside quotes, a "\" keeps the character after it, so
+ * `\"` doesn't end the words. Each quoted part keeps its quote marks; one
+ * never closed runs to the end of the line.
+ */
+export function scriptQuotedParts(
+  line: string,
+): { quoted: boolean; text: string }[] {
+  const parts: { quoted: boolean; text: string }[] = [];
+  let from = 0;
+  let index = 0;
+  while (index < line.length) {
+    if (line[index] !== '"') {
+      index += 1;
+      continue;
+    }
+    if (index > from)
+      parts.push({ quoted: false, text: line.slice(from, index) });
+    const close = closingQuote(line, index);
+    const end = close < 0 ? line.length : close + 1;
+    parts.push({ quoted: true, text: line.slice(index, end) });
+    from = index = end;
+  }
+  if (from < line.length) parts.push({ quoted: false, text: line.slice(from) });
+  return parts;
+}
+
+/**
+ * Where the quote closing words that open at `open` is: the next '"' that
+ * isn't written `\"`. -1 when there's none.
+ */
+function closingQuote(text: string, open: number): number {
+  for (let index = open + 1; index < text.length; index += 1) {
+    if (text[index] === "\\") index += 1;
+    else if (text[index] === '"') return index;
+  }
+  return -1;
+}
+
+/**
+ * The words between quotes: `\"` is a quote mark, `\\` a backslash, and
+ * `\@` a plain "@" that isn't a @variable, and `\(` a plain "(" that
+ * never starts code.
+ */
+function unescapeWords(inside: string): string {
+  return inside.replace(/\\(["\\@(]|shared\b)/gi, (_, kept: string) =>
+    kept === "@"
+      ? SCRIPT_PLAIN_AT
+      : kept === "("
+        ? SCRIPT_PLAIN_BRACKET
+        : kept.length > 1
+          ? SCRIPT_PLAIN_WORD + kept
+          : kept,
+  );
+}
+
+/** A script split into its tokens, for the game `splat` was made for. */
+export function lexScript(splat: SplatScript, source: string): ScriptLexed {
+  const tables = tablesOf(splat);
+  const limits = splat.limits;
+  const tokens: ScriptToken[] = [];
+  const problems: ScriptLexProblem[] = [];
+  const placeIds: ScriptToken[] = [];
+  const lines = source
+    .replace(/\r\n?/g, "\n")
+    .replace(/[“”„]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .split("\n");
+  let charactersSoFar = 0;
+  /** How many lines were read: a script that is too long is cut there. */
+  let linesRead = lines.length;
+  /**
+   * A "my" line ending in a comma carries on over the deeper lines under
+   * it ("my shot speed is fast," / "  size is small"): how deep it is,
+   * while it does. Their commas part its settings too.
+   */
+  let carrying: number | undefined;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = index + 1;
+    const raw = lines[index];
+    charactersSoFar += raw.length + (index > 0 ? 1 : 0);
+    if (index >= limits.lines) {
+      if (lines.slice(index).some((rest) => rest.trim()))
+        problems.push({
+          line,
+          start: 0,
+          end: raw.length,
+          ...said(splat, "lex.too-many-lines", { max: limits.lines }),
+        });
+      linesRead = index;
+      break;
+    }
+    if (charactersSoFar > limits.characters) {
+      problems.push({
+        line,
+        start: 0,
+        end: raw.length,
+        ...said(splat, "lex.too-many-letters", { max: limits.characters }),
+      });
+      linesRead = index;
+      break;
+    }
+    const comment = commentStart(raw);
+    const code = comment < 0 ? raw : raw.slice(0, comment);
+    const indent = code.length - code.trimStart().length;
+    const carried =
+      carrying !== undefined && indent > carrying && code.trim() !== "";
+    if (code.trim() !== "" && !carried) carrying = undefined;
+    const settingsLine = carried || tables.settingsLine.test(code);
+    const lineTokens: ScriptRawToken[] = [];
+    lexLine(splat, code, line, lineTokens, problems, settingsLine);
+    joinParts(lineTokens, 0, tables.parts);
+    joinLedProperties(lineTokens, tables);
+    joinTrigger(lineTokens, tables);
+    joinOwnedProperties(splat, lineTokens, placeIds, carried);
+    if (code.trim().endsWith(",") && (carried || /^\s*my\b/i.test(code)))
+      carrying ??= indent;
+    else if (carried) carrying = undefined;
+    tokens.push(
+      ...foldScriptMath(
+        lineTokens,
+        problems,
+        SHARED_VARIABLE,
+        0,
+        (code, data) => splat.message(code, data),
+      ),
+    );
+    tokens.push({ type: "newline", line, start: raw.length, end: raw.length });
+  }
+  const last = tokens.at(-1);
+  tokens.push({
+    type: "end-of-script",
+    line: last ? last.line : 1,
+    start: last ? last.end : 0,
+    end: last ? last.end : 0,
+  });
+  return { tokens, problems, lines: lines.slice(0, linesRead), placeIds };
+}
+
+function lexLine(
+  splat: SplatScript,
+  text: string,
+  line: number,
+  tokens: ScriptRawToken[],
+  problems: ScriptLexProblem[],
+  /** A "my" line, or one it carries on over: a comma parts its settings. */
+  settingsLine = false,
+) {
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index];
+    if (char === '"') {
+      const close = closingQuote(text, index);
+      if (close < 0) {
+        const end = text.trimEnd().length;
+        problems.push({
+          line,
+          start: index,
+          end,
+          ...said(splat, "lex.open-quote"),
+          suggestion: `${text.trim()}"`,
+        });
+        tokens.push({ type: "broken", line, start: index, end });
+        return;
+      }
+      tokens.push({
+        type: "text",
+        value: unescapeWords(text.slice(index + 1, close)).trim(),
+        line,
+        start: index,
+        end: close + 1,
+      });
+      index = close + 1;
+      continue;
+    }
+    // A "-" stuck between two values is a minus sign: "@a-3", "5-@b".
+    const before = tokens.at(-1);
+    if (
+      char === "-" &&
+      before?.end === index &&
+      (before.type === "variable" ||
+        (before.type === "number" && !before.percent) ||
+        (before.type === "symbol" && before.value === ")")) &&
+      /[\d.@(\s]/.test(text[index + 1] ?? "")
+    ) {
+      tokens.push({
+        type: "symbol",
+        value: "-",
+        line,
+        start: index,
+        end: index + 1,
+      });
+      index += 1;
+      continue;
+    }
+    // A "-" right before a number makes it below 0 ("my hue is -54"), but
+    // not one joining words ("a 1-in-3 chance"): that "-" is a space.
+    const joined =
+      char === "-" && index > 0 && /[a-z0-9]/i.test(text[index - 1]);
+    const number = joined
+      ? null
+      : /^(-?)(\d+(\.\d+)?|\.\d+)(\s*%)?/.exec(text.slice(index));
+    if (number) {
+      tokens.push({
+        type: "number",
+        value: Number(number[1] + number[2]),
+        percent: number[4] !== undefined,
+        line,
+        start: index,
+        end: index + number[0].length,
+      });
+      index += number[0].length;
+      continue;
+    }
+    if (char === "@") {
+      const name = /^@([a-z0-9_]+)/i.exec(text.slice(index));
+      const refused = !name
+        ? undefined
+        : RESERVED_VARIABLES.has(name[1].toLowerCase())
+          ? said(splat, "lex.reserved-variable", { name: name[0] })
+          : name[1].length > SCRIPT_VARIABLE_MAX
+            ? said(splat, "lex.long-variable", { max: SCRIPT_VARIABLE_MAX })
+            : undefined;
+      if (name && refused) {
+        const end = index + name[0].length;
+        problems.push({ line, start: index, end, ...refused });
+        tokens.push({ type: "broken", line, start: index, end });
+        return;
+      }
+      if (name) {
+        tokens.push({
+          type: "variable",
+          value: name[1].toLowerCase(),
+          line,
+          start: index,
+          end: index + name[0].length,
+        });
+        index += name[0].length;
+        continue;
+      }
+      problems.push({
+        line,
+        start: index,
+        end: index + 1,
+        ...said(splat, "lex.bare-at"),
+      });
+      tokens.push({ type: "broken", line, start: index, end: index + 1 });
+      return;
+    }
+    const word = WORD.exec(text.slice(index));
+    if (word) {
+      const lower = word[0].toLowerCase().replace(/'+$/, "");
+      // A name right before "(" is a function, up to its ")".
+      if (text[index + word[0].length] === "(" && !BEFORE_VALUE.has(lower)) {
+        const open = index + word[0].length;
+        const close = text.indexOf(")", open + 1);
+        if (close < 0) {
+          const end = text.trimEnd().length;
+          problems.push({
+            line,
+            start: index,
+            end,
+            ...said(splat, "lex.open-bracket", { name: word[0] }),
+            suggestion: `${text.trim()})`,
+          });
+          tokens.push({ type: "broken", line, start: index, end });
+          return;
+        }
+        // Only a timing is written with brackets ("steps(4)"). A step
+        // written that way, as other languages do, is told how it goes.
+        // (After "with" it is a timing, known or not, and says so itself.)
+        const after = tokens.at(-1);
+        const timed = after?.type === "word" && after.value === "with";
+        if (!timed && !TIMING_FUNCTIONS.has(lower)) {
+          const inside = text.slice(open + 1, close).trim();
+          const plain = `${word[0]} ${inside}`.trim();
+          problems.push({
+            line,
+            start: index,
+            end: close + 1,
+            ...said(splat, "lex.brackets", { plain }),
+            suggestion: (
+              text.slice(0, index) +
+              plain +
+              text.slice(close + 1)
+            ).trim(),
+          });
+          tokens.push({ type: "broken", line, start: index, end: close + 1 });
+          return;
+        }
+        tokens.push({
+          type: "function",
+          name: lower,
+          args: functionArgs(text.slice(open + 1, close)),
+          line,
+          start: index,
+          end: close + 1,
+        });
+        index = close + 1;
+        continue;
+      }
+      tokens.push({
+        type: "word",
+        value: SAME_WORDS.get(lower) ?? lower,
+        line,
+        start: index,
+        end: index + word[0].length,
+      });
+      index += word[0].length;
+      continue;
+    }
+    if (char === "{") {
+      const close = text.indexOf("}", index + 1);
+      const name =
+        close < 0 ? "" : cleanScriptThing(text.slice(index + 1, close));
+      if (name) {
+        // "{boss, left head}", the old way to name a part: still read, so
+        // the rest of the line is, but words are how it's written.
+        if (name.includes(",")) {
+          const better = scriptThingShown(name, tablesOf(splat).parts?.own);
+          problems.push({
+            line,
+            start: index,
+            end: close + 1,
+            ...said(splat, "lex.part-comma", { better }),
+            suggestion: (
+              text.slice(0, index) +
+              better +
+              text.slice(close + 1)
+            ).trim(),
+          });
+        }
+        // "{Guard} @blocks" or "{Guard}'s @blocks": the Guard's own @blocks,
+        // one variable.
+        const owned = /^(?:'s)?[ \t]*@([a-z0-9_]+)/i.exec(
+          text.slice(close + 1),
+        );
+        if (
+          owned &&
+          !name.includes(",") &&
+          owned[1].length <= SCRIPT_VARIABLE_MAX &&
+          !RESERVED_VARIABLES.has(owned[1].toLowerCase())
+        ) {
+          const end = close + 1 + owned[0].length;
+          tokens.push({
+            type: "variable",
+            value: theirVariable(name, owned[1].toLowerCase()),
+            line,
+            start: index,
+            end,
+          });
+          index = end;
+          continue;
+        }
+        tokens.push({
+          type: "id",
+          value: name,
+          line,
+          start: index,
+          end: close + 1,
+        });
+        index = close + 1;
+        continue;
+      }
+    }
+    // "<", ">", "<=" and ">=" are "under", "over", "at most" and "at
+    // least"; "is" may be left out before one ("@coins >= 3").
+    const sign = /^(<=|>=|≤|≥|<|>)/.exec(text.slice(index))?.[1];
+    if (sign) {
+      const last = tokens.at(-1);
+      const led =
+        last?.type === "word" && (last.value === "is" || last.value === "not");
+      const words =
+        {
+          "<": ["under"],
+          ">": ["over"],
+          "<=": ["at", "most"],
+          "≤": ["at", "most"],
+          ">=": ["at", "least"],
+          "≥": ["at", "least"],
+        }[sign] ?? [];
+      for (const value of led ? words : ["is", ...words])
+        tokens.push({
+          type: "word",
+          value,
+          line,
+          start: index,
+          end: index + sign.length,
+        });
+      index += sign.length;
+      continue;
+    }
+    if (char === "%")
+      tokens.push({
+        type: "word",
+        value: "%",
+        line,
+        start: index,
+        end: index + 1,
+      });
+    // On a "my" line a comma parts settings ("my shot speed is fast, size
+    // is small"): kept as a word of its own. "my row is …" gives a value,
+    // whose math may have commas.
+    if (char === "," && settingsLine)
+      tokens.push({
+        type: "word",
+        value: ",",
+        line,
+        start: index,
+        end: index + 1,
+      });
+    // Math signs, brackets and commas: read by foldScriptMath.
+    else if (SYMBOLS[char] && !joined)
+      tokens.push({
+        type: "symbol",
+        value: SYMBOLS[char],
+        line,
+        start: index,
+        end: index + 1,
+      });
+    // Anything else (spaces, : { } ! and so on) is skipped.
+    index += 1;
+  }
+}
+
+/**
+ * A thing's parts on one line (its tokens from `from` on), each made one
+ * ID: "my {left head}" is a part of the script's own thing, "boss, left
+ * head" where the vocabulary's own thing is "boss", and "{Big Flower}'s
+ * {left head}" another's, "Big Flower, left head", like "{Guard}'s row"
+ * (the "'s" is up to the kid). The part that means the whole thing
+ * ("{body}") is the thing itself. A "the" before an ID goes, in every
+ * game; parts are joined only where the vocabulary has them.
+ */
+function joinParts(
+  tokens: ScriptRawToken[],
+  from: number,
+  parts: PartsDef | undefined,
+) {
+  const line = tokens.splice(from);
+  const isWord = (token: ScriptRawToken | undefined, value: string) =>
+    token?.type === "word" && token.value === value;
+  /** A plain ID: not a part already. */
+  const plainId = (token: ScriptRawToken | undefined) =>
+    token?.type === "id" && !token.value.includes(",") ? token : undefined;
+  const whole = parts ? scriptIdKey(parts.whole) : undefined;
+  const named = (owner: string, part: string) =>
+    scriptIdKey(part) === whole ? owner : `${owner}, ${part}`;
+  for (let index = 0; index < line.length; index += 1) {
+    const token = line[index];
+    // "any {Ghosts}" is any thing in the group: the name says that already.
+    if (
+      (isWord(token, "the") || isWord(token, "any")) &&
+      (line[index + 1]?.type === "id" ||
+        // "the {Hero}'s @karma": another's @variable, read as one token.
+        (isWord(token, "the") &&
+          line[index + 1]?.type === "variable" &&
+          readTheirVariable((line[index + 1] as { value: string }).value) !==
+            undefined))
+    )
+      continue;
+    const owner = parts ? plainId(token) : undefined;
+    if (owner) {
+      // "{Guard}'s": the "'" is skipped, leaving an "s" right after the "}".
+      const s = line[index + 1];
+      const owned =
+        s?.type === "word" && s.value === "s" && s.start === owner.end + 1;
+      const at = owned ? index + 2 : index + 1;
+      const part = plainId(line[at]);
+      // Two IDs starting a line without the "'s" are two things told at
+      // once ("{Baker} {Guard} attack"), which the parser says it can't.
+      if (part && (owned || index + from > 0)) {
+        tokens.push({
+          ...owner,
+          value: named(owner.value, part.value),
+          end: part.end,
+        });
+        index = at;
+        continue;
+      }
+    }
+    const own =
+      parts && isWord(token, "my") ? plainId(line[index + 1]) : undefined;
+    if (parts && own) {
+      tokens.push({
+        ...own,
+        value: named(parts.own, own.value),
+        start: token.start,
+      });
+      index += 1;
+      continue;
+    }
+    tokens.push(token);
+  }
+}
+
+/**
+ * The properties that are someone's, each made one variable token (see
+ * PROPERTY_VARIABLE): "my row", "the hero's column", "{Guard}'s row" or
+ * "{Guard} row", "my distance to {Door}", with "from" too, and "my size",
+ * "{Guard}'s weapon". The IDs they name go in `ids`, so they're checked
+ * like any other.
+ *
+ * A property a step sets, starting a line, is the line setting it ("my
+ * size is 150%", "{Hero} health is 50%"), so it stays words; so does one
+ * starting a part of a "my" line ("my look is dark, my size is 50%").
+ */
+function joinOwnedProperties(
+  splat: SplatScript,
+  tokens: ScriptRawToken[],
+  ids: ScriptToken[],
+  /** A line a "my" line carries on over: each part sets a setting. */
+  carried = false,
+) {
+  const tables = tablesOf(splat);
+  if (
+    !tokens.some(
+      (token) => token.type === "word" && tables.ownedStarts.has(token.value),
+    )
+  )
+    return;
+  const line = tokens.splice(0);
+  const myLine =
+    carried ||
+    (line[0]?.type === "word" &&
+      (line[0].value === "my" || line[0].value === "secret"));
+  /** Whether a property at `at` starts the line, or a part of a "my" line. */
+  const setsIt = (at: number) => {
+    if (at === 0) return true;
+    // "all {Blocks} angle is 20": every one of a group sets it.
+    if (at === 1 && word(0) === "all") return true;
+    if (!myLine) return false;
+    const before = line[at - 1];
+    return (
+      before?.type === "word" &&
+      (before.value === "," || before.value === "and")
+    );
+  };
+  const word = (at: number) => {
+    const token = line[at];
+    return token?.type === "word" ? token.value : undefined;
+  };
+  /** Whether these words are written in a row from `at`. */
+  const wordsAt = (at: number, words: readonly (readonly string[])[]) =>
+    words.every((choices, index) => choices.includes(word(at + index) ?? ""));
+  // "restore my size", "use my weapon": a step that names a property, not
+  // the property's value.
+  if (
+    tables.steps.some((step) =>
+      step.whole
+        ? line.length === step.words.length && wordsAt(0, step.words)
+        : line.some((_, at) => wordsAt(at, step.words)),
+    )
+  ) {
+    tokens.push(...line);
+    return;
+  }
+  type Named = { who: ScriptWho; next: number; ids: ScriptToken[] };
+  /** A plain ID at `at` (not a part), and the token after it. */
+  const thing = (at: number): Named | undefined => {
+    const token = line[at];
+    if (token?.type !== "id" || token.value.includes(",")) return undefined;
+    const who = scriptWhoOfId(splat, token.value);
+    // "{Hero}" is the hero: no ID to check.
+    return { who, next: at + 1, ids: typeof who === "string" ? [] : [token] };
+  };
+  /** Whose: "my", "the hero's", "{Guard}'s" or "{Guard}". */
+  const whose = (at: number): Named | undefined => {
+    if (word(at) === "my") return { who: "me", next: at + 1, ids: [] };
+    const entity = word(at) === "the" ? at + 1 : at;
+    const written = word(entity);
+    const name = written?.endsWith("'s") ? written.slice(0, -2) : written;
+    if (name !== undefined && tables.whoWords.has(name))
+      return { who: name, next: entity + 1, ids: [] };
+    const named = thing(at);
+    if (!named) return undefined;
+    // "{Guard}'s": the "'" is skipped, leaving an "s" right after the "}".
+    const owned = line[named.next];
+    return owned?.type === "word" &&
+      owned.value === "s" &&
+      owned.start === line[at].end + 1
+      ? { ...named, next: named.next + 1 }
+      : named;
+  };
+  /** Who, after "to" or "from": "me", "the hero" or "{Door}". */
+  const whom = (at: number): Named | undefined => {
+    if (word(at) === "me") return { who: "me", next: at + 1, ids: [] };
+    const entity = word(at) === "the" ? at + 1 : at;
+    const name = word(entity);
+    if (name !== undefined && tables.whoWords.has(name))
+      return { who: name, next: entity + 1, ids: [] };
+    return thing(at);
+  };
+  for (let index = 0; index < line.length; index += 1) {
+    const owner = whose(index);
+    let found:
+      | { value: ScriptPropertyValue; last: number; ids: ScriptToken[] }
+      | undefined;
+    let stays = false;
+    for (const property of owner ? tables.owned : []) {
+      if (!owner) break;
+      if (!property.words.every((each, at) => word(owner.next + at) === each))
+        continue;
+      const after = owner.next + property.words.length;
+      if (property.of && "entity" in property.of) {
+        // "{Game} warning labels": only that entity's, and no ID to check.
+        if (
+          typeof owner.who === "string" ||
+          scriptIdKey(owner.who.id) !== scriptIdKey(property.of.entity)
+        )
+          continue;
+        found = {
+          value: { property: property.key, who: owner.who },
+          last: after - 1,
+          ids: [],
+        };
+        break;
+      }
+      if (property.to) {
+        const target = property.to.includes(word(after) ?? "")
+          ? whom(after + 1)
+          : undefined;
+        if (!target) continue;
+        found = {
+          value: { property: property.key, who: owner.who, to: target.who },
+          last: target.next - 1,
+          ids: [...owner.ids, ...target.ids],
+        };
+        break;
+      }
+      if (property.setByStep && setsIt(index)) {
+        stays = true;
+        break;
+      }
+      found = {
+        value: { property: property.key, who: owner.who },
+        last: after - 1,
+        ids: owner.ids,
+      };
+      break;
+    }
+    if (stays || !found) {
+      tokens.push(line[index]);
+      continue;
+    }
+    tokens.push({
+      type: "variable",
+      value: propertyVariable(found.value),
+      line: line[index].line,
+      start: line[index].start,
+      end: line[found.last].end,
+    });
+    ids.push(...found.ids);
+    index = found.last;
+  }
+}
+
+/** A function's arguments: split at commas, each its numbers and words. */
+function functionArgs(inside: string): FunctionArg[][] {
+  return inside.split(",").map((part) => {
+    const args: FunctionArg[] = [];
+    let index = 0;
+    while (index < part.length) {
+      const rest = part.slice(index);
+      const number = /^(-?)(\d+(\.\d+)?|\.\d+)(\s*%)?/.exec(rest);
+      if (number) {
+        args.push({
+          type: "number",
+          value: Number(number[1] + number[2]),
+          percent: number[4] !== undefined,
+        });
+        index += number[0].length;
+        continue;
+      }
+      const word = WORD.exec(rest);
+      if (word) {
+        args.push({ type: "word", value: word[0].toLowerCase() });
+        index += word[0].length;
+        continue;
+      }
+      index += 1;
+    }
+    return args;
+  });
+}
+
+/**
+ * Every quoted string a script writes: the words players will read, for a
+ * game that reviews them before a script is shared.
+ */
+export function scriptQuotedText(splat: SplatScript, source: string): string[] {
+  return lexScript(splat, source).tokens.flatMap((token) =>
+    token.type === "text" && token.value ? [scriptWords(token.value)] : [],
+  );
+}
