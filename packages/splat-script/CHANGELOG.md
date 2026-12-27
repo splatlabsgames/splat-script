@@ -3,6 +3,11 @@
 All notable changes to `@splatlabsgames/splat-script` are listed here. While the
 version starts with `0.`, any release may change the API.
 
+## Unreleased
+
+- Published by GitHub Actions from now on, with a signed record of the code it
+  was built from.
+
 ## 0.2.0 (2026-12-26)
 
 Splat Script reads scripts, for any game. Everything that reads a script
