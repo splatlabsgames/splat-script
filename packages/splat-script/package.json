@@ -24,6 +24,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./migration": "./src/migration/index.ts",
     "./player": "./src/player/index.ts"
   },
   "files": [
@@ -36,6 +37,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./migration": {
+        "types": "./dist/migration/index.d.ts",
+        "default": "./dist/migration/index.js"
       },
       "./player": {
         "types": "./dist/player.d.ts",

@@ -4,8 +4,10 @@
  * Everything a host can use is named here. A file in this package that
  * isn't exported from this one is private, and can change at any time.
  */
-export { createSplatScript } from "./language";
+export { createSplatScript, SCRIPT_SYNTAX_VERSION } from "./language";
 export type { SplatScript } from "./language";
+export { strictSyntaxProblems } from "./strict-validation";
+export type { StrictSyntaxProblem } from "./strict-validation";
 
 export {
   defineVocabulary,
@@ -166,6 +168,7 @@ export {
 export {
   commentStart,
   lexScript,
+  lexStrictScript,
   PROPERTY_VARIABLE,
   propertyVariable,
   readPropertyVariable,
@@ -197,7 +200,12 @@ export {
   triggerValueOf,
   triggerVariableShown,
 } from "./lexer";
-export type { ScriptLexed, ScriptPropertyValue, ScriptWho } from "./lexer";
+export type {
+  ScriptLexed,
+  ScriptPropertyValue,
+  ScriptWho,
+  StrictScriptLexed,
+} from "./lexer";
 
 export type {
   FunctionArg,
@@ -205,7 +213,27 @@ export type {
   ScriptRawToken,
   ScriptSymbolToken,
   ScriptToken,
+  StrictScriptLexProblem,
+  StrictScriptOperator,
+  StrictScriptToken,
 } from "./tokens";
+
+export { parseStrictCondition } from "./strict-conditions";
+export type {
+  StrictComparisonOperator,
+  StrictConditionNode,
+  StrictConditionProblem,
+  StrictConditionResult,
+  StrictValueNode,
+} from "./strict-conditions";
+
+export { convertScript } from "./migration/convert";
+export type {
+  MigrationEdit,
+  MigrationNote,
+  MigrationResult,
+  MigrationStatus,
+} from "./migration/convert";
 
 export {
   foldScriptMath,

@@ -21,10 +21,16 @@ import {
   type Vocabulary,
 } from "./vocabulary";
 import { scriptWordsFor, type ScriptOwner, type WordDef } from "./words";
+import { strictSyntaxProblems } from "./strict-validation";
+
+/** Grammar generation carried by saved script containers and cache keys. */
+export const SCRIPT_SYNTAX_VERSION = 2 as const;
 
 export type SplatScript<V extends Vocabulary = Vocabulary> = {
   /** The vocabulary it was made with. */
   readonly vocabulary: V;
+  /** The current canonical grammar generation for newly written scripts. */
+  readonly syntaxVersion: typeof SCRIPT_SYNTAX_VERSION;
   /** How long a script can be. */
   readonly limits: ScriptLimits;
   /**
@@ -46,6 +52,11 @@ export type SplatScript<V extends Vocabulary = Vocabulary> = {
    * all of it optional (see ScriptReadContext).
    */
   parse(
+    source: string,
+    reading: { owner: ScriptOwner } & ScriptReadContext,
+  ): ParsedScript;
+  /** Parse only current symbolic syntax; retired phrase spellings are errors. */
+  parseStrict(
     source: string,
     reading: { owner: ScriptOwner } & ScriptReadContext,
   ): ParsedScript;
@@ -87,6 +98,7 @@ export function createSplatScript<const V extends Vocabulary>(
   const placed = new Set((vocabulary.words ?? []).map((word) => word.id));
   const splat: SplatScript<V> = {
     vocabulary,
+    syntaxVersion: SCRIPT_SYNTAX_VERSION,
     limits: { ...SCRIPT_DEFAULT_LIMITS, ...vocabulary.limits },
     words: [
       ...SCRIPT_CORE_WORD_LIST.filter((word) => !placed.has(word.id)),
@@ -101,6 +113,18 @@ export function createSplatScript<const V extends Vocabulary>(
     lex: (source) => lexScript(splat, source),
     parse: (source, { owner, ...context }) =>
       parseScript(splat, source, owner, context),
+    parseStrict: (source, { owner, ...context }) => {
+      const strictProblems = strictSyntaxProblems(source);
+      if (strictProblems.length)
+        return {
+          setup: [],
+          rules: [],
+          problems: strictProblems,
+          words: [],
+          sharedWords: [],
+        };
+      return parseScript(splat, source, owner, context);
+    },
     format: (source, owner) => formatScript(splat, source, owner),
     roles: (source, callable) => scriptRoles(splat, source, callable),
     blocks: {

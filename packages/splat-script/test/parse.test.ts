@@ -27,6 +27,24 @@ import {
 
 const robots = createSplatScript(ROBOT_VOCABULARY);
 
+test("canonical symbolic assignments and comparisons execute through the reader", () => {
+  const parsed = robots.parse(
+    `my @count = 0
+when I power on
+  @count = @count + 1
+  if @count >= 1
+    beep
+  end
+end`,
+    { owner: DEPOT_ROLLER },
+  );
+  assert.equal(
+    parsed.problems.filter((problem) => problem.severity === "error").length,
+    0,
+  );
+  assert.equal(parsed.rules.length, 1);
+});
+
 const IDS = new Map<string, ScriptIdEntry>(
   (
     [

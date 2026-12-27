@@ -660,6 +660,33 @@ writes them (`ease-in`, `cubic-bezier(…)`, `linear(…)`, `steps(…)`), so
 anything copied from a CSS generator works. `readTimingFunction` reads one,
 and `scriptTimingValue` says how far along a move is at a given time.
 
+## Strict syntax and migration
+
+New content should use symbolic bindings and comparisons:
+
+```splatscript
+@score = @score + 1
+if @score >= 3 and @lives != 0
+  log "ready"
+end
+```
+
+`splat.parseStrict(source, reading)` rejects retired phrase spellings before
+the normal reader runs. To convert an existing script explicitly, import the
+optional migration entry so the converter stays out of the normal player
+bundle:
+
+```ts
+import { convertScript } from "@splatlabsgames/splat-script/migration";
+
+const oldSource = "if @score is at least 3\nend if";
+const result = convertScript(oldSource);
+// Review result.notes before using result.converted.
+```
+
+The converter is deterministic and preserves ambiguous game predicates for
+manual review. It never executes the input or writes a saved game.
+
 ## Working on it
 
 In the [repository](https://github.com/splatlabsgames/splat-script), packages

@@ -86,3 +86,39 @@ export type ScriptLexProblem = {
   message: string;
   suggestion?: string;
 };
+
+/** An operator the strict grammar accepts as one contiguous token. */
+export type StrictScriptOperator =
+  "+" | "-" | "*" | "/" | "=" | "==" | "!=" | "<" | "<=" | ">" | ">=";
+
+/** The lexical tokens used by the new, symbol-based grammar. */
+export type StrictScriptToken =
+  | (Place & { type: "word"; value: string })
+  | (Place & {
+      type: "number";
+      value: number;
+      /** Written with a percent sign, for example `30%`. */
+      percent: boolean;
+    })
+  | (Place & { type: "text"; value: string })
+  | (Place & { type: "variable"; value: string })
+  | (Place & { type: "id"; value: string })
+  | (Place & { type: "operator"; value: StrictScriptOperator })
+  | (Place & { type: "punctuation"; value: "(" | ")" | "," })
+  | (Place & { type: "unknown"; value: string })
+  | (Place & { type: "broken" })
+  | (Place & { type: "newline" })
+  | (Place & { type: "end-of-script" });
+
+/** A problem found by strict tokenization without a game-specific vocabulary. */
+export type StrictScriptLexProblem = {
+  line: number;
+  start: number;
+  end: number;
+  code:
+    | "strict.malformed-operator"
+    | "strict.open-quote"
+    | "strict.bare-at"
+    | "strict.unexpected-character";
+  message: string;
+};

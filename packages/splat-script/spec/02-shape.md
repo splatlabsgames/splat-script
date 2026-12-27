@@ -4,6 +4,24 @@ A script is a list of **rules**, **functions** and **settings**. A rule says
 when something happens and what to do then. A function is steps with a name, to
 use from other places. A setting says how the script's owner starts out.
 
+## Canonical syntax
+
+New scripts use symbols for binding and value comparison. Write `=` for an
+assignment and one of `==`, `!=`, `<`, `<=`, `>` or `>=` for a comparison. The
+strict reader rejects the older `is`, `equals`, `under`, `over`, `more than`,
+and similar spellings; the migration tool converts unambiguous old source.
+
+```text
+my @visits = 0
+
+when I start
+  @visits = @visits + 1
+  if @visits >= 3
+    log "Welcome back!"
+  end
+end
+```
+
 <!-- script
 logs:
   Fresh bread!

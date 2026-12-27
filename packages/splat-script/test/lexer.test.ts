@@ -14,6 +14,7 @@ import {
   triggerValueOf,
   type ScriptToken,
 } from "../src/index";
+import { lexStrictScript } from "../src/lexer";
 
 import { ROBOT_VOCABULARY } from "./fixtures/robot-vocabulary";
 
@@ -298,4 +299,48 @@ test("a property's name is read back as it was made", () => {
   assert.equal(readPropertyVariable("count"), undefined);
   assert.equal(scriptWhoOfId(robots, "DOCK"), "dock");
   assert.deepEqual(scriptWhoOfId(robots, "Bolt"), { id: "Bolt" });
+});
+
+test("strict lexer keeps symbol operators contiguous and reports their spans", () => {
+  const result = lexStrictScript("if @score != 5 and @lives <= 2");
+  assert.deepEqual(
+    result.tokens
+      .filter(
+        (token) => token.type !== "newline" && token.type !== "end-of-script",
+      )
+      .map((token) => [
+        token.type,
+        "value" in token ? token.value : undefined,
+        token.start,
+        token.end,
+      ]),
+    [
+      ["word", "if", 0, 2],
+      ["variable", "score", 3, 9],
+      ["operator", "!=", 10, 12],
+      ["number", 5, 13, 14],
+      ["word", "and", 15, 18],
+      ["variable", "lives", 19, 25],
+      ["operator", "<=", 26, 28],
+      ["number", 2, 29, 30],
+    ],
+  );
+  assert.deepEqual(result.problems, []);
+});
+
+test("strict lexer rejects unsupported operator runs instead of translating them", () => {
+  const result = lexStrictScript("if @ready !@armed or @score === 5");
+  assert.deepEqual(
+    result.problems.map((problem) => problem.code),
+    ["strict.malformed-operator", "strict.malformed-operator"],
+  );
+  assert.deepEqual(
+    result.tokens
+      .filter((token) => token.type === "broken")
+      .map((token) => [token.start, token.end]),
+    [
+      [10, 17],
+      [28, 31],
+    ],
+  );
 });

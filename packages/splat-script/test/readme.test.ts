@@ -26,6 +26,10 @@ test("the README's code does what the README says", async () => {
         HERE,
         "../src/player/index.ts",
       ),
+      "@splatlabsgames/splat-script/migration": path.join(
+        HERE,
+        "../src/migration/index.ts",
+      ),
     },
     [
       "read",

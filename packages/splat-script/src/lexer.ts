@@ -17,6 +17,9 @@ import type {
   ScriptRawToken,
   ScriptSymbolToken,
   ScriptToken,
+  StrictScriptLexProblem,
+  StrictScriptOperator,
+  StrictScriptToken,
 } from "./tokens";
 import type { PartsDef, PropertyDef, TriggerValueDef } from "./vocabulary";
 
@@ -736,6 +739,237 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
   return { tokens, problems, lines: lines.slice(0, linesRead), placeIds };
 }
 
+/** The result of splitting source for the strict, symbol-based grammar. */
+export type StrictScriptLexed = {
+  tokens: StrictScriptToken[];
+  problems: StrictScriptLexProblem[];
+  lines: string[];
+};
+
+const STRICT_OPERATOR_CHARS = new Set("+-*/=<>!&|".split(""));
+const STRICT_OPERATORS = new Set<StrictScriptOperator>([
+  "+",
+  "-",
+  "*",
+  "/",
+  "=",
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+]);
+
+function strictProblem(
+  code: StrictScriptLexProblem["code"],
+  line: number,
+  start: number,
+  end: number,
+  value: string,
+): StrictScriptLexProblem {
+  const message =
+    code === "strict.malformed-operator"
+      ? `Unsupported operator "${value}". Use one contiguous operator: =, ==, !=, <, <=, >, or >=.`
+      : code === "strict.open-quote"
+        ? "I can't find the end of these words. Put a \" after them."
+        : code === "strict.bare-at"
+          ? "A variable needs a name after @."
+          : `Unexpected character "${value}".`;
+  return { line, start, end, code, message };
+}
+
+/**
+ * Tokenize the strict grammar without applying the legacy lexer's word
+ * aliases, comparison rewrites, property joins, or math folding. This is an
+ * intentionally separate entry point: the old parser continues to use
+ * `lexScript` until the strict parser is ready to consume these tokens.
+ */
+export function lexStrictScript(source: string): StrictScriptLexed {
+  const lines = source
+    .replace(/\r\n?/g, "\n")
+    .replace(/[“”„]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .split("\n");
+  const tokens: StrictScriptToken[] = [];
+  const problems: StrictScriptLexProblem[] = [];
+
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const line = lineIndex + 1;
+    const raw = lines[lineIndex]!;
+    const comment = commentStart(raw);
+    const code = comment < 0 ? raw : raw.slice(0, comment);
+    strictLexLine(code, line, tokens, problems);
+    tokens.push({ type: "newline", line, start: raw.length, end: raw.length });
+  }
+
+  const last = tokens.at(-1);
+  tokens.push({
+    type: "end-of-script",
+    line: last?.line ?? 1,
+    start: last?.end ?? 0,
+    end: last?.end ?? 0,
+  });
+  return { tokens, problems, lines };
+}
+
+function strictLexLine(
+  text: string,
+  line: number,
+  tokens: StrictScriptToken[],
+  problems: StrictScriptLexProblem[],
+) {
+  let index = 0;
+  while (index < text.length) {
+    const char = text[index]!;
+    if (/\s/.test(char)) {
+      index += 1;
+      continue;
+    }
+    if (char === '"') {
+      const close = closingQuote(text, index);
+      if (close < 0) {
+        const end = text.trimEnd().length;
+        problems.push(
+          strictProblem("strict.open-quote", line, index, end, char),
+        );
+        tokens.push({ type: "broken", line, start: index, end });
+        return;
+      }
+      tokens.push({
+        type: "text",
+        value: unescapeWords(text.slice(index + 1, close)),
+        line,
+        start: index,
+        end: close + 1,
+      });
+      index = close + 1;
+      continue;
+    }
+    const number = /^(-?)(\d+(?:\.\d+)?|\.\d+)(\s*%)?/.exec(text.slice(index));
+    if (
+      number &&
+      !(number[1] === "-" && index > 0 && /[a-z0-9]/i.test(text[index - 1]!))
+    ) {
+      tokens.push({
+        type: "number",
+        value: Number(number[1] + number[2]),
+        percent: number[3] !== undefined,
+        line,
+        start: index,
+        end: index + number[0].length,
+      });
+      index += number[0].length;
+      continue;
+    }
+    if (char === "@") {
+      const name = /^@([a-z0-9_]+)/i.exec(text.slice(index));
+      if (!name) {
+        problems.push(
+          strictProblem("strict.bare-at", line, index, index + 1, char),
+        );
+        tokens.push({ type: "broken", line, start: index, end: index + 1 });
+        index += 1;
+        continue;
+      }
+      tokens.push({
+        type: "variable",
+        value: name[1]!.toLowerCase(),
+        line,
+        start: index,
+        end: index + name[0].length,
+      });
+      index += name[0].length;
+      continue;
+    }
+    const word = WORD.exec(text.slice(index));
+    if (word) {
+      tokens.push({
+        type: "word",
+        value: word[0].toLowerCase().replace(/'+$/, ""),
+        line,
+        start: index,
+        end: index + word[0].length,
+      });
+      index += word[0].length;
+      continue;
+    }
+    if (char === "{") {
+      const close = text.indexOf("}", index + 1);
+      if (close >= 0) {
+        tokens.push({
+          type: "id",
+          value: cleanScriptThing(text.slice(index + 1, close)),
+          line,
+          start: index,
+          end: close + 1,
+        });
+        index = close + 1;
+        continue;
+      }
+    }
+    if (char === "(" || char === ")" || char === ",") {
+      tokens.push({
+        type: "punctuation",
+        value: char,
+        line,
+        start: index,
+        end: index + 1,
+      });
+      index += 1;
+      continue;
+    }
+    if (STRICT_OPERATOR_CHARS.has(char)) {
+      const start = index;
+      while (index < text.length && STRICT_OPERATOR_CHARS.has(text[index]!))
+        index += 1;
+      let value = text.slice(start, index);
+      // `!@ready` is a common attempted negation in the retired syntax. Keep
+      // the whole malformed form together so it cannot become a valid `@ready`
+      // after a diagnostic is ignored.
+      if (value === "!" && text[index] === "@") {
+        const name = /^@[a-z0-9_]+/i.exec(text.slice(index));
+        if (name) {
+          index += name[0].length;
+          value += name[0];
+        }
+      }
+      if (STRICT_OPERATORS.has(value as StrictScriptOperator)) {
+        tokens.push({
+          type: "operator",
+          value: value as StrictScriptOperator,
+          line,
+          start,
+          end: index,
+        });
+      } else {
+        problems.push(
+          strictProblem("strict.malformed-operator", line, start, index, value),
+        );
+        tokens.push({ type: "broken", line, start, end: index });
+      }
+      continue;
+    }
+    problems.push(
+      strictProblem(
+        "strict.unexpected-character",
+        line,
+        index,
+        index + 1,
+        char,
+      ),
+    );
+    tokens.push({
+      type: "unknown",
+      value: char,
+      line,
+      start: index,
+      end: index + 1,
+    });
+    index += 1;
+  }
+}
+
 function lexLine(
   splat: SplatScript,
   text: string,
@@ -800,6 +1034,7 @@ function lexLine(
       ? null
       : /^(-?)(\d+(\.\d+)?|\.\d+)(\s*%)?/.exec(text.slice(index));
     if (number) {
+      // aislop-ignore-next-line code-quality/duplicate-block -- strict tokenization intentionally emits the same numeric token shape without legacy math folding.
       tokens.push({
         type: "number",
         value: Number(number[1] + number[2]),
@@ -962,15 +1197,20 @@ function lexLine(
         continue;
       }
     }
-    // "<", ">", "<=" and ">=" are "under", "over", "at most" and "at
-    // least"; "is" may be left out before one ("@coins >= 3").
-    const sign = /^(<=|>=|≤|≥|<|>)/.exec(text.slice(index))?.[1];
+    // Symbol comparisons are the canonical grammar. They are normalized to
+    // the reader's existing comparison words here so old phrase readers and
+    // the new converter share one execution path. The legacy word spellings
+    // remain readable while content is being migrated.
+    const sign = /^(==|!=|<=|>=|≤|≥|<|>|=)/.exec(text.slice(index))?.[1];
     if (sign) {
       const last = tokens.at(-1);
       const led =
         last?.type === "word" && (last.value === "is" || last.value === "not");
       const words =
         {
+          "=": ["is"],
+          "==": ["is"],
+          "!=": ["is", "not"],
           "<": ["under"],
           ">": ["over"],
           "<=": ["at", "most"],
@@ -978,7 +1218,8 @@ function lexLine(
           ">=": ["at", "least"],
           "≥": ["at", "least"],
         }[sign] ?? [];
-      for (const value of led ? words : ["is", ...words])
+      const needsIsPrefix = !["=", "==", "!="].includes(sign);
+      for (const value of led || !needsIsPrefix ? words : ["is", ...words])
         tokens.push({
           type: "word",
           value,

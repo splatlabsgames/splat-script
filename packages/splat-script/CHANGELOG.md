@@ -5,6 +5,20 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Added `SCRIPT_SYNTAX_VERSION` and `SplatScript.syntaxVersion` so saved
+  content and compiler caches can carry a grammar-generation boundary.
+- Added `parseStrict` and `strictSyntaxProblems` as an explicit strict-runtime
+  boundary; retired phrase spellings are rejected before the legacy reader runs.
+- The reader now accepts canonical symbolic assignment and comparison forms
+  (`=`, `==`, `!=`, `<=`, and `>=`) alongside the migration converter.
+- Added the strict condition parser used by syntax migration work. It keeps
+  comparison operators symbolic (`==`, `!=`, `<`, `<=`, `>`, `>=`), parses
+  `not`/`and`/`or` with fixed precedence, and reports source spans for invalid
+  conditions.
+- Added `convertScript`, a deterministic first migration pass for comparison
+  aliases, simple variable assignments and labeled block endings. Ambiguous
+  predicates remain marked for review instead of being guessed.
+
 ## 0.3.0 (2026-12-27)
 
 - **A player.** `@splatlabsgames/splat-script/player` runs scripts, for any

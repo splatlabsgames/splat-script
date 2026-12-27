@@ -1,5 +1,21 @@
 # 5. Checks
 
+## Strict condition grammar
+
+The migration grammar uses symbols for value comparisons. A strict condition
+has one of `==`, `!=`, `<`, `<=`, `>` or `>=` between its two values. Boolean
+conditions use `not`, `and` and `or`; `not` binds first, then `and`, then `or`.
+Parentheses group a condition.
+
+```text
+if (@score >= 3 and @lives != 0) or @debug == yes
+```
+
+`is under`, `is over`, `more than`, `greater than`, and the other English
+comparison aliases belong to the migration input grammar. They are not strict
+comparison operators. `=` is assignment and is not valid between values in an
+`if` condition; use `==` for equality.
+
 A check is what an `if` asks. It is also what comes after `repeat until`,
 `whether` and `test if`, and what can start a rule after `when`.
 
