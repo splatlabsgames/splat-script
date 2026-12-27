@@ -1,0 +1,314 @@
+/**
+ * What to color in a script, for highlighters that go by patterns and not by
+ * a parser. A line's first word says what kind of line it is, so the rules
+ * come close to what Splat Script reads, but can't always be the same.
+ *
+ * Both highlight.js and TextMate grammars are made from these rules, so a
+ * pattern here uses only what JavaScript and Oniguruma read the same way. It
+ * may not capture, and never matches across lines.
+ */
+import {
+  createSplatScript,
+  SCRIPT_BUILTINS,
+  SCRIPT_CORE_WORDS,
+  SCRIPT_FILTERS,
+  type ScriptBuiltinWord,
+  type ScriptPartRole,
+  type Vocabulary,
+} from "@splatlabsgames/splat-script";
+
+import type { ColoredRole } from "./looks";
+
+/** A pattern, and what the text it matches is. */
+export type RulePart = readonly [pattern: string, role?: ColoredRole];
+
+/** Patterns that follow each other. */
+export type WordRule = readonly RulePart[];
+
+export type LineRule = {
+  /** What the line starts with, after its indent. */
+  starts: WordRule;
+  /** What the rest of the line is, where nothing in it says otherwise. */
+  rest?: ColoredRole;
+  /** What else can be in the line, the most important first. */
+  inside: readonly RuleGroup[];
+};
+
+export type RuleGroup =
+  "values" | "options" | "checks" | "counting" | "setting" | "properties";
+
+export type HighlightRules = {
+  lines: readonly LineRule[];
+  groups: Readonly<Record<RuleGroup, readonly WordRule[]>>;
+  /** What a line that starts with none of `lines` can hold. */
+  otherLines: readonly RuleGroup[];
+};
+
+const SPACE = "[ \\t]+";
+const WORD_START = "(?<![\\w'-])";
+const WORD_END = "(?![\\w'-])";
+const AMOUNT = "\\d+(?:\\.\\d+)?";
+/** The {ID} of a thing, with the word before it. */
+const ID = `(?:\\b(?:the|my)${SPACE})?\\{[^{}\\n]+\\}`;
+
+const TIME_UNITS =
+  "second seconds sec secs s minute minutes percent time times".split(" ");
+
+/** Any of these words, whole. The longest come first, so they win. */
+function anyOf(words: Iterable<string>): string {
+  const sorted = [...new Set(words)].sort(
+    (a, b) => b.length - a.length || (a < b ? -1 : 1),
+  );
+  const each = sorted.map((word) =>
+    word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, SPACE),
+  );
+  return `(?:${each.join("|")})${WORD_END}`;
+}
+
+const word = (role: ColoredRole, ...words: string[]): WordRule => [
+  [WORD_START + anyOf(words), role],
+];
+
+const COMMANDS: ReadonlySet<ScriptPartRole> = new Set([
+  "step",
+  "mode",
+  "look",
+  "remember",
+]);
+
+/** The words of a game that say what a line is, each with its role. */
+type GameWords = {
+  /** The first word of each command: "chase". */
+  commands: Map<string, ColoredRole>;
+  /** What an "I …" command goes on with: the "am" of "I am invisible". */
+  i: Map<string, ColoredRole>;
+  /** What a setting is of: the "launch speed" of "my launch speed is". */
+  settings: Map<string, ColoredRole>;
+};
+
+/** A setting's line, up to its name: "my ", "level ", "{Game} ". */
+const SETTING =
+  /^(my |level |\{[^{}]+\} )([a-z][a-z' -]*?) (?:is|are)(?![\w'-])/i;
+
+/** The words of the language and the game, by what Splat Script reads them as. */
+function gameWords(vocabulary: Vocabulary): GameWords {
+  const splat = createSplatScript(vocabulary);
+  const found: GameWords = {
+    commands: new Map(),
+    i: new Map(),
+    settings: new Map(),
+  };
+  /** The first line that has a word decides what it is. */
+  const add = (
+    to: Map<string, ColoredRole>,
+    text: string,
+    role: ScriptPartRole | undefined,
+  ) => {
+    const key = text.toLowerCase();
+    if (role && role !== "plain" && !to.has(key)) to.set(key, role);
+  };
+  const words = [
+    ...Object.values(SCRIPT_CORE_WORDS),
+    ...(vocabulary.words ?? []),
+  ];
+  // Examples go first: they have values where a pattern has slots, so
+  // they are read as a script's lines are.
+  for (const line of [
+    ...words.map((word) => word.example),
+    ...words.flatMap((word) => word.patterns),
+  ]) {
+    const roles = splat.roles(line)[0]!;
+    const [, owner, setting] = SETTING.exec(line) ?? [];
+    const i = /^i ([a-z]+)/i.exec(line)?.[1];
+    const first = /^[a-z][a-z'-]*/i.exec(line)?.[0];
+    if (owner && setting) {
+      const role = roles[owner.length];
+      // A pattern isn't always read as its line would be.
+      add(found.settings, setting, role === "function" ? "property" : role);
+    } else if (i) add(found.i, i, roles[2]);
+    else if (first && COMMANDS.has(roles[0]!))
+      add(found.commands, first, roles[0]);
+  }
+  return found;
+}
+
+/** The words of each role. */
+function byRole(words: Map<string, ColoredRole>): [ColoredRole, string[]][] {
+  return [...new Set(words.values())].map((role) => [
+    role,
+    [...words.keys()].filter((word) => words.get(word) === role),
+  ]);
+}
+
+/** The rules for the scripts of a game with this vocabulary. */
+export function highlightRules(vocabulary: Vocabulary): HighlightRules {
+  const line = (
+    words: readonly string[],
+    role: ColoredRole,
+    more: Partial<LineRule> = {},
+  ): LineRule => ({
+    starts: [[anyOf(words), role]],
+    inside: ["values"],
+    ...more,
+  });
+
+  const command = (role: ColoredRole, words: Iterable<string>): LineRule[] => {
+    const starts: RulePart = [anyOf(words), role];
+    const rest = { rest: role, inside: ["values", "options"] } as const;
+    return [
+      { starts: [starts], ...rest },
+      // A thing told to do it: "{Guard} attack".
+      { starts: [[ID, "id"], [SPACE], starts], ...rest },
+    ];
+  };
+
+  const words = gameWords(vocabulary);
+  const checks = ["values", "checks", "properties"] as const;
+  const units = anyOf([
+    ...TIME_UNITS,
+    ...(vocabulary.colors?.units ?? []),
+    ...Object.values(vocabulary.argKinds ?? {}).flatMap((kind) =>
+      kind.type === "number"
+        ? [...(kind.units ?? []), ...(kind.unit ?? [])]
+        : [],
+    ),
+  ]);
+  const choices = (vocabulary.words ?? []).flatMap((each) =>
+    each.kind === "look" ? (each.choices ?? []) : [],
+  );
+  const properties = [
+    ...(vocabulary.properties ?? []).map((each) => each.words.join(" ")),
+    ...(vocabulary.colors?.properties ?? []),
+    "level",
+  ];
+  const written = (all: readonly ScriptBuiltinWord[]) =>
+    all.map((each) => each.words.join(" "));
+
+  return {
+    lines: [
+      {
+        // A check, like the ones after "if": "when @coins is over 3".
+        starts: [[`when(?=${SPACE}(?:shared${SPACE})?@)`, "event"]],
+        rest: "event",
+        inside: checks,
+      },
+      line(["when", "whenever", "every", "after"], "event", { rest: "event" }),
+      line(["repeat for"], "loop", { inside: ["values", "counting"] }),
+      line(["repeat until", "repeat while", "repeat"], "loop", {
+        inside: checks,
+      }),
+      { starts: [[`stop${SPACE}[a-z]+ing\\b`, "loop"]], inside: ["values"] },
+      line(["give back"], "learn", { inside: checks }),
+      line(["secret learn to", "learn to", "secret learn", "learn"], "learn", {
+        rest: "function",
+      }),
+      line(["else if", "if"], "block", { rest: "block", inside: checks }),
+      line(["else"], "block"),
+      // An end can say what it ends: "end repeat".
+      {
+        starts: [[`end(?:${SPACE}(?:repeat|when|if|learn))?\\b`, "block"]],
+        inside: ["values"],
+      },
+      line(["log", "debug"], "log", { inside: checks }),
+      ...byRole(words.commands).flatMap(([role, firsts]) =>
+        command(role, firsts),
+      ),
+      ...byRole(words.i).map(([role, verbs]): LineRule => ({
+        starts: [["i", "who"], [SPACE], [anyOf(verbs), role]],
+        rest: role,
+        inside: ["values", "options"],
+      })),
+      {
+        // Not a word of the language: a function of the script's own.
+        starts: [
+          ["(?!(?:my|i|the|level|shared|secret)\\b)[a-z][\\w'-]*", "function"],
+        ],
+        rest: "function",
+        inside: ["values", "options"],
+      },
+    ],
+    otherLines: ["values", "setting", "options", "properties"],
+    groups: {
+      values: [
+        [["#.*", "comment"]],
+        [['"(?:\\\\.|[^"\\\\\\n])*"?', "text"]],
+        [[`${ID}(?:'s)?`, "id"]],
+        [["\\bshared", "remember"], [SPACE], ["@[a-z0-9_]+", "variable"]],
+        [["@[a-z0-9_]+", "variable"]],
+        [
+          [
+            `(?<![\\w@])-?${AMOUNT}(?:${SPACE}to${SPACE}${AMOUNT})?(?:%|(?:st|nd|rd|th)\\b|${SPACE}${units}(?:${SPACE}a${SPACE}second\\b)?)?`,
+            "number",
+          ],
+        ],
+        [
+          [
+            `\\b(?:(?:half|a${SPACE}quarter${SPACE}of|three${SPACE}quarters${SPACE}of)${SPACE})?a${SPACE}(?:second|minute)\\b`,
+            "number",
+          ],
+        ],
+        word(
+          "function",
+          ...written(SCRIPT_BUILTINS),
+          "a random number from",
+          "the number of",
+          "the remaining",
+          "whether",
+        ),
+        [[`\\bthen${SPACE}${anyOf(written(SCRIPT_FILTERS))}`, "option"]],
+        [
+          ["\\btrigger", "who"],
+          [SPACE],
+          [`\\d+(?:st|nd|rd|th)${SPACE}value\\b`, "number"],
+        ],
+        word("number", "yes", "no", "nothing"),
+        word("who", "my", "me", "i"),
+      ],
+      options: [
+        word("adverb", "and go", "slowly", "quickly", "very"),
+        word("option", "for", "over", "with", "to", "from"),
+        [["(?<=,[ \\t])(?:up|down)\\b", "option"]],
+      ],
+      checks: [
+        word("compare", "is", "are", "not", "equals"),
+        word(
+          "comparison",
+          "at least",
+          "at most",
+          "under",
+          "over",
+          "below",
+          "above",
+          "less than",
+          "more than",
+          "fewer than",
+          "greater than",
+        ),
+        [["[<>]=?|[≤≥]", "comparison"]],
+        word("join", "and", "or"),
+      ],
+      counting: [word("loop", "for", "from", "to", "by", "in")],
+      setting: [
+        ...byRole(words.settings).map(([role, names]): WordRule => [
+          [
+            `(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))${anyOf(names)}(?=${SPACE}(?:is|are)\\b)`,
+            role,
+          ],
+        ]),
+        // What a setting can be set to: "dark", "slippery".
+        ...(choices.length
+          ? [
+              [
+                [`${WORD_START}(?:is|are)`, "set"],
+                [SPACE],
+                [anyOf(choices), "number"],
+              ] satisfies WordRule,
+            ]
+          : []),
+        word("set", "is", "are", "goes up by", "goes down by", "starts at"),
+        word("number", "goes up", "goes down"),
+      ],
+      properties: [word("property", ...properties)],
+    },
+  };
+}

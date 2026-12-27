@@ -1,10 +1,14 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
+import {
+  ROLE_LOOKS,
+  type ColoredRole,
+} from "@splatlabsgames/splat-script-highlight";
 import oniguruma from "vscode-oniguruma";
 import textmate from "vscode-textmate";
 
-import { COLORED_ROLES, ROLE_LOOKS, type ColoredRole } from "../../src/roles";
+import { COLORED_ROLES } from "../../src/roles";
 
 const require = createRequire(import.meta.url);
 const file = (name: string) =>

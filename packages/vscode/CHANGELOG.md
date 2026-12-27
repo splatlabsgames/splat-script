@@ -4,6 +4,10 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Scripts in Markdown are colored closer to how Splat Script reads them: a line
+  that carries on after a comma, settings like "my launch speed is", built-in
+  functions, and negative numbers.
+
 ## 0.1.0 (2026-12-27)
 
 - Colors `.splatscript` files, and `splatscript` code blocks in Markdown.

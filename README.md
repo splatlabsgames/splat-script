@@ -23,10 +23,11 @@ read and what it does when it runs.
 
 ## Packages
 
-| Package                                                                     | What it is                                                                                                                                    |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@splatlabsgames/splat-script`](./packages/splat-script)                   | The language: a parser that explains every problem in plain words, a formatter, colors for an editor, and scripts as blocks. No dependencies. |
-| [`@splatlabsgames/splat-labs-vocabulary`](./packages/splat-labs-vocabulary) | The words of the Splat Labs games. Use it to read Splat Labs scripts, or as a full-size example of a vocabulary.                              |
+| Package                                                                       | What it is                                                                                                                                    |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@splatlabsgames/splat-script`](./packages/splat-script)                     | The language: a parser that explains every problem in plain words, a formatter, colors for an editor, and scripts as blocks. No dependencies. |
+| [`@splatlabsgames/splat-labs-vocabulary`](./packages/splat-labs-vocabulary)   | The words of the Splat Labs games. Use it to read Splat Labs scripts, or as a full-size example of a vocabulary.                              |
+| [`@splatlabsgames/splat-script-highlight`](./packages/splat-script-highlight) | Colors for scripts on web pages, with highlight.js or Shiki.                                                                                  |
 
 For an editor, there is a [VS Code extension](./packages/vscode) that colors
 `.splatscript` files.

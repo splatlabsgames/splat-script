@@ -271,6 +271,7 @@
   "devDependencies": {
     "@splatlabsgames/splat-labs-vocabulary": "workspace:*",
     "@splatlabsgames/splat-script": "workspace:*",
+    "@splatlabsgames/splat-script-highlight": "workspace:*",
     "@types/node": "^20",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "4.1.1",

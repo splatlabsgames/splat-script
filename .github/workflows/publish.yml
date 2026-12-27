@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: Package
+        description: Package (both is splat-script and splat-labs-vocabulary)
         type: choice
-        options: [both, splat-script, splat-labs-vocabulary]
+        options:
+          - both
+          - splat-script
+          - splat-labs-vocabulary
+          - splat-script-highlight
         default: both
       bump:
         description: How much to raise the version

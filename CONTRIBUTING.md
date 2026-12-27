@@ -29,9 +29,10 @@ pnpm check    # format, lint, types, tests, and each package as it is published
 - **Changes are noted.** Add a line under `## Unreleased` in the package's
   `CHANGELOG.md`.
 
-The Splat Labs games use the two npm packages, and are developed in a private
-repository. Changes made there are copied here, so some commits hold several
-changes at once. Pull requests are welcome, and are copied back the same way.
+The Splat Labs games use the language and its vocabulary, and are developed in a
+private repository. Changes made to those two there are copied here, so some
+commits hold several changes at once. Pull requests are welcome, and are copied
+back the same way.
 
 ## Releasing
 
@@ -50,14 +51,23 @@ jobs**. It publishes the same version, without raising it again.
 
 npm trusts this repository's `publish.yml` workflow, and the VS Code
 Marketplace trusts `publish-vscode.yml`, so there are no tokens to look after.
-If one of those files is renamed, change its name there too: in both packages'
+If one of those files is renamed, change its name there too: in each package's
 settings on npm, or on the publisher's Trusted Publishing page.
 
-The extension has the parser inside it. When Splat Script learns new words,
-release the extension too, so it colors them.
+The extension has the parser inside it, and the highlighter a list of the words.
+When Splat Script learns new words, release those two as well, so they color
+them.
+
+## The colors
+
+`packages/splat-script-highlight` has the rules that color a script without the
+parser, in `src/rules.ts`, and what each part asks a theme for, in
+`src/looks.ts`. The highlight.js language, the Shiki grammar and the VS Code
+extension's grammar are all made from them. After changing those files, or any
+game word, run `pnpm grammar` and commit what it writes. A test fails until you
+do.
 
 ## The VS Code extension
 
 It is in `packages/vscode`. To try it, open that folder in VS Code, run
-`pnpm build`, and press F5. `pnpm grammar` writes the files in `syntaxes`, and
-the token names in `package.json`, from `src/roles.ts` and the vocabulary.
+`pnpm build`, and press F5.

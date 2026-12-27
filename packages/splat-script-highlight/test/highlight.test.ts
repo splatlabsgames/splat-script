@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import {
+  createSplatScript,
+  defineVocabulary,
+  type ScriptPartRole,
+} from "@splatlabsgames/splat-script";
+import hljs from "highlight.js";
+import { createHighlighter } from "shiki";
+
+import splatscript from "../src/highlightjs";
+import { highlightjsLanguage, ROLE_LOOKS, shikiLanguage } from "../src/index";
+import { highlightRules } from "../src/rules";
+import splatscriptGrammar from "../src/shiki";
+import { SPLAT_LABS_RULES } from "../src/splat-labs";
+import {
+  highlightjsPainter,
+  shikiPainter,
+  type Painted,
+} from "./support/paint";
+import { SCRIPTS, TOUR } from "./support/scripts";
+
+const splat = createSplatScript(SPLAT_LABS);
+const byHighlightjs = highlightjsPainter(splatscript);
+const byShiki = shikiPainter(splatscriptGrammar);
+
+/** What the first letter of `word` is, on the first line that has it. */
+function roleOf(painted: Painted, source: string, word: string) {
+  const lines = source.split("\n");
+  const at = lines.findIndex((line) => line.includes(word));
+  return painted[at]![lines[at]!.indexOf(word)];
+}
+
+/** The roles of the letters that show: a space has no color. */
+function shown(painted: Painted, source: string) {
+  const lines = source.split("\n");
+  return painted.map((line, at) =>
+    line.filter((_, letter) => lines[at]![letter] !== " "),
+  );
+}
+
+test("the committed rules are what `pnpm grammar` writes", () => {
+  assert.deepEqual(
+    SPLAT_LABS_RULES,
+    JSON.parse(JSON.stringify(highlightRules(SPLAT_LABS))),
+  );
+});
+
+test("a pattern never captures: the two languages count its brackets", () => {
+  const { lines, groups } = SPLAT_LABS_RULES;
+  const all = [
+    ...lines.map((line) => line.starts),
+    ...Object.values(groups).flat(),
+  ];
+  for (const [pattern] of all.flat())
+    assert.doesNotMatch(pattern.replace(/\\./g, ""), /\((?!\?)/);
+});
+
+test("highlight.js and Shiki color every letter of every script the same", () => {
+  for (const script of SCRIPTS) {
+    const painted = byHighlightjs(script);
+    assert.deepEqual(
+      shown(byShiki(script), script),
+      shown(painted, script),
+      script,
+    );
+    assert.deepEqual(
+      painted.map((line) => line.length),
+      script.split("\n").map((line) => line.length),
+      "no letter is lost",
+    );
+  }
+});
+
+/** The part of a role's name that highlight.js's themes know. */
+function visible(role: ScriptPartRole): string {
+  if (role === "plain") return role;
+  const name = ROLE_LOOKS[role].highlightjs;
+  return /^(?:title\.function|variable\.language|[a-z_]+)/.exec(name)![0];
+}
+
+test("quotes, notes, {IDs} and @variables are what Splat Script reads", () => {
+  let words = 0;
+  let same = 0;
+  for (const script of SCRIPTS) {
+    const parsed = splat.roles(script);
+    const painted = byHighlightjs(script);
+    script.split("\n").forEach((line, at) => {
+      for (const { 0: word, index } of line.matchAll(/\S+/g)) {
+        const role = parsed[at]![index]!;
+        const guess = painted[at]![index]!;
+        words++;
+        if (visible(role) === visible(guess)) same++;
+        if (
+          role === "text" ||
+          role === "comment" ||
+          (role === "variable" && word.startsWith("@")) ||
+          (role === "id" && word.startsWith("{"))
+        )
+          assert.equal(guess, role, `"${word}" in: ${line}`);
+      }
+    });
+  }
+  // Without a parser the rest is a good guess.
+  assert.ok(same / words > 0.94, `${same} of ${words} words look the same`);
+});
+
+test("each kind of line and value has its role", () => {
+  const painted = byHighlightjs(TOUR);
+  for (const [word, role] of [
+    ["# The guard", "comment"],
+    ["when I start", "event"],
+    ["I start", "who"],
+    ["@count is 0", "variable"],
+    ["is 0", "set"],
+    ["2 blocks slowly", "number"],
+    ["slowly", "adverb"],
+    ["patrol", "mode"],
+    ["log", "log"],
+    ["{Hero}", "id"],
+    ["if my health", "block"],
+    ["my health", "who"],
+    ["health", "property"],
+    ["under 50", "comparison"],
+    ["and @count", "join"],
+    ["say", "step"],
+    ['"Stop', "text"],
+    ["# a note", "comment"],
+    ["chase", "mode"],
+    ["for 2 seconds", "option"],
+    ["shared", "remember"],
+    ["repeat 3", "loop"],
+    ["dance", "function"],
+    ["add 3", "remember"],
+    ["learn to", "learn"],
+    ["give back", "learn"],
+  ] as const)
+    assert.equal(roleOf(painted, TOUR, word), role, word);
+});
+
+test("a line that ends in a comma carries on over the next", () => {
+  const script = 'patrol "a",\n  if then\nwhen I start';
+  for (const paint of [byHighlightjs, byShiki])
+    for (const ending of [script, script.replace(/\n/g, "\r\n")]) {
+      const [, second, third] = paint(ending);
+      assert.equal(second![2], "mode");
+      assert.equal(third![0], "event");
+    }
+  // An empty line ends it. (Shiki doesn't show a grammar its empty lines.)
+  assert.equal(byHighlightjs("patrol,\n\nif @a is 1")[2]![0], "block");
+});
+
+test("a quote left open ends with its line", () => {
+  for (const paint of [byHighlightjs, byShiki])
+    assert.equal(paint('say "Hello\nwhen I start')[1]![0], "event");
+});
+
+test("another game's words get their colors, and Splat Labs' don't", () => {
+  const robots = defineVocabulary({
+    name: "robots",
+    words: [
+      {
+        id: "roll",
+        kind: "mode",
+        patterns: ["roll"],
+        example: "roll",
+        help: "Roll.",
+      },
+    ],
+  });
+  const script = "roll\nchase";
+  for (const paint of [
+    highlightjsPainter(highlightjsLanguage(robots)),
+    shikiPainter(shikiLanguage(robots)),
+  ])
+    assert.deepEqual(
+      paint(script).map((line) => line[0]),
+      ["mode", "function"],
+    );
+  assert.deepEqual(
+    byHighlightjs(script).map((line) => line[0]),
+    ["function", "mode"],
+  );
+});
+
+test("a game with no words of its own still colors the language", () => {
+  const none = defineVocabulary({ name: "none" });
+  const script = "when I start\n  @a is 1 # note\nstep";
+  const painted = highlightjsPainter(highlightjsLanguage(none))(script);
+  assert.deepEqual(shikiPainter(shikiLanguage(none))(script), painted);
+  assert.equal(painted[0]![0], "event");
+  assert.equal(painted[1]![2], "variable");
+});
+
+test("highlight.js takes the language, and never guesses it", () => {
+  hljs.registerLanguage("splatscript", splatscript);
+  const { value } = hljs.highlight('when I start\n  say "Hi & bye"', {
+    language: "splat-script",
+  });
+  assert.equal(
+    value,
+    '<span class="hljs-keyword event_">when <span class="hljs-variable language_">I</span> start</span>\n' +
+      '  <span class="hljs-title function_ step__">say <span class="hljs-string">&quot;Hi &amp; bye&quot;</span></span>',
+  );
+  assert.notEqual(hljs.highlightAuto(TOUR).language, "splatscript");
+});
+
+test("Shiki takes the grammar, by either name", async () => {
+  const shiki = await createHighlighter({
+    langs: [splatscriptGrammar],
+    themes: ["github-light"],
+  });
+  for (const lang of ["splatscript", "splat-script"])
+    assert.match(
+      shiki.codeToHtml("when I start", { lang, theme: "github-light" }),
+      /<span style="color:#D73A49">when <\/span>/,
+    );
+  shiki.dispose();
+});
+
+test("a long script is quick to color", () => {
+  const long = TOUR.repeat(100);
+  const start = performance.now();
+  byHighlightjs(long);
+  const took = performance.now() - start;
+  assert.ok(took < 2000, `${Math.round(took)} ms`);
+});

@@ -14,12 +14,14 @@ import { parseArgs } from "node:util";
 /** In the order they are published: the vocabulary needs the language. */
 const LANGUAGE = "splat-script";
 const VOCABULARY = "splat-labs-vocabulary";
+const HIGHLIGHT = "splat-script-highlight";
 const VSCODE = "vscode";
 const CHOICES = {
   both: [LANGUAGE, VOCABULARY],
   [LANGUAGE]: [LANGUAGE],
   [VOCABULARY]: [VOCABULARY],
-  // Has both packages inside it, so it goes to the Marketplace alone.
+  [HIGHLIGHT]: [HIGHLIGHT],
+  // Has the packages inside it, so it goes to the Marketplace alone.
   [VSCODE]: [VSCODE],
 };
 const BUMPS = ["patch", "minor", "major"];
@@ -87,9 +89,14 @@ export function release({ root, choice, bump, today }) {
   const versionOf = (folder) =>
     JSON.parse(read(folder, "package.json")).version;
 
-  if (choice === VOCABULARY && languageChanged(root, versionOf(LANGUAGE)))
+  if (
+    [VOCABULARY, HIGHLIGHT].includes(choice) &&
+    languageChanged(root, versionOf(LANGUAGE))
+  )
     throw new ReleaseProblem(
-      `${LANGUAGE} has changes that aren't on npm, and the vocabulary may need them. Release both.`,
+      choice === VOCABULARY
+        ? `${LANGUAGE} has changes that aren't on npm, and the vocabulary may need them. Release both.`
+        : `${LANGUAGE} has changes that aren't on npm, and ${choice} may need them. Release ${LANGUAGE} first.`,
     );
 
   const releases = [];
@@ -118,11 +125,15 @@ export function release({ root, choice, bump, today }) {
   }
   for (const [target, text] of writes) fs.writeFileSync(target, text);
 
+  const left = [VOCABULARY, HIGHLIGHT].filter(
+    (each) => !folders.includes(each),
+  );
   const warnings =
-    choice === LANGUAGE && bump !== "patch"
-      ? [
-          `The ${VOCABULARY} on npm keeps using the older ${LANGUAGE} until it is released too.`,
-        ]
+    folders.includes(LANGUAGE) && bump !== "patch"
+      ? left.map(
+          (each) =>
+            `The ${each} on npm keeps using the older ${LANGUAGE} until it is released too.`,
+        )
       : [];
   return { releases, warnings };
 }

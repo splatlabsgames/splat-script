@@ -34,6 +34,11 @@ function repo(t, { language = NOTES, vocabulary = NOTES } = {}) {
     manifest("splat-labs-vocabulary", "0.1.0"),
   );
   write("splat-labs-vocabulary/CHANGELOG.md", vocabulary);
+  write(
+    "splat-script-highlight/package.json",
+    manifest("splat-script-highlight", "0.1.0"),
+  );
+  write("splat-script-highlight/CHANGELOG.md", NOTES);
   write("vscode/package.json", manifest("splat-script", "0.0.0"));
   write("vscode/CHANGELOG.md", NOTES);
   git("init", "-q");
@@ -109,9 +114,31 @@ test("the vocabulary alone waits for Splat Script's own changes", (t) => {
   );
 });
 
-test("Splat Script alone warns when the vocabulary is left behind", (t) => {
-  assert.equal(repo(t).release("splat-script", "patch").warnings.length, 0);
-  assert.equal(repo(t).release("splat-script", "minor").warnings.length, 1);
+test("the highlighter waits for Splat Script's own changes too", (t) => {
+  const { write, release } = repo(t);
+  write("splat-script/src/index.ts", "export const added = 1;\n");
+  assert.throws(
+    () => release("splat-script-highlight", "patch"),
+    /Release splat-script first/,
+  );
+  write("splat-script/src/index.ts", "export {};\n");
+  assert.deepEqual(
+    release("splat-script-highlight", "minor").releases.map((each) => each.tag),
+    ["splat-script-highlight@0.2.0"],
+  );
+});
+
+test("a new Splat Script warns of each package left behind", (t) => {
+  const warnings = (choice, bump) =>
+    repo(t)
+      .release(choice, bump)
+      .warnings.map((warning) => /^The (\S+)/.exec(warning)[1]);
+  assert.deepEqual(warnings("splat-script", "patch"), []);
+  assert.deepEqual(warnings("splat-script", "minor"), [
+    "splat-labs-vocabulary",
+    "splat-script-highlight",
+  ]);
+  assert.deepEqual(warnings("both", "minor"), ["splat-script-highlight"]);
   assert.throws(() => repo(t).release("everything", "patch"), /isn't one of/);
 });
 
