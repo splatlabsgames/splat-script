@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.3 (2026-12-27)
+
 - Highlight canonical `=` assignment and symbolic comparison operators in
   both generated grammars.
 
