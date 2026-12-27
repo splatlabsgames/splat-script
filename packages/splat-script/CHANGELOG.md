@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.2.1 (2026-12-27)
+
 - Published by GitHub Actions from now on, with a signed record of the code it
   was built from.
 

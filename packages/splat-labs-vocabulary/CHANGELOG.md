@@ -3,6 +3,12 @@
 All notable changes to `@splatlabsgames/splat-labs-vocabulary` are listed here.
 While the version starts with `0.`, any release may change the API.
 
+## Unreleased
+
+## 0.1.1 (2026-12-27)
+
+- Uses `@splatlabsgames/splat-script` 0.2.1.
+
 ## 0.1.0 (2026-12-26)
 
 The vocabulary of the Splat Labs games, moved out of the Splat Labs game
