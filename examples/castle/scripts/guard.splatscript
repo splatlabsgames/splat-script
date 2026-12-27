@@ -1,0 +1,22 @@
+my speed is 3 paces
+
+when the night starts
+  keep watch
+
+when I see the {Thief}
+  say "Stop, thief!"
+  chase the {Thief} for 4 seconds
+  say "Lost them. Dog, the gate!"
+  trigger "alarm"
+  keep watch
+
+learn to keep watch
+  repeat forever
+    walk to the {Tower}
+    wait 8 to 16 seconds
+
+    walk to the {Gate}
+    say "All quiet here."
+    wait 1 to 3 seconds
+  end
+end

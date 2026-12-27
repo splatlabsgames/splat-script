@@ -23,11 +23,11 @@ read and what it does when it runs.
 
 ## Packages
 
-| Package                                                                       | What it is                                                                                                                                    |
-| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@splatlabsgames/splat-script`](./packages/splat-script)                     | The language: a parser that explains every problem in plain words, a formatter, colors for an editor, and scripts as blocks. No dependencies. |
-| [`@splatlabsgames/splat-labs-vocabulary`](./packages/splat-labs-vocabulary)   | The words of the Splat Labs games. Use it to read Splat Labs scripts, or as a full-size example of a vocabulary.                              |
-| [`@splatlabsgames/splat-script-highlight`](./packages/splat-script-highlight) | Colors for scripts on web pages, with highlight.js or Shiki.                                                                                  |
+| Package                                                                       | What it is                                                                                                                                                                            |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@splatlabsgames/splat-script`](./packages/splat-script)                     | The language: a parser that explains every problem in plain words, a formatter, colors for an editor, scripts as blocks, and the player that runs scripts in a game. No dependencies. |
+| [`@splatlabsgames/splat-labs-vocabulary`](./packages/splat-labs-vocabulary)   | The words of the Splat Labs games. Use it to read Splat Labs scripts, or as a full-size example of a vocabulary.                                                                      |
+| [`@splatlabsgames/splat-script-highlight`](./packages/splat-script-highlight) | Colors for scripts on web pages, with highlight.js or Shiki.                                                                                                                          |
 
 For an editor, there is a [VS Code extension](./packages/vscode) that colors
 `.splatscript` files.
@@ -56,16 +56,18 @@ script.rules.length; // 1
 ```
 
 To host Splat Script in your own game, start with the
-[quick start](./packages/splat-script/README.md#quick-start). There are more
-scripts in [`examples`](./examples).
+[quick start](./packages/splat-script/README.md#quick-start), then
+[run scripts in your game](./packages/splat-script/README.md#run-scripts-in-your-game).
+[`examples`](./examples) has more scripts, and [a whole small
+game](./examples/castle) that plays in a terminal.
 
 ## Where it is now
 
-These packages **read** scripts. **Running** them is still part of the Splat
-Labs game engine, and moves here next. The
-[specification](./packages/splat-script/spec/README.md) covers both, so you could
-write a player of your own today. While versions start with `0.`, any release may
-change the API, and the specification is a draft.
+These packages **read** scripts and **run** them. The Splat Labs games run on this
+same player. What the Splat Labs words themselves do (`patrol`, `chase`) is part of
+those games, and isn't here: your game says what its own words do. While versions
+start with `0.`, any release may change the API, and the
+[specification](./packages/splat-script/spec/README.md) is a draft.
 
 ## Contributing
 

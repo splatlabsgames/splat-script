@@ -1,0 +1,8 @@
+my speed is 5 paces
+
+when "alarm"
+  say "Woof!"
+  walk to the {Gate}
+  shut the {Gate}
+  say "Woof woof."
+  walk to the {Treasure}
