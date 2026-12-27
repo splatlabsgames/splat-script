@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-27)
+
 - **A player.** `@splatlabsgames/splat-script/player` runs scripts, for any
   game: `createScriptPlayer(splat, { … })` takes what the game's own steps,
   events, checks and properties do, and does the rest. It is the player the
