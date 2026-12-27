@@ -537,18 +537,18 @@
       "patterns": [
         {
           "name": "entity.name.function.step.splatscript",
-          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)"
+          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)"
         },
         {
           "name": "variable.other.property.splatscript",
-          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|words|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)"
+          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|words|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)"
         },
         {
           "name": "entity.name.function.look.splatscript",
-          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]+(?:is|are)\\b)"
+          "match": "(?i)(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)"
         },
         {
-          "match": "(?i)((?<![\\w'-])(?:is|are))([ \\t]+)((?:ball-and-chain|run[ \\t]+and[ \\t]+leap|lobbed[ \\t]+shot|spluttering|extra[ \\t]+fast|fireballs|lightning|slimeball|crossbow|electric|fireball|slippery|sparkles|bobbing|bubbles|pecking|ray[ \\t]+gun|charge|hearts|leaves|normal|petals|shadow|spooky|sticky|dizzy|frost|heavy|light|music|right|small|splat|sword|beam|bomb|dark|down|fast|fire|left|none|poof|slow|big|off|pop|zap|on|up)(?![\\w'-]))",
+          "match": "(?i)((?<![\\w'-])(?:is|are|=))([ \\t]+)((?:ball-and-chain|run[ \\t]+and[ \\t]+leap|lobbed[ \\t]+shot|spluttering|extra[ \\t]+fast|fireballs|lightning|slimeball|crossbow|electric|fireball|slippery|sparkles|bobbing|bubbles|pecking|ray[ \\t]+gun|charge|hearts|leaves|normal|petals|shadow|spooky|sticky|dizzy|frost|heavy|light|music|right|small|splat|sword|beam|bomb|dark|down|fast|fire|left|none|poof|slow|big|off|pop|zap|on|up)(?![\\w'-]))",
           "captures": {
             "1": {
               "name": "keyword.operator.assignment.splatscript"
@@ -560,7 +560,7 @@
         },
         {
           "name": "keyword.operator.assignment.splatscript",
-          "match": "(?i)(?<![\\w'-])(?:goes[ \\t]+down[ \\t]+by|goes[ \\t]+up[ \\t]+by|starts[ \\t]+at|are|is)(?![\\w'-])"
+          "match": "(?i)(?<![\\w'-])(?:goes[ \\t]+down[ \\t]+by|goes[ \\t]+up[ \\t]+by|starts[ \\t]+at|are|is|=)(?![\\w'-])"
         },
         {
           "name": "constant.numeric.splatscript",

@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Color canonical `=` assignments and `==`, `!=`, `<`, `<=`, `>` and `>=`
+  comparisons in `.splatscript` files and Markdown code blocks.
 - Scripts in Markdown are colored closer to how Splat Script reads them: a line
   that carries on after a comma, settings like "my launch speed is", built-in
   functions, and negative numbers.
