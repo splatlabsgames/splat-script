@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.3.1 (2026-12-27)
+
 - Added `SCRIPT_SYNTAX_VERSION` and `SplatScript.syntaxVersion` so saved
   content and compiler caches can carry a grammar-generation boundary.
 - Added `parseStrict` and `strictSyntaxProblems` as an explicit strict-runtime

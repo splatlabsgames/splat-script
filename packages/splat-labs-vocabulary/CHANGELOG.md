@@ -5,6 +5,10 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.1.4 (2026-12-27)
+
+- Uses `@splatlabsgames/splat-script` 0.3.1.
+
 ## 0.1.3 (2026-12-27)
 
 - `secret my @x is …` says `secret: true`, for the player in
