@@ -36,7 +36,7 @@ back the same way.
 
 ## Releasing
 
-For maintainers. Releases are made on GitHub, never from a computer:
+For maintainers. Releases are usually made on GitHub:
 
 1. Check that each package you're releasing has notes under `## Unreleased`.
 2. Go to **Actions**, then **Publish to npm** or **Publish to the VS Code
@@ -53,6 +53,28 @@ npm trusts this repository's `publish.yml` workflow, and the VS Code
 Marketplace trusts `publish-vscode.yml`, so there are no tokens to look after.
 If one of those files is renamed, change its name there too: in each package's
 settings on npm, or on the publisher's Trusted Publishing page.
+
+### Publishing to npm by hand
+
+From an up-to-date `main`, signed in with `npm login`. For `splat-script`:
+
+```bash
+node scripts/release.mjs --package splat-script --bump patch
+pnpm check
+git commit -am "Release @splatlabsgames/splat-script 0.3.1"
+git tag splat-script@0.3.1
+git push origin main splat-script@0.3.1
+cd packages/splat-script
+pnpm publish
+```
+
+The first line raises the version and dates the changelog. Use the version it
+prints in the commit and the tag. The next release compares with that tag, so
+don't skip it. `pnpm publish --dry-run` shows what would be sent.
+
+Use `pnpm publish`, not `npm publish`. In this repository the packages point at
+each other and at their TypeScript source. pnpm changes that to real versions
+and the built `dist` folder, and npm doesn't, so what npm sends can't be used.
 
 The extension has the parser inside it, and the highlighter a list of the words.
 When Splat Script learns new words, release those two as well, so they color

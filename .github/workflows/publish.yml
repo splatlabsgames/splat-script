@@ -73,9 +73,8 @@ jobs:
               echo "$spec is already on npm."
               continue
             fi
-            # pnpm packs it, so npm gets dist and real dependency versions.
-            mkdir -p "$RUNNER_TEMP/$folder"
-            pnpm --filter "./packages/$folder" pack --pack-destination "$RUNNER_TEMP/$folder"
-            npm publish "$RUNNER_TEMP/$folder"/*.tgz --access public
+            # Not `npm publish`: pnpm puts in dist and real dependency versions.
+            # Its git checks want a branch, and this is the release commit.
+            (cd "packages/$folder" && pnpm publish --no-git-checks)
             echo "Published [$spec](https://www.npmjs.com/package/${spec%@*})" >> "$GITHUB_STEP_SUMMARY"
           done
