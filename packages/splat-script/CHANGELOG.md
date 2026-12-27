@@ -5,6 +5,13 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- The language now has a written
+  [specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/README.md).
+  It is in the repository, not in the package.
+- The help for `stop triggering` said it skips the rest of its own rule. It
+  doesn't: it keeps the trigger from the scripts that haven't heard it yet, and
+  now says so.
+
 ## 0.2.1 (2026-12-27)
 
 - Published by GitHub Actions from now on, with a signed record of the code it

@@ -94,7 +94,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "step",
     patterns: ["stop triggering"],
     example: "stop triggering",
-    help: "Leave the rule a trigger started: the steps after this one are skipped.",
+    help: "Keep a trigger from the scripts that haven’t heard it yet. The steps after this one still run.",
   },
   log: {
     id: "log",

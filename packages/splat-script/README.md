@@ -10,8 +10,10 @@ when I see {Hero} within 5 blocks
 
 It was made for [Splat Labs](https://splatlabs.games), where kids use it to
 say what their enemies, villagers, levels and heroes do. This package is the
-language on its own, so any game can host it. Read about the language at
-[splatscript.com](https://splatscript.com).
+language on its own, so any game can host it. Learn the language at
+[splatscript.com](https://splatscript.com). Its
+[specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/README.md)
+says exactly how a script is read and what it does when it runs.
 
 The language knows how a script is written: rules that start with `when`,
 steps, `if` and `repeat`, `@variables`, lists, math, functions and triggers.

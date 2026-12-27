@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { createSplatScript, SCRIPT_MESSAGES } from "../src/index";
+import {
+  SPEC_GAME,
+  SPEC_IDS,
+  SPEC_OWNERS,
+  type SpecOwner,
+} from "./fixtures/spec-game";
+import { specPages, specScripts } from "./support/spec";
+import {
+  specGrammar,
+  specSeverities,
+  writeSpecTables,
+} from "./support/spec-tables";
+
+// The language specification (spec/*.md) says what this package does, so
+// the package is held to it: every script on its pages is read, and gives
+// just the problems the page says. The game's own player runs them too.
+
+const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
+
+const pages = specPages(SPEC);
+const splat = createSplatScript(SPEC_GAME);
+const scripts = [...pages].flatMap(([file, page]) => specScripts(file, page));
+
+/** The notes on a script, as a page writes them. */
+function notes(source: string, owner: SpecOwner): string[] {
+  return splat
+    .parse(source, {
+      owner: SPEC_OWNERS[owner],
+      ids: SPEC_IDS,
+      variableTypes: [],
+    })
+    .problems.map(
+      ({ severity, code, line }) => `${severity} ${code} on ${line}`,
+    );
+}
+
+test("the specification has its pages, and scripts on them", () => {
+  assert.ok(pages.size > 10);
+  assert.ok(scripts.length > 40);
+});
+
+for (const { at, owner, scripts: cast, problems } of scripts)
+  test(`${at} reads as the page says`, () => {
+    assert.ok(Object.hasOwn(SPEC_OWNERS, owner), `${owner} owns scripts`);
+    assert.deepEqual(
+      cast.flatMap(({ source }) => notes(source, owner as SpecOwner)),
+      problems,
+    );
+  });
+
+test("the specification's tables are up to date (pnpm spec:tables)", () => {
+  for (const [file, page] of writeSpecTables(pages))
+    assert.equal(pages.get(file), page, `${file} has an old table`);
+});
+
+test("every note is as serious as the specification says", () => {
+  const seen = [...pages.values()].join("\n");
+  for (const [, severity, code] of seen.matchAll(
+    /\b(error|warning|tip) ([a-z-]+\.[a-z-]+) on \d/g,
+  ))
+    assert.ok(
+      specSeverities(code!).includes(severity as "error"),
+      `${code} is listed as ${specSeverities(code!).join(" or ")}`,
+    );
+});
+
+test("every problem code the pages name is one", () => {
+  const files = /\.(md|mjs|ts|com|config)$/;
+  const groups = new Set(
+    Object.keys(SCRIPT_MESSAGES).map((code) => code.split(".")[0]),
+  );
+  for (const [file, page] of pages)
+    for (const [, code] of page.matchAll(/`([a-z-]+\.[a-z-]+)`/g))
+      if (!files.test(code!) && groups.has(code!.split(".")[0]))
+        assert.ok(
+          Object.hasOwn(SCRIPT_MESSAGES, code!),
+          `${file} names ${code}`,
+        );
+});
+
+test("the reserved words are the ones no function's name can start with", () => {
+  const page = pages.get("12-reference.md")!;
+  const listed =
+    /\*\*These shape a script\*\*[^:]*:\n\n([^\n]*(?:\n[^\n]+)*)/.exec(
+      page,
+    )![1]!;
+  const reserved = new Set(
+    [...listed.matchAll(/`([a-z]+)`/g)].map(([, word]) => word!),
+  );
+  assert.ok(reserved.size > 10);
+  // Every word the grammar has, so one that is missing from the list is found.
+  const words = new Set(
+    [...specGrammar(pages).matchAll(/"([a-z]+)"/g)].map(([, word]) => word!),
+  );
+  for (const word of [...reserved, ...words]) {
+    const found = notes(`learn to ${word} zigzag\n  log "x"\nend`, "person");
+    assert.equal(
+      found.includes("error learn.name-shape-word on 1"),
+      reserved.has(word),
+      word,
+    );
+  }
+});
+
+test("every link between the pages leads somewhere", () => {
+  const anchors = new Map(
+    [...pages].map(([file, page]) => [
+      file,
+      new Set(
+        [
+          ...page.replace(/^```[\s\S]*?^```$/gm, "").matchAll(/^#+ (.+)$/gm),
+        ].map(([, title]) =>
+          title!
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N} _-]/gu, "")
+            .replaceAll(" ", "-"),
+        ),
+      ),
+    ]),
+  );
+  for (const [file, page] of pages)
+    for (const [, link] of page.matchAll(/\]\(([^)]+)\)/g)) {
+      if (/^https?:|^\.\.\//.test(link!)) continue;
+      const [to, anchor] = link!.split("#");
+      const target = anchors.get(to || file);
+      assert.ok(target, `${file} links to ${to}`);
+      if (anchor) assert.ok(target.has(anchor), `${file} links to ${link}`);
+    }
+});

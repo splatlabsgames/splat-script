@@ -44,6 +44,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint src test",
     "test": "node --import tsx --test test/*.test.ts",
+    "spec:tables": "node --import tsx test/support/write-spec-tables.ts",
     "smoke": "node scripts/smoke-packed.mjs",
     "prepack": "pnpm build"
   },
