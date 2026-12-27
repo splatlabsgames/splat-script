@@ -57,6 +57,23 @@ when I start
   log "@e"
 ```
 
+<!-- gives -->
+
+A reader gives this problem:
+
+- warning `math.divides-by-zero` on line 5
+
+It logs:
+
+```text
+7
+9
+0
+100
+```
+
+<!-- /gives -->
+
 A function in a sum needs brackets of its own: `1 + (double with 2)`.
 
 ## Built-in functions
@@ -154,6 +171,18 @@ when I start
   log "@c"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+OLLEH
+4
+Good Morning
+```
+
+<!-- /gives -->
+
 A filter changes the whole value before it: `1 + 2 then rounded` rounds 3. After
 a list, it is the error `then.one-value`.
 
@@ -181,6 +210,17 @@ when I start
   @x is double with 20 + 1
   log "@x"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Hello, Ann!
+42
+```
+
+<!-- /gives -->
 
 **Its name** is plain words, any number of them. `to` in front of it is left out.
 A name can't:
@@ -219,6 +259,16 @@ when I start
   @cry is "Fire" then shout
   log "@cry"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Fire!!!
+```
+
+<!-- /gives -->
 
 ### Using one
 

@@ -71,7 +71,8 @@ times depend on one.
 
 ## Checked by its own tests
 
-Every example on these pages is read by the package's tests. The ones that `log`
+Every example on these pages is read by the package's tests, and what it gives is
+written under it. An example with nothing under it reads with no problems. The ones that `log`
 are run too. Where one has a time next to it, it was run with 20
 [ticks](09-running.md#ticks) in a second. All its scripts start in the first tick,
 at 0 seconds, and take their turns in the order they are written.

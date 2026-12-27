@@ -102,6 +102,18 @@ when I start
   end
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+both
+one
+not
+```
+
+<!-- /gives -->
+
 ## Lists and families
 
 | Written                       | True when                                   |
@@ -139,6 +151,17 @@ when I start
     log "no months"
   end
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+a month
+no months
+```
+
+<!-- /gives -->
 
 ## Chance
 

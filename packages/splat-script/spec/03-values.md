@@ -64,6 +64,17 @@ when I start
   log "@size months, and the 2nd is @second"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+Jan, Feb and Mar
+3 months, and the 2nd is Feb
+```
+
+<!-- /gives -->
+
 ## Comparing
 
 `is` asks whether two values are the same. The other words compare numbers.
@@ -115,6 +126,18 @@ when I start
   end
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+nothing is 0
+capitals don't matter
+"3.0" is 3
+```
+
+<!-- /gives -->
+
 ## Variables
 
 A variable keeps a value under a name. There is nothing to declare: a line that
@@ -162,6 +185,17 @@ when I start
 when I start
   log "Baker sees @visits"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+mine 5, everyone's 1
+Baker sees 1
+```
+
+<!-- /gives -->
 
 A script sees what it set at once. [Chapter 9](09-running.md#when-others-see-it)
 says when other scripts do.

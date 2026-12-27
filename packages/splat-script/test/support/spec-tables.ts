@@ -6,7 +6,13 @@
  *   <!-- table: limits -->
  *   <!-- /table -->
  *
- * `pnpm spec:tables` writes them. A test fails when one is out of date.
+ * Under each example goes what it gives, from the comment above it that the
+ * tests go by (spec.ts), as a reader of the page doesn't see that one:
+ *
+ *   <!-- gives -->
+ *   <!-- /gives -->
+ *
+ * `pnpm spec:tables` writes them all. A test fails when one is out of date.
  */
 import {
   SCRIPT_ANSWER_MAX_LETTERS,
@@ -30,8 +36,11 @@ import {
   type ScriptMessageCode,
   type WordDef,
 } from "../../src/index";
+import { specScripts } from "./spec";
 
 const TABLE = /(<!-- table: ([a-z-]+) -->\n)[\s\S]*?(<!-- \/table -->)/g;
+const EXAMPLE =
+  /(<!-- script[\s\S]*?-->\s*```splatscript\n[\s\S]*?^```\n)(\n<!-- gives -->[\s\S]*?<!-- \/gives -->\n)?/gm;
 const GRAMMAR = /```ebnf\n([\s\S]*?)```/g;
 
 /** The pages with every table in them written again. */
@@ -50,13 +59,41 @@ export function writeSpecTables(
   return new Map(
     [...pages].map(([file, page]) => [
       file,
-      page.replace(TABLE, (_all, start: string, name: string, end: string) => {
-        const table = tables[name];
-        if (!table) throw new Error(`${file} asks for a table "${name}".`);
-        return `${start}\n${table()}\n\n${end}`;
-      }),
+      page
+        .replace(TABLE, (_all, start: string, name: string, end: string) => {
+          const table = tables[name];
+          if (!table) throw new Error(`${file} asks for a table "${name}".`);
+          return `${start}\n${table()}\n\n${end}`;
+        })
+        .replace(EXAMPLE, (_all, example: string) => example + gives(example)),
     ]),
   );
+}
+
+/** What an example gives, as its page shows it: its problems, then its log. */
+function gives(example: string): string {
+  const { problems, logs } = specScripts("", example)[0]!;
+  const parts: string[] = [];
+  if (problems.length)
+    parts.push(
+      `A reader gives ${problems.length > 1 ? "these problems" : "this problem"}:`,
+      problems
+        .map((each) =>
+          each.replace(/^(\w+) (\S+) on (\d+)$/, "- $1 `$2` on line $3"),
+        )
+        .join("\n"),
+    );
+  if (logs?.length)
+    parts.push(
+      "It logs:",
+      `\`\`\`text\n${logs
+        .map(({ seconds, text }) =>
+          seconds === undefined ? text : `${seconds}s ${text}`,
+        )
+        .join("\n")}\n\`\`\``,
+    );
+  if (!parts.length) return "";
+  return `\n<!-- gives -->\n\n${parts.join("\n\n")}\n\n<!-- /gives -->\n`;
 }
 
 /** The grammar's pieces, as the pages' `ebnf` blocks have them, in order. */

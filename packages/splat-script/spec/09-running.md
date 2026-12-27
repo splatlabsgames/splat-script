@@ -79,6 +79,20 @@ after 2.5 seconds
   log "once"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+1s tick 1
+2s tick 2
+2s two!
+2.5s once
+3s tick 3
+```
+
+<!-- /gives -->
+
 ## Steps that take time
 
 A rule's steps run in the very tick it starts, one straight after another, until
@@ -126,6 +140,17 @@ after 0.5 seconds
   log "mine now"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+one
+0.5s mine now
+```
+
+<!-- /gives -->
+
 **Side by side.** The new rule runs beside the others. Only an earlier run of the
 same rule stops.
 
@@ -147,6 +172,18 @@ after 0.5 seconds
   log "me too"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+one
+0.5s me too
+1s two
+```
+
+<!-- /gives -->
+
 So for both, a rule that takes longer than the time between its starts never gets
 to its end:
 
@@ -164,6 +201,18 @@ every 1 second
   wait 1.5 seconds
   log "never"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+1s start
+2s start
+3s start
+```
+
+<!-- /gives -->
 
 ## Repeats and time
 
@@ -192,6 +241,19 @@ when I start
     log "b@n"
   end
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+0s a
+0s a
+0s b1
+0.05s b2
+```
+
+<!-- /gives -->
 
 ## When others see it
 
@@ -239,6 +301,19 @@ when "bell"
   log "dong"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+working
+0.05s ding
+0.35s dong
+0.4s back to work
+```
+
+<!-- /gives -->
+
 ## Telling
 
 - What a script is told starts in its next turn, and takes over as a new rule does.
@@ -269,6 +344,17 @@ when I start
   {Baker} bake with 3
   log "Thanks, Baker"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Baking 3
+1.05s Thanks, Baker
+```
+
+<!-- /gives -->
 
 ## Chance
 

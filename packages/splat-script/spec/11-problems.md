@@ -86,6 +86,23 @@ when the moon is full
   log "Howl"
 ```
 
+<!-- gives -->
+
+A reader gives these problems:
+
+- error `phrase.unknown-word` on line 2
+- error `check.not-understood` on line 4
+- error `phrase.unknown-word` on line 11
+
+It logs:
+
+```text
+One
+Two
+```
+
+<!-- /gives -->
+
 ### Old wordings
 
 A line with a wording that the language or the game no longer has gets one error,
@@ -103,6 +120,14 @@ when I start
     wave
   end
 ```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `retired.not-in-front` on line 2
+
+<!-- /gives -->
 
 ### When all else fails
 

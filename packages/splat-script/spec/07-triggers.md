@@ -17,6 +17,16 @@ when "bread ready"
   log "Bread is ready: trigger 1st value loaves"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+Bread is ready: 12 loaves
+```
+
+<!-- /gives -->
+
 ## Sending
 
 ```ebnf
@@ -78,6 +88,17 @@ when "alarm"
   log "@first is the first value, and the third is [@third]"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+Fire on floor 2, said Baker
+2 is the first value, and the third is []
+```
+
+<!-- /gives -->
+
 ## Waiting, or not
 
 The sender waits until every rule its trigger started has come to its end, and
@@ -104,6 +125,18 @@ when "work"
   wait 2 seconds
   log "Done"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Off you go
+2.1s Done
+2.15s All back
+```
+
+<!-- /gives -->
 
 [Chapter 9](09-running.md#triggers) says when listeners start, what happens to the
 rule they were in, and how long a sender waits.
@@ -139,3 +172,14 @@ when "alarm"
 when "alarm"
   log "never"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Baker heard it
+Miller heard it
+```
+
+<!-- /gives -->

@@ -21,6 +21,16 @@ when I start
 end
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+Fresh bread!
+```
+
+<!-- /gives -->
+
 ## How the grammar is written
 
 Each chapter gives its part of the grammar, and
@@ -88,6 +98,20 @@ when I start
   log "second"
 ```
 
+<!-- gives -->
+
+A reader gives this problem:
+
+- warning `rule.twice` on line 3
+
+It logs:
+
+```text
+first
+```
+
+<!-- /gives -->
+
 An event with no steps under it is allowed, with the warning `rule.empty`.
 
 ## Functions
@@ -143,6 +167,16 @@ when I start
     log "Cold"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+1s Warm
+```
+
+<!-- /gives -->
+
 ### What an `end` ends
 
 An `end` closes the nearest thing above it that is still open: a `repeat`, an
@@ -173,6 +207,22 @@ when I start
 end when
 ```
 
+<!-- gives -->
+
+A reader gives this problem:
+
+- warning `end.closes-other` on line 4
+
+It logs:
+
+```text
+Hello
+Hello
+Bye
+```
+
+<!-- /gives -->
+
 Because an `end` closes the nearest thing, one that is missing shows up later.
 Here the only `end` closes the `if`, so the `repeat` has none, and it is left
 out:
@@ -188,6 +238,14 @@ when I start
       log "Three"
     end
 ```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `repeat.needs-end` on line 2
+
+<!-- /gives -->
 
 After a rule's `end`, the next line must start a rule, a function or a setting.
 A step there is the error `step.after-end`.
@@ -226,6 +284,15 @@ my color is red, opacity is 50%
 my color is red and opacity is 50%
 my @half is 7 / 2 then rounded
 ```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- error `my-line.and` on line 2
+- error `top.no-functions` on line 3
+
+<!-- /gives -->
 
 ## Steps
 

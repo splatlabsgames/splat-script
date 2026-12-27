@@ -150,3 +150,13 @@ when I start
   walk 100 steps
   juggle
 ```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- warning `phrase.read-as` on line 2
+- warning `amount.a-lot` on line 3
+- error `phrase.unknown-word` on line 4
+
+<!-- /gives -->

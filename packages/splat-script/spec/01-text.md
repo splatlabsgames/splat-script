@@ -35,6 +35,16 @@ when I start
   log "Hello #1"  # The quoted "#" is part of the words.
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+Hello #1
+```
+
+<!-- /gives -->
+
 ## Words
 
 A word is letters, with apostrophes and single hyphens allowed inside it:
@@ -93,6 +103,18 @@ when I start
   log "@d"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+-3
+2
+2
+```
+
+<!-- /gives -->
+
 `1st`, `2nd`, `3rd`, `4th` and `5th` are read as the numbers 1 to 5 where they stand
 between `trigger` and `value`, and nowhere else.
 
@@ -128,6 +150,20 @@ when I start
   log "Hello
   log "Still here"
 ```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `lex.open-quote` on line 2
+
+It logs:
+
+```text
+Still here
+```
+
+<!-- /gives -->
 
 ### Code in quotes
 
@@ -170,6 +206,19 @@ when I start
   log "My name is \@coins (really)"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+I have 3 coins
+Soon I have 4 coins
+Kept: 3
+My name is @coins (really)
+```
+
+<!-- /gives -->
+
 ## Variable names
 
 A variable's name is `@` and then letters, digits and `_`, with no space
@@ -205,6 +254,14 @@ when I start:
   say("Hello")
 ```
 
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `lex.brackets` on line 2
+
+<!-- /gives -->
+
 Commas part things in a list. Where a line has nothing to part, a comma means
 nothing.
 
@@ -226,6 +283,16 @@ when I start
     "C"
   log "@letters"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+A, B and C
+```
+
+<!-- /gives -->
 
 The lines that have steps under them never carry on: those that start with
 `when`, `every`, `after`, `if`, `else`, `repeat` or `learn`. What is under them
@@ -252,3 +319,13 @@ when I start
   wait a second
   log "Go"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+1.5s Go
+```
+
+<!-- /gives -->

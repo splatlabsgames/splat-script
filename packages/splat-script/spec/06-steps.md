@@ -88,6 +88,16 @@ when I start
   log "@count @big"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+3 no
+```
+
+<!-- /gives -->
+
 ## Lists
 
 - `add "May" to @months` puts a value at the end. A list adds each of its values.
@@ -120,6 +130,17 @@ when I start
   set item 7 of @l to 9
   log "@l"
 ```
+
+<!-- gives -->
+
+It logs:
+
+```text
+1, 2 and 2
+9 and 2
+```
+
+<!-- /gives -->
 
 ## `repeat`
 
@@ -189,6 +210,21 @@ when I start
   log "found it"
 ```
 
+<!-- gives -->
+
+It logs:
+
+```text
+5
+3
+1
+1 Jan
+2 Feb
+found it
+```
+
+<!-- /gives -->
+
 [Chapter 9](09-running.md#repeats-and-time) says how rounds that take no time are
 spread out.
 
@@ -250,6 +286,15 @@ when I start
   {Baker} say "Fresh bread!"
   {Baker} hide key
 ```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- tip `tell.rushed` on line 3
+- error `tell.secret` on line 5
+
+<!-- /gives -->
 
 ## Families
 
