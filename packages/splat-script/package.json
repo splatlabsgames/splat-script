@@ -39,8 +39,8 @@
         "default": "./dist/index.js"
       },
       "./migration": {
-        "types": "./dist/migration/index.d.ts",
-        "default": "./dist/migration/index.js"
+        "types": "./dist/migration.d.ts",
+        "default": "./dist/migration.js"
       },
       "./player": {
         "types": "./dist/player.d.ts",

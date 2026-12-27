@@ -5,7 +5,11 @@ import { defineConfig } from "tsdown";
  * language and its player.
  */
 export default defineConfig({
-  entry: { index: "src/index.ts", player: "src/player/index.ts" },
+  entry: {
+    index: "src/index.ts",
+    migration: "src/migration/index.ts",
+    player: "src/player/index.ts",
+  },
   format: "esm",
   platform: "neutral",
   target: "es2022",

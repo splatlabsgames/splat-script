@@ -305,7 +305,15 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
               ] satisfies WordRule,
             ]
           : []),
-        word("set", "is", "are", "=", "goes up by", "goes down by", "starts at"),
+        word(
+          "set",
+          "is",
+          "are",
+          "=",
+          "goes up by",
+          "goes down by",
+          "starts at",
+        ),
         word("number", "goes up", "goes down"),
       ],
       properties: [word("property", ...properties)],
