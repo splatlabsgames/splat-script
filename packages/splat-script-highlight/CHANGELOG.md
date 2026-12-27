@@ -2,5 +2,7 @@
 
 ## Unreleased
 
+## 0.1.0 (2026-12-27)
+
 - The first version: Splat Script for highlight.js and for Shiki, with the
   words of the Splat Labs games or of your own.
