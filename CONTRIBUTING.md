@@ -17,6 +17,12 @@ pnpm check    # format, lint, types, tests, and each package as it is published
 - **Problems talk to kids.** A message says what is wrong in short, plain
   words, and how to fix it. Each has a `code`, which never changes once
   released.
+- **The specification comes along.** When you change what a script means, how
+  it is read or how it runs, change its page in
+  [`packages/splat-script/spec`](packages/splat-script/spec/README.md) in the same
+  pull request. `pnpm spec:tables`, run in `packages/splat-script`, writes its
+  tables from the code. Every script on the pages is read by the tests: the comment
+  above one says which problems it gives, and what it logs when it runs.
 - **READMEs run.** The `ts` blocks of a package's README are one program,
   which the tests run. The scripts in `examples` are checked too.
 - **Changes are noted.** Add a line under `## Unreleased` in the package's

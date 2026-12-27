@@ -17,7 +17,9 @@ It was made for [Splat Labs](https://splatlabs.games), where kids use it to
 tell the characters in their games what to do. The language itself doesn't
 belong to one game: any game can bring its own words and host it.
 
-Learn the language at [splatscript.com](https://splatscript.com).
+Learn the language at [splatscript.com](https://splatscript.com). The
+[specification](./packages/splat-script/spec/README.md) says exactly how a script is
+read and what it does when it runs.
 
 ## Packages
 
@@ -59,9 +61,10 @@ scripts in [`examples`](./examples).
 ## Where it is now
 
 These packages **read** scripts. **Running** them is still part of the Splat
-Labs game engine, and moves here next. A written language specification is
-planned too. While versions start with
-`0.`, any release may change the API.
+Labs game engine, and moves here next. The
+[specification](./packages/splat-script/spec/README.md) covers both, so you could
+write a player of your own today. While versions start with `0.`, any release may
+change the API, and the specification is a draft.
 
 ## Contributing
 
