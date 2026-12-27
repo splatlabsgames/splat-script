@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The README shows what a colored script looks like.
+
 ## 0.1.0 (2026-12-27)
 
 - The first version: Splat Script for highlight.js and for Shiki, with the

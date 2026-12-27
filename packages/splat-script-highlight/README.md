@@ -4,11 +4,7 @@ Colors for [Splat Script](https://splatscript.com) on web pages, with
 [highlight.js](https://highlightjs.org) or [Shiki](https://shiki.style). They
 come from the theme you already use.
 
-```splatscript
-when I see the {Hero} within 5 blocks
-  say "Stop right there!"
-  chase the {Hero} for 2 seconds
-```
+![A guard's script, colored in a light and a dark theme](https://raw.githubusercontent.com/splatlabsgames/splat-script/main/packages/splat-script-highlight/images/example.png)
 
 Splat Script is a scripting language for games that reads like plain English.
 It comes from [Splat Labs](https://splatlabs.games), where kids use it to tell
