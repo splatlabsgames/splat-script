@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.2.2 (2026-12-27)
+
 - The language now has a written
   [specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/README.md).
   It is in the repository, not in the package.

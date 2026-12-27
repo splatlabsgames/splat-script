@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.1.2 (2026-12-27)
+
 - The help for `when "alarm"` named `trigger who`, which doesn't exist. It is
   `trigger name`.
 
