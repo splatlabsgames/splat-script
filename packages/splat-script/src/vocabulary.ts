@@ -572,6 +572,15 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
           say(
             `${what} has {${name}} in "${pattern}", which is no slot or entity.`,
           );
+      // The reader takes "for 5 seconds" off the end of a line first.
+      if (
+        word.kind !== "event" &&
+        !isScriptCoreWord(word.id) &&
+        /\sfor \{seconds\}\s*$/.test(pattern)
+      )
+        say(
+          `${what} has "for {seconds}" in "${pattern}", which the language reads itself. Leave it out, and give the word "forIsSeconds".`,
+        );
       if (/\{choice\}/.test(pattern) && !word.choices?.length)
         say(`${what} has {choice} in "${pattern}", but no choices.`);
     }

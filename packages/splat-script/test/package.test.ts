@@ -27,6 +27,7 @@ test("no comment in src points at a plan that isn't published", () => {
   assertNoPrivatePlans(SRC);
 });
 
-test("the public entry names every export, one by one", () => {
+test("the public entries name every export, one by one", () => {
   assertEntryNamesExports(SRC);
+  assertEntryNamesExports(SRC, "player/index.ts");
 });

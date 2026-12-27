@@ -3,7 +3,12 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { ParsedScript, ScriptPartRole } from "../src/index";
+import type {
+  ParsedScript,
+  ScriptOwner,
+  ScriptPartRole,
+  SplatScript,
+} from "../src/index";
 
 import { runReadme } from "./support/readme";
 
@@ -15,7 +20,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 test("the README's code does what the README says", async () => {
   const made = (await runReadme(
     path.join(HERE, "../README.md"),
-    { "@splatlabsgames/splat-script": path.join(HERE, "../src/index.ts") },
+    {
+      "@splatlabsgames/splat-script": path.join(HERE, "../src/index.ts"),
+      "@splatlabsgames/splat-script/player": path.join(
+        HERE,
+        "../src/player/index.ts",
+      ),
+    },
     [
       "read",
       "tidy",
@@ -25,6 +36,13 @@ test("the README's code does what the README says", async () => {
       "ceiling",
       "carefulNote",
       "same",
+      "happened",
+      "robots",
+      "cast",
+      "again",
+      "yardLog",
+      "left",
+      "lost",
     ],
   )) as {
     read: ParsedScript;
@@ -35,6 +53,13 @@ test("the README's code does what the README says", async () => {
     ceiling: string;
     carefulNote: string;
     same: boolean;
+    happened: string[];
+    robots: SplatScript;
+    cast: { source: string; owner: ScriptOwner }[];
+    again: { tick: number };
+    yardLog: string[];
+    left: unknown;
+    lost: string;
   };
 
   assert.deepEqual(
@@ -88,4 +113,26 @@ test("the README's code does what the README says", async () => {
   assert.equal(made.ceiling, "The ceiling is 3 metres up.");
   assert.equal(made.carefulNote, "The ceiling is 3 metres up. Lift less.");
   assert.equal(made.same, true);
+  for (const { source, owner } of made.cast)
+    assert.deepEqual(made.robots.parse(source, { owner }).problems, []);
+  assert.deepEqual(made.happened, [
+    "0s Rosie roll 3",
+    "3.05s Lou lift 2",
+    "{Lou} says: Going to charge",
+    "{Lou} says: Charging",
+    "4.5s Rosie roll -3",
+  ]);
+  assert.equal(made.again.tick, 200);
+  assert.deepEqual(made.yardLog, [
+    "Back gate is shut, so I go by the other one",
+  ]);
+  assert.deepEqual(made.left, {
+    steps: ["roll", "roll_to_dock", "lift"],
+    checks: [],
+    properties: ["battery"],
+  });
+  assert.equal(
+    made.lost,
+    "Nothing in this game is called {Lu}. Did you mean {Lou}?",
+  );
 });

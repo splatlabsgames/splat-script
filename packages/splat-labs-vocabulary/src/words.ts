@@ -3473,6 +3473,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     id: "secret_my_variable",
     sets: true,
     own: true,
+    secret: true,
     kind: "look",
     patterns: ["secret {variable} is {value}"],
     example: 'secret my @mood is "grumpy"',

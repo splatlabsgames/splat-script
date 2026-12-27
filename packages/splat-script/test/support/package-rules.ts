@@ -19,10 +19,13 @@ function sourceFiles(dir: string): string[] {
     );
 }
 
-/** What a file imports or exports from: the text between the quotes. */
+/**
+ * What a file imports or exports from: the text between the quotes. (Not
+ * `took over from "${name}"`, in a message.)
+ */
 function importedFrom(source: string): string[] {
   return [
-    ...source.matchAll(/\bfrom\s+["']([^"']+)["']/g),
+    ...source.matchAll(/\bfrom\s+["']([^"'${]+)["']/g),
     ...source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']/g),
     ...source.matchAll(/^\s*import\s+["']([^"']+)["']/gm),
   ].map((match) => match[1]!);
@@ -68,11 +71,11 @@ export function assertNoPrivatePlans(src: string) {
     );
 }
 
-/** Fails when the public entry exports with `export *`. */
-export function assertEntryNamesExports(src: string) {
+/** Fails when a public entry exports with `export *`. */
+export function assertEntryNamesExports(src: string, entry = "index.ts") {
   assert.doesNotMatch(
-    fs.readFileSync(path.join(src, "index.ts"), "utf8"),
+    fs.readFileSync(path.join(src, entry), "utf8"),
     /export\s+\*/,
-    "index.ts lists what is public by name: no `export *`.",
+    `${entry} lists what is public by name: no \`export *\`.`,
   );
 }

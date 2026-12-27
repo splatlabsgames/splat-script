@@ -190,11 +190,23 @@ export const SPEC_GAME = defineVocabulary({
     {
       id: "own_variable",
       kind: "look",
-      patterns: ["my {variable} is {value}", "secret {variable} is {value}"],
+      patterns: ["my {variable} is {value}"],
       example: "my @visits is 0",
       help: "A @variable of my own.",
       sets: true,
       own: true,
+      variableType: "value",
+    },
+    // "my" after a line's first word is dropped, so the pattern has none.
+    {
+      id: "secret_variable",
+      kind: "look",
+      patterns: ["secret {variable} is {value}"],
+      example: 'secret my @plan is "run"',
+      help: "A @variable of my own that no other script can see.",
+      sets: true,
+      own: true,
+      secret: true,
       variableType: "value",
     },
     {

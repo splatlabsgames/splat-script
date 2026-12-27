@@ -14,6 +14,7 @@ const packageDir = path.resolve(
   "..",
 );
 const NAME = JSON.stringify("@splatlabsgames/splat-script");
+const PLAYER = JSON.stringify("@splatlabsgames/splat-script/player");
 const readme = readmeProgram(packageDir);
 
 /** What the README says its program makes. */
@@ -32,6 +33,21 @@ const readmeChecks = `
   assert.equal(ceiling, "The ceiling is 3 metres up.");
   assert.equal(carefulNote, "The ceiling is 3 metres up. Lift less.");
   assert.equal(same, true);
+  assert.equal(happened.length, 5);
+  assert.equal(happened.at(-1), "4.5s Rosie roll -3");
+  assert.equal(again.tick, 200);
+`;
+
+/** The player on its own, with only the language's words. */
+const playing = `
+  {
+    const toy = api.createSplatScript({ name: "toy" });
+    const stage = playerApi.createScriptPlayer(toy).stage([
+      { id: "Top", owner: { traits: {} }, source: "every 1 second\\n  @n goes up by 1" },
+    ]);
+    while (stage.tick <= 60) stage.step();
+    if (stage.variables.n !== 3) throw new Error("the player counted " + stage.variables.n);
+  }
 `;
 
 const mathAndTiming = `
@@ -48,8 +64,8 @@ const mathAndTiming = `
 
 smokePacked({
   packageDir,
-  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\n${mathAndTiming}`,
-  cjs: `const api = require(${NAME});\n${mathAndTiming}`,
+  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\nimport * as playerApi from ${PLAYER};\n${mathAndTiming}${playing}`,
+  cjs: `const api = require(${NAME});\nconst playerApi = require(${PLAYER});\n${mathAndTiming}${playing}`,
   types: [
     readme,
     `import { scriptMathValue, readTimingFunction, type ScriptMath, type ScriptToken } from ${NAME};`,
@@ -60,6 +76,10 @@ smokePacked({
     `readTimingFunction(token);`,
     `// @ts-expect-error an owner needs its traits`,
     `robots.parse("", { owner: {} });`,
+    `// @ts-expect-error the robots have no such effect`,
+    `createScriptPlayer<Robots>(robots, { steps: { roll: (turn) => turn.effect({ kind: "fly" }) } });`,
+    `// @ts-expect-error the robots' scripts see a world`,
+    `stage.step();`,
     `export { value };`,
     "",
   ].join("\n"),

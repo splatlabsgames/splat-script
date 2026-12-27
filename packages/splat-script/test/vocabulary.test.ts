@@ -25,6 +25,21 @@ test("a vocabulary is plain data: it survives being written out and read back", 
   assert.deepEqual(vocabularyProblems(data), []);
 });
 
+test("a pattern can't end in the seconds the language reads itself", () => {
+  const rest = (kind: "step" | "event", pattern: string) =>
+    vocabularyProblems({
+      name: "naps",
+      words: [
+        { id: "rest", kind, patterns: [pattern], example: "", help: "Rest." },
+      ],
+    });
+  assert.deepEqual(rest("step", "rest for {seconds}"), [
+    'The word "rest" has "for {seconds}" in "rest for {seconds}", which the language reads itself. Leave it out, and give the word "forIsSeconds".',
+  ]);
+  assert.deepEqual(rest("event", "when I rest for {seconds}"), []);
+  assert.deepEqual(rest("step", "swap it for {text}"), []);
+});
+
 test("every slip in a vocabulary is named at once", () => {
   const broken: Vocabulary = {
     name: "My Game",

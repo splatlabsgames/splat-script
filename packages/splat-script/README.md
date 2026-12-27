@@ -22,9 +22,12 @@ words they can say, and what they can ask about. From that you get a reader
 that checks scripts and explains every problem in plain words, a formatter,
 colors for an editor, and blocks.
 
-> **Early days.** This version reads scripts. Running them is still in the
-> Splat Labs game engine, and moves here next. While the version starts with
-> `0.`, any release may change the API.
+The package has two halves. One **reads** scripts. The other, the **player**,
+[runs them in your game](#run-scripts-in-your-game). It is the player the
+Splat Labs games run on.
+
+> **Early days.** While the version starts with `0.`, any release may change
+> the API.
 
 ## Install
 
@@ -191,6 +194,295 @@ Everything else is a function that takes the instance first, like
 `blockSegments(robots, line)` and `scriptVariables(robots, source)`. The
 TypeScript types say what each one is for.
 
+## Run scripts in your game
+
+The player is a second entry of this package. It does all that is the
+language's: the order rules start in, `wait`, `repeat`, `if`, functions,
+`@variables`, triggers, and one script telling another what to do. You say what
+your own words do.
+
+```ts
+import { createScriptPlayer } from "@splatlabsgames/splat-script/player";
+
+// What is the robots' own, for TypeScript. Leave out what you have none of.
+type Robots = {
+  // What a script can see of the game.
+  world: {
+    batteries: ReadonlyMap<string, number>;
+    docked: ReadonlySet<string>;
+  };
+  // The slots in its words.
+  args: { metres?: number };
+  // What scripts do to the game.
+  effect: { kind: "roll"; metres: number } | { kind: "lift"; metres: number };
+};
+
+const player = createScriptPlayer<Robots>(robots, {
+  // Which rules start as a script does.
+  starts(turn) {
+    if (turn.fresh) turn.fire("when_power_on");
+  },
+  // What each step does, by its word's id.
+  steps: {
+    roll(turn, { choice, metres = 0 }) {
+      turn.effect({
+        kind: "roll",
+        metres: choice === "back" ? -metres : metres,
+      });
+      // The next step waits until it is there: a metre a second.
+      turn.wait(metres);
+    },
+    lift(turn, { metres = 0 }) {
+      turn.effect({ kind: "lift", metres });
+      turn.wait(1);
+    },
+    // No telling how long this one takes: it is over when the robot is there.
+    roll_to_dock: {
+      going: (turn) => !turn.world.docked.has(turn.world.id ?? ""),
+    },
+  },
+  // What each property is now: "my battery", "{Lou}'s battery".
+  properties: {
+    battery: {
+      get: (turn, who) =>
+        turn.world.batteries.get(turn.whose(who) ?? "") ?? null,
+    },
+  },
+});
+```
+
+Then put your scripts on a **stage**, and step it from your game's loop, 20 times
+a second. Each step gives every script one turn, in order, and gives back what
+they did to the game.
+
+```ts
+const lifter = { traits: { model: "lifter" } };
+
+const cast = [
+  {
+    id: "Rosie",
+    owner: roller,
+    source: `when I power on
+  roll forward 3 metres
+  trigger "delivery" with @height is 2
+  roll back 3 metres`,
+  },
+  {
+    id: "Lou",
+    owner: lifter,
+    source: `when "delivery"
+  lift trigger @height metres
+  if my battery is under 20
+    log "Going to charge"
+    roll to the {Dock}
+    log "Charging"
+  end`,
+  },
+];
+
+const stage = player.stage(cast);
+
+const batteries = new Map([
+  ["Rosie", 80],
+  ["Lou", 15],
+]);
+const docked = new Set<string>();
+let metresToDock = 2;
+const happened: string[] = [];
+player.log.listen(({ who, text }) => happened.push(`${who} says: ${text}`));
+
+for (let tick = 0; tick < 20 * 10; tick += 1)
+  for (const turn of stage.step(() => ({ batteries, docked }))) {
+    const { id, state, effects } = turn;
+    // What it did this tick.
+    for (const { kind, metres } of effects)
+      happened.push(`${tick / 20}s ${id} ${kind} ${metres}`);
+    // What it is in the middle of: a quarter of a metre nearer each tick.
+    if (state.doing?.word === "roll_to_dock") {
+      metresToDock -= 0.25;
+      if (metresToDock <= 0) docked.add(id);
+    }
+  }
+
+happened;
+// ["0s Rosie roll 3", "3.05s Lou lift 2", "{Lou} says: Going to charge",
+//  "{Lou} says: Charging", "4.5s Rosie roll -3"]
+```
+
+`trigger` waited for Lou to be done before Rosie rolled back. That is the
+language's doing, as [the specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/09-running.md)
+says it.
+
+### Steps that take time
+
+- **Done at once**: call `turn.effect`, and that's all.
+- **A set time**, like `lift`: call `turn.wait(seconds)` too. The next step runs
+  when it's over.
+- **Until the game says so**, like `roll_to_dock`: give an object with `going` in
+  place of a function. The player asks it each turn, and the next step runs once
+  it says false. It can have a `start`, which is a step like any other. Until it's
+  over, the script's state has `doing: { word, args }`, which is how your game knows
+  whom to move. When something else takes over, `doing` is gone, so the robot stops.
+
+A check on the line after a step sees the world as it was when the turn began. When
+a step changes something the script may ask about at once, call `turn.nextTick()`,
+and the script goes on next tick, when your game has done it.
+
+### Checks, and things with no script
+
+A **check** is a question your game answers. The vocabulary says how it's written,
+and the player's `checks` says whether it's true. A **thing** with no script, like a
+gate, is found by `things`, and then a `@variable` can hold it.
+
+```ts
+import { scriptIdKey, scriptPointer } from "@splatlabsgames/splat-script";
+
+const yard = createSplatScript({
+  ...ROBOTS,
+  // The kinds of thing there are, and how messages name them.
+  thingKinds: [{ id: "gate", name: ["a gate", "gates"] }],
+  checks: [
+    {
+      id: "open",
+      patterns: ["{id} is open"],
+      // The same question the other way round: "is not open" is read already.
+      opposite: ["{id} is shut"],
+      example: "the {Gate} is open",
+      help: "Whether a gate is open.",
+    },
+  ],
+  // Words after "is" that ask about a thing: "@way is open", not a value.
+  checkThingWords: ["open", "shut"],
+});
+
+const gates = new Map([
+  ["Gate", true],
+  ["Back gate", false],
+]);
+
+const yardPlayer = createScriptPlayer(yard, {
+  starts(turn) {
+    if (turn.fresh) turn.fire("when_power_on");
+  },
+  checks: {
+    open: {
+      holds: (turn, check: { id: string }) =>
+        gates.get(turn.thing(check.id)) === true,
+    },
+  },
+  things: {
+    // Its kind, its ID as your game has it, and its name in words. A script
+    // may write {gate} or {GATE}: scriptIdKey is the same for all of them.
+    find(_turn, ref) {
+      for (const id of gates.keys())
+        if (scriptIdKey(id) === scriptIdKey(ref))
+          return scriptPointer("gate", id, id);
+      return undefined;
+    },
+  },
+});
+
+const yardLog: string[] = [];
+yardPlayer.log.listen(({ text }) => yardLog.push(text));
+yardPlayer
+  .stage([
+    {
+      id: "Rosie",
+      owner: roller,
+      source: `when I power on
+  @way is {back GATE}
+  if @way is shut and the {gate} is open
+    log "@way is shut, so I go by the other one"
+  end`,
+    },
+  ])
+  .step();
+yardLog; // ["Back gate is shut, so I go by the other one"]
+
+// Words, checks and properties you gave nothing for. Test that it's empty.
+const left = yardPlayer.missing();
+// { steps: ["roll", "roll_to_dock", "lift"], checks: [],
+//   properties: ["battery"] }
+```
+
+### What you can tell the player
+
+| Part         | What it says                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `steps`      | What each step and setting does. It has the turn, and its slots with every `@variable` read.         |
+| `starts`     | The rules for a script's start: `if (turn.fresh) turn.fire("when_power_on")`.                        |
+| `events`     | The rules for what has just happened: `if (turn.world.bumped) turn.fire("when_bumped")`.             |
+| `checks`     | Whether each of your checks is true: `docked: { holds: (turn, check) => … }`.                        |
+| `properties` | What each property is now, and what setting it does.                                                 |
+| `things`     | How to find things that have no script, like a door, so that `@door is {Gate}` can hold one.         |
+| `onError`    | What to do when one of these throws. That script starts again, and the others go on as if it hadn't. |
+
+The types say what else there is. `createScriptPlayer` throws when a name isn't in
+your vocabulary, so a slip shows as your game starts.
+
+A step gets a **turn**, which is one script's go in one tick:
+
+- `turn.effect({ kind: … })` does something to the game. It comes back from
+  `stage.step`.
+- `turn.wait(seconds)` makes the next step wait.
+- `turn.filledIn(text)` puts the values in words in quotes: `"I have @coins"`.
+- `turn.whose(who)` is the ID of who a property is asked of.
+- `turn.thing(id)` is the ID a check's `{Gate}` or `@door` stands for. A step's
+  `id` has been through it already. On a stage you get IDs as your cast and
+  `things.find` have them, however the script wrote them, and a step whose
+  `@door` holds no thing is skipped.
+- `turn.state` is what the script keeps. Your own fields can sit there too, like
+  `turn.state.color = choice`. Name them in your type's `state`.
+- `turn.nextTick()` makes the next step wait for the next tick.
+- `turn.fire(event)` starts the script's rules for an event of yours. It takes the
+  place of the rule that is running, which doesn't come back. A trigger only pauses
+  it. For owners whose rules should all run side by side, like a level, name them in
+  your vocabulary's `everyRule`.
+- `turn.roll(part)` is a chance from 0 to 1, the same for everyone who plays the same
+  game together. Use it and not `Math.random`.
+
+A word that starts a **mode** (`kind: "mode"`, like `follow the {Hero}`) needs no
+step: it is in `stage.state(id)?.mode` until another takes its place.
+
+### Saving
+
+Everything a stage knows is plain JSON. A saved game goes on in the middle of a
+`wait` or a `repeat`, as if it had never stopped.
+
+```ts
+const saved = JSON.parse(JSON.stringify(stage.save()));
+const again = player.stage(
+  [
+    {
+      id: "Rosie",
+      owner: roller,
+      source: "every 1 second\n  roll back 1 metre",
+    },
+  ],
+  { saved },
+);
+again.tick; // 200, where the first stage was
+```
+
+A script that says something else than when it was saved starts afresh, like Rosie's
+here. Shared `@variables` stay.
+
+### More of the stage
+
+- `stage.variables` has the shared `@variables`, and `stage.setVariable("score", 5)`
+  sets one.
+- `stage.add(…)` and `stage.remove(id)` are for scripts that come and go. Adding one
+  with an ID that is there changes its script.
+- `families: ["Guards"]` on a script lets others say `all {Guards} attack`.
+- `player.stage(cast, { ticksPerSecond: 60 })` is for a faster loop, and
+  `random: () => 0.5` plays the same chances each time, for a test.
+
+Scripts with errors in them still run, without the lines that can't be read. Show a
+script's `problems` (from `robots.parse`) to whoever is writing it.
+
+A game that keeps its scripts' states itself can leave the stage out: `player.step`
+gives one script one turn, from the state you hand it to the state you keep.
+
 ## Host your own game
 
 A vocabulary is plain data. Each part is optional, and `defineVocabulary`
@@ -211,6 +503,43 @@ pattern with no words. It throws with every problem it found, in one go.
 | `messages`      | The game's own messages, and other words for the language's.        |
 | `colors`        | Words the colors can't work out from the rest.                      |
 | `hooks`         | The game's own code, for rules that data can't say.                 |
+
+### Words
+
+A word is one of five kinds:
+
+| `kind`     | What it is                                     | Example                 |
+| ---------- | ---------------------------------------------- | ----------------------- |
+| `event`    | What starts a rule.                            | `when I power on`       |
+| `step`     | Something done once.                           | `roll forward 3 metres` |
+| `mode`     | Something its owner keeps doing.               | `follow the {Hero}`     |
+| `look`     | A setting, which can stand outside a rule too. | `my color is red`       |
+| `remember` | A step that keeps a value, for the word list.  | `@count is 0`           |
+
+A pattern is plain words, with slots in curly brackets for what can differ. A step
+gets each slot's value under its name: `{metres}` is `args.metres`. Besides those in
+your `argKinds`, and the IDs of your `entities`, there are:
+
+| Slot         | Takes                                   | A step gets                   |
+| ------------ | --------------------------------------- | ----------------------------- |
+| `{text}`     | Words in quotes, up to 60 letters.      | `text`, for `turn.filledIn`   |
+| `{id}`       | A thing: `{Gate}`, `@door`.             | `id`                          |
+| `{choice}`   | One of the word's `choices`.            | `choice`                      |
+| `{seconds}`  | A time: `2 seconds`, up to 30.          | `seconds`                     |
+| `{count}`    | A whole number, 1 to 99.                | `count`                       |
+| `{percent}`  | A number, 1 to 99, with or without `%`. | `percent`                     |
+| `{value}`    | Any value: `5`, `"red"`, `@count + 1`.  | `value`, for `turn.value`     |
+| `{variable}` | A `@variable`, to set.                  | `variable`, for `setVariable` |
+| `{range}`    | Two numbers: `1 to 6`.                  | `value` and `valueTo`         |
+| `{answers}`  | Answers to pick from: `yes or no`.      | `answers`                     |
+
+A word's `limits` change how big a number can be in it: `limits: { seconds: { min:
+0, max: 120 } }`. A step can't end its pattern with `for {seconds}`, because the
+language reads `for 5 seconds` itself, for modes. Leave it out, and give the word
+`forIsSeconds: { min: 0, max: 10 }`.
+
+An entity with `each: true` is the one a `repeat all` is on:
+`entities: [{ id: "this one", each: true }]` lets scripts say `{this one}`.
 
 ### Owners
 
@@ -271,7 +600,6 @@ const careful = createSplatScript({
   },
 });
 
-const lifter = { traits: { model: "lifter" } };
 const carefulNote = careful.parse("when I power on\n  lift 9 metres", {
   owner: lifter,
 }).problems[0]?.message; // "The ceiling is 3 metres up. Lift less."
@@ -297,6 +625,27 @@ functions and variables with (`scopes`), every trigger in the game
 (`triggers`), and the types of its shared `@variables` (`variableTypes`).
 With them, a script that names `{Old well}` is told when no such thing
 exists, and a trigger nobody hears gets a tip.
+
+```ts
+import { scriptTriggerIndex } from "@splatlabsgames/splat-script";
+
+// Every ID by its scriptIdKey, and where it is: messages say that.
+const ids = new Map(
+  cast.map(({ id, owner }) => [
+    scriptIdKey(id),
+    { id, owner, where: ["the warehouse"] },
+  ]),
+);
+const triggers = scriptTriggerIndex(cast.map(({ source }) => source));
+
+const lost = robots.parse("when I power on\n  {Lu} lift 2 metres", {
+  owner: roller,
+  self: "Rosie",
+  ids,
+  triggers,
+}).problems[0]?.message;
+// "Nothing in this game is called {Lu}. Did you mean {Lou}?"
+```
 
 ## Math and timing
 
@@ -338,7 +687,7 @@ version when the Splat Labs games' Node does.
 Two rules keep the language free of any one game, and tests hold them:
 
 - Nothing in `src` imports from outside `src`.
-- Hosts use only what `src/index.ts` exports.
+- Hosts use only what `src/index.ts` and `src/player/index.ts` export.
 
 The tests read two games that are not Splat Labs
 (`test/fixtures/robot-vocabulary.ts` and `test/fixtures/arena-vocabulary.ts`),

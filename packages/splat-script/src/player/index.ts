@@ -1,0 +1,96 @@
+/**
+ * Splat Script's player: it runs scripts in a game.
+ *
+ * Everything a host can use is named here. A file in this folder that
+ * isn't exported from this one is private, and can change at any time.
+ */
+export { createScriptPlayer } from "./player";
+export type { ScriptPlayer } from "./player";
+export type {
+  ScriptCastMember,
+  ScriptStage,
+  ScriptStageOptions,
+  ScriptStageSave,
+  ScriptStageSees,
+  ScriptStageTurn,
+} from "./stage";
+export {
+  newScriptVariables,
+  scriptHearing,
+  scriptToldStatus,
+  scriptVariableForOthers,
+  setScriptVariableFromOthers,
+  takeScriptEffects,
+  takeScriptWrites,
+  tellScript,
+} from "./state";
+export type {
+  ScriptCheckHandler,
+  ScriptLastingStep,
+  ScriptPlayerOptions,
+  ScriptPropertyHandler,
+  ScriptStart,
+  ScriptStepHandler,
+  ScriptThings,
+  ScriptTurn,
+} from "./options";
+export type {
+  ScriptArgsOf,
+  ScriptCoreEffect,
+  ScriptDoing,
+  ScriptEffect,
+  ScriptEvent,
+  ScriptFrame,
+  ScriptGame,
+  ScriptGameEffect,
+  ScriptGameWorld,
+  ScriptLogPending,
+  ScriptMode,
+  ScriptPaused,
+  ScriptRun,
+  ScriptSender,
+  ScriptState,
+  ScriptTellEffect,
+  ScriptTelling,
+  ScriptTheirVariableEffect,
+  ScriptTold,
+  ScriptToldStatus,
+  ScriptTrack,
+  ScriptTriggerEffect,
+  ScriptTriggering,
+  ScriptValueOf,
+  ScriptVariables,
+  ScriptWorld,
+} from "./types";
+
+export { hashText, scriptInstructionLine } from "./program";
+export type {
+  ScriptCheckPart,
+  ScriptInstruction,
+  ScriptOwnerMarks,
+  ScriptProgram,
+  ScriptProgramWith,
+} from "./program";
+
+export { createScriptLog, createScriptTests } from "./log";
+export type {
+  ScriptLog,
+  ScriptLogLine,
+  ScriptLogListener,
+  ScriptTestListener,
+  ScriptTestResult,
+  ScriptTests,
+} from "./log";
+export { scriptLogDuration, scriptLogNumber, scriptLogValue } from "./reports";
+export { scriptGlideValue } from "./glide";
+export type { ScriptGlide } from "./glide";
+
+export { scriptAllToldStatus } from "./run";
+export { SCRIPT_TRIGGER_DEPTH } from "./execute";
+export {
+  idOfWho,
+  SCRIPT_NO_THING,
+  SCRIPT_SEED,
+  SCRIPT_SHARED_VARIABLES_MOST,
+  SCRIPT_TOLD_RULE,
+} from "./turn";

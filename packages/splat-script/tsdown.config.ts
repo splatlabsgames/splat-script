@@ -1,8 +1,11 @@
 import { defineConfig } from "tsdown";
 
-/** Builds what npm gets: one ESM file and its types, from the public entry. */
+/**
+ * Builds what npm gets: an ESM file and its types for each public entry, the
+ * language and its player.
+ */
 export default defineConfig({
-  entry: ["src/index.ts"],
+  entry: { index: "src/index.ts", player: "src/player/index.ts" },
   format: "esm",
   platform: "neutral",
   target: "es2022",

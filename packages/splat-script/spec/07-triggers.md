@@ -62,10 +62,11 @@ In that rule, these say what the trigger brought:
 - `1st`, `2nd`, `3rd`, `4th` and `5th` can be written. After that it is
   `trigger 6 value`. A value given with a name still has its place.
 - One that wasn't given is nothing.
-- They can be read anywhere in the rule that a variable can, and in the functions
-  it uses, but not at the start of a line, and never set.
-- In a rule that no trigger started, they are errors:
-  `trigger.value-outside-heard`.
+- They can be read anywhere in the rule that a variable can, but not at the start
+  of a line, and never set.
+- In a rule that no trigger started, and in a function, they are errors:
+  `trigger.value-outside-heard`. A function gets one as any other value:
+  `bake with trigger @count`.
 - A game may let its own events bring things too, and add more words after
   `trigger`.
 

@@ -13,6 +13,8 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 
+import ts from "typescript";
+
 function run(command, args, cwd) {
   try {
     return execFileSync(command, args, {
@@ -24,6 +26,16 @@ function run(command, args, cwd) {
     process.stderr.write(`${error.stdout ?? ""}${error.stderr ?? ""}`);
     throw new Error(`${command} ${args.join(" ")} failed`);
   }
+}
+
+/** A program without its types, for a Node that can't leave them out. */
+function withoutTypes(program) {
+  return ts.transpileModule(program, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+    },
+  }).outputText;
 }
 
 function step(label) {
@@ -62,7 +74,7 @@ export function readmeProgram(packageDir) {
  *
  * - `withPackages`: folders of the workspace packages it depends on, which
  *   are packed and installed beside it. It may depend on nothing else.
- * - `esm`: a program for an ES module.
+ * - `esm`: a program for an ES module. It can have TypeScript types.
  * - `cjs`: a program for CommonJS, which gets the package by `require`.
  * - `types`: a TypeScript program, which is only type-checked.
  */
@@ -146,7 +158,7 @@ export function smokePacked({
     }
 
     step("import from an ES module");
-    fs.writeFileSync(path.join(consumer, "check.mjs"), esm);
+    fs.writeFileSync(path.join(consumer, "check.mjs"), withoutTypes(esm));
     run(process.execPath, ["check.mjs"], consumer);
 
     // Node can require() an ES module from 22.12 on.

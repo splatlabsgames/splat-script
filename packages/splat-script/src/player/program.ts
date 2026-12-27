@@ -1,0 +1,987 @@
+/**
+ * A read script made ready to run: each rule's and function's steps laid
+ * out as a list of simple instructions (do, branch, jump, repeat, loop,
+ * call, tell, trigger…), with jumps pointing at places in the list. A check
+ * joined with "and" or "or" whose parts use functions is tested a part at a
+ * time, so a part that isn't needed isn't worked out. Programs are kept, by
+ * the script and its owner, so each is made once.
+ */
+import type {
+  ScriptCommand,
+  ScriptCounter,
+  ScriptOwnCall,
+  ScriptOwnWord,
+  ScriptRepeat,
+  ScriptRepeatTimes,
+  ScriptRule,
+  ScriptStatement,
+} from "../ast";
+import { type ScriptBuiltinId, scriptBuiltinOf } from "../builtins";
+import type { ScriptCondition } from "../conditions";
+import { scriptIdKey, scriptThingKey } from "../ids";
+import type { SplatScript } from "../language";
+import { scriptOwnVariables } from "../parse";
+import type { ScriptArgs, ScriptValueArg } from "../phrases";
+import { scriptLearns } from "../read/names";
+import { scriptRuleKey, scriptTriggerKey } from "../read/statement-helpers";
+import type { ScriptScopes } from "../reading";
+import {
+  scriptOwnerIs,
+  scriptOwnerKey,
+  scriptWordFits,
+  type ScriptOwner,
+} from "../words";
+
+/**
+ * `log` on an instruction: the line as written, with "log" in front of it
+ * in the script, for the script log.
+ */
+export type ScriptInstruction =
+  | { op: "do"; word: string; args: ScriptArgs; log?: string }
+  /** `trigger "alarm" with …`: set off every `when "alarm"` (ScriptTrigger). */
+  | {
+      op: "trigger";
+      key: string;
+      name: string;
+      values: ScriptValueArg[];
+      names?: string[];
+      go?: true;
+      log?: string;
+    }
+  /** "stop triggering": the listeners after this one don't hear it. */
+  | { op: "stopTriggering" }
+  /**
+   * Starts a repeat; `end` is the index of its "loop". With a variable,
+   * how many times is read now.
+   */
+  | {
+      op: "repeat";
+      times: ScriptRepeatTimes;
+      end: number;
+      /** "repeat for @count from 1 to 5": counts with a @variable of its own. */
+      counter?: ScriptCounter;
+      /**
+       * "repeat all {Guards}": once for each member, `{this one}` each time.
+       * "repeat for @number, @month in @months": the same, with the value
+       * in `name` and its place in `index`.
+       */
+      each?: NonNullable<ScriptRepeat["each"]>;
+      log?: string;
+    }
+  /** Goes back to the step after `start` (a "repeat") until it's done. */
+  | { op: "loop"; start: number }
+  /**
+   * "stop repeating": out past the innermost repeat's "loop". `counter`:
+   * that repeat is a "repeat for", whose @variable goes too.
+   */
+  | { op: "break"; to: number; counter?: true }
+  /**
+   * "repeat until …": its check, at the top of every round. True, and out
+   * past the repeat's "loop" (`to`), like "stop repeating"; else on.
+   */
+  | {
+      op: "until";
+      condition: ScriptCondition;
+      to: number;
+      log?: string;
+      part?: ScriptCheckPart;
+    }
+  /** An "if" or "else if": on to the next step if true, else to `otherwise`. */
+  | {
+      op: "branch";
+      condition: ScriptCondition;
+      otherwise: number;
+      log?: string;
+      part?: ScriptCheckPart;
+    }
+  /** The end of an "if" branch: on past the rest of the "if". */
+  | { op: "jump"; to: number }
+  /**
+   * A function runs (`program.functions[fn]`), and then the step after
+   * this one. Its @values, set from the call's values (read now), hide the
+   * game's while it runs.
+   */
+  | {
+      op: "call";
+      fn: number;
+      params: string[];
+      values: ScriptValueArg[];
+      log?: string;
+      /** Run for its value: where in the run's `results` it goes. */
+      result?: number;
+    }
+  /**
+   * A built-in function (builtins.ts), like "the date": worked out at once,
+   * its answer put in the run's `results`.
+   */
+  | {
+      op: "builtin";
+      id: ScriptBuiltinId;
+      values: ScriptValueArg[];
+      result?: number;
+      log?: string;
+    }
+  /** "give back …": ends its function, and hands the value to its caller. */
+  | { op: "return"; value: ScriptValueArg; log?: string }
+  /**
+   * "{Baker} say hello": another character is told to run its function
+   * `name` (or else do `command`); this script waits for it unless `go`.
+   */
+  | {
+      op: "tell";
+      id: string;
+      said: string;
+      name?: string;
+      values?: ScriptValueArg[];
+      /** The values' names, when given by name (ScriptTell.names). */
+      names?: string[];
+      command?: { word: string; args: ScriptArgs };
+      go?: true;
+      /** "all {Guards} …": every member of the family with this name. */
+      all?: true;
+      log?: string;
+    };
+
+/** A script made ready to run (see ScriptPlayer.program). */
+export type ScriptProgram = {
+  /** Whose script it is. */
+  owner: ScriptOwner;
+  /** Its settings (`my color is red` outside any rule), run first when it starts. */
+  setup: ScriptInstruction[];
+  rules: {
+    event: string;
+    args: ScriptArgs;
+    code: ScriptInstruction[];
+    /**
+     * Its {ID} as IDs are compared (scriptIdKey, and scriptThingKey for one
+     * that may be a part of a thing), worked out once.
+     */
+    idKey?: string;
+    thingKey?: string;
+    /** Its "when" line as written, for the script log. */
+    written: string;
+    /** "log" in front of its "when" line. */
+    log?: true;
+  }[];
+  /**
+   * Its functions, each made ready once: the shared script's first (the
+   * same for every program that can call them), then its family's, then
+   * the script's own.
+   */
+  functions: readonly (readonly ScriptInstruction[])[];
+  /** The events it has rules for, so a game only works out those. */
+  listens: ReadonlySet<string>;
+  /** Its `when "alarm"` rules, by the trigger's name (scriptTriggerKey). */
+  heard: ReadonlyMap<string, number[]>;
+  /**
+   * The words its owner can use. A step it can't do (one in a function of
+   * the shared script's, or one another script told it to do) is skipped.
+   */
+  allowed: ReadonlySet<string>;
+  /** The modes and steps it uses anywhere. */
+  uses: ReadonlySet<string>;
+  /**
+   * The functions another script can tell it to run, by name: its own and
+   * the shared script's, without the secret ones.
+   */
+  tellable: ReadonlyMap<string, { fn: number; params: string[] }>;
+  /**
+   * Its rules run side by side, each on its own track, so a rule starting
+   * only stops an earlier run of itself (the vocabulary's `everyRule`).
+   * Otherwise it runs one rule at a time, and a new one takes over.
+   */
+  tracks: boolean;
+  /**
+   * A hash of the script's text. A state made by another script (one
+   * edited since) starts afresh.
+   */
+  key: number;
+};
+
+/** A program's `when "alarm"` rules, by the trigger's name. */
+function heardRules(
+  rules: readonly { event: string; args: ScriptArgs }[],
+): Map<string, number[]> {
+  const heard = new Map<string, number[]>();
+  rules.forEach((rule, index) => {
+    if (rule.event !== "heard" || rule.args.text === undefined) return;
+    const key = scriptTriggerKey(rule.args.text);
+    heard.set(key, [...(heard.get(key) ?? []), index]);
+  });
+  return heard;
+}
+
+/** FNV-1a: the same number on every machine, for the same text. */
+export function hashText(text: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash;
+}
+
+/**
+ * One part of a check tested on its own (compileCheck): what its log line
+ * explains (the parts tested so far), and when it logs, only once its
+ * answer settles the whole check.
+ */
+export type ScriptCheckPart = {
+  explain: ScriptCondition;
+  /** Log only when the part comes out this way; always when absent. */
+  logWhen?: boolean;
+  /** A "repeat until" check's part: its log says which round is next. */
+  round?: true;
+};
+
+/** The function results (`{ result }`) a value names, at any depth. */
+function resultsNamed(value: unknown, into: Set<number>): Set<number> {
+  if (Array.isArray(value)) for (const each of value) resultsNamed(each, into);
+  else if (value && typeof value === "object") {
+    const result = (value as { result?: unknown }).result;
+    if (typeof result === "number") into.add(result);
+    for (const each of Object.values(value)) resultsNamed(each, into);
+  }
+  return into;
+}
+
+/**
+ * A check's functions, by the part of the check that first needs them
+ * (with the functions those use): so each runs only once the check gets
+ * that far. One no part names goes with the first.
+ */
+function callsByPart(
+  atoms: ScriptCondition["atoms"],
+  calls: readonly ScriptOwnCall[],
+): ScriptOwnCall[][] {
+  const parts: ScriptOwnCall[][] = atoms.map(() => []);
+  const placed = new Set<ScriptOwnCall>();
+  atoms.forEach((atom, index) => {
+    const needs = resultsNamed(atom, new Set());
+    // A function used inside another's values runs before it.
+    for (let more = true; more;) {
+      more = false;
+      for (const call of calls)
+        if (call.result !== undefined && needs.has(call.result))
+          for (const named of resultsNamed(call.values, new Set()))
+            if (!needs.has(named)) {
+              needs.add(named);
+              more = true;
+            }
+    }
+    for (const call of calls)
+      if (
+        !placed.has(call) &&
+        call.result !== undefined &&
+        needs.has(call.result)
+      ) {
+        parts[index]!.push(call);
+        placed.add(call);
+      }
+  });
+  parts[0]!.unshift(...calls.filter((call) => !placed.has(call)));
+  return parts;
+}
+
+/**
+ * Part `index` of a check, tested on its own: it logs the parts so far,
+ * and only when it settles the check ("and" at a part that isn't true,
+ * "or" at one that is, either at the last part).
+ */
+function checkPart(
+  condition: ScriptCondition,
+  index: number,
+  round?: true,
+): ScriptCheckPart {
+  const last = index === condition.atoms.length - 1;
+  return {
+    explain: {
+      join: condition.join,
+      atoms: condition.atoms.slice(0, index + 1),
+    },
+    ...(last ? {} : { logWhen: condition.join === "or" }),
+    ...(round ? { round } : {}),
+  };
+}
+
+/**
+ * A check's tests, each part on its own once the check has functions, so
+ * a part `and` or `or` doesn't need isn't worked out: `if @ready and
+ * (prepare) is yes` runs `prepare` only when @ready is yes, and `if @a or
+ * (prepare) is yes` only when @a isn't. Each part's functions run just
+ * before it. Gives the tests to point at what comes when the check is
+ * false.
+ */
+function compileCheck(
+  condition: ScriptCondition,
+  calls: readonly ScriptOwnCall[],
+  code: ScriptInstruction[],
+  compileCalls: (calls: readonly ScriptOwnCall[]) => void,
+  log: { log?: string },
+): { otherwise: number }[] {
+  if (condition.atoms.length < 2 || calls.length === 0) {
+    compileCalls(calls);
+    const test = { op: "branch" as const, condition, otherwise: 0, ...log };
+    code.push(test);
+    return [test];
+  }
+  const parts = callsByPart(condition.atoms, calls);
+  const fails: { otherwise: number }[] = [];
+  const toBody: { op: "jump"; to: number }[] = [];
+  condition.atoms.forEach((atom, index) => {
+    compileCalls(parts[index]!);
+    const test = {
+      op: "branch" as const,
+      condition: { join: condition.join, atoms: [atom] },
+      otherwise: 0,
+      ...log,
+      part: checkPart(condition, index),
+    };
+    code.push(test);
+    // "and": each part false is the check false. "or": each part true is
+    // the check true, and only the last part false is the check false.
+    if (condition.join === "and" || index === condition.atoms.length - 1) {
+      fails.push(test);
+      return;
+    }
+    const jump = { op: "jump" as const, to: 0 };
+    code.push(jump);
+    toBody.push(jump);
+    test.otherwise = code.length;
+  });
+  for (const jump of toBody) jump.to = code.length;
+  return fails;
+}
+
+/**
+ * The written line each step came from, kept beside the steps and not on
+ * them, so a program is the same with or without it.
+ */
+const INSTRUCTION_LINES = new WeakMap<ScriptInstruction, number>();
+
+/** The line of the script a step was written on, counting from 1. */
+export function scriptInstructionLine(
+  instruction: ScriptInstruction,
+): number | undefined {
+  return INSTRUCTION_LINES.get(instruction);
+}
+
+/** The steps from `from` on that have no line yet are `line`'s. */
+function markLines(
+  code: readonly ScriptInstruction[],
+  from: number,
+  line: number,
+) {
+  for (let at = from; at < code.length; at += 1)
+    if (!INSTRUCTION_LINES.has(code[at]!))
+      INSTRUCTION_LINES.set(code[at]!, line);
+}
+
+function compile(
+  statements: readonly ScriptStatement[],
+  code: ScriptInstruction[],
+  /** The "stop repeating"s of the repeat being compiled, to point past it. */
+  breaks: { op: "break"; to: number; counter?: true }[] = [],
+  /** The functions this code can call: each one's number in `functions`. */
+  functions: ReadonlyMap<string, { fn: number; params: string[] }> = new Map(),
+  /**
+   * The family rule this rule takes the place of, for its `trigger my
+   * family` lines: the family's steps, and the functions they call.
+   */
+  family?: FamilyRuleCode,
+) {
+  /** The functions the next "if"'s first check uses (compileCheck places them). */
+  let checkCalls: ScriptOwnCall[] = [];
+  const compileCalls = (calls: readonly ScriptOwnCall[]) => {
+    if (calls.length)
+      compile(
+        // Placed now: no longer waiting for their check.
+        calls.map(({ check: _placed, ...call }) => call),
+        code,
+        breaks,
+        functions,
+        family,
+      );
+  };
+  // The steps a statement compiles to are its line's; the steps inside it
+  // (an "if"'s, a "repeat"'s) were marked first, as their own lines'.
+  let from = code.length;
+  let written: number | undefined;
+  for (const statement of statements) {
+    if (written !== undefined) markLines(code, from, written);
+    from = code.length;
+    written = statement.line;
+    if (statement.type === "call" && statement.check) {
+      checkCalls.push(statement);
+      continue;
+    }
+    if (statement.type !== "if" || statement.branches.length === 0) {
+      compileCalls(checkCalls);
+      checkCalls = [];
+    }
+    const log =
+      "log" in statement && statement.log !== undefined
+        ? { log: statement.log }
+        : {};
+    if (statement.type === "command") {
+      code.push({
+        op: "do",
+        word: statement.word,
+        args: statement.args,
+        ...log,
+      });
+      continue;
+    }
+    if (statement.type === "call") {
+      const builtin = scriptBuiltinOf(statement.name);
+      if (builtin) {
+        code.push({
+          op: "builtin",
+          id: builtin,
+          values: statement.values,
+          ...(statement.result === undefined
+            ? {}
+            : { result: statement.result }),
+          ...log,
+        });
+        continue;
+      }
+      const called = functions.get(statement.name);
+      if (called)
+        code.push({
+          op: "call",
+          fn: called.fn,
+          params: called.params,
+          values: statement.values,
+          ...(statement.result === undefined
+            ? {}
+            : { result: statement.result }),
+          ...log,
+        });
+      continue;
+    }
+    if (statement.type === "return") {
+      code.push({ op: "return", value: statement.value, ...log });
+      continue;
+    }
+    if (statement.type === "tell") {
+      code.push({
+        op: "tell",
+        id: statement.id,
+        said: statement.said,
+        ...(statement.name === undefined
+          ? {}
+          : { name: statement.name, values: statement.values ?? [] }),
+        ...(statement.names ? { names: statement.names } : {}),
+        ...(statement.command ? { command: statement.command } : {}),
+        ...(statement.go ? { go: true as const } : {}),
+        ...(statement.all ? { all: true as const } : {}),
+        ...log,
+      });
+      continue;
+    }
+    if (statement.type === "trigger") {
+      code.push({
+        op: "trigger",
+        key: scriptTriggerKey(statement.name),
+        name: statement.name,
+        values: statement.values,
+        ...(statement.names ? { names: statement.names } : {}),
+        ...(statement.go ? { go: true as const } : {}),
+        ...log,
+      });
+      continue;
+    }
+    if (statement.type === "stopTriggering") {
+      code.push({ op: "stopTriggering" });
+      continue;
+    }
+    if (statement.type === "familyRule") {
+      // The family's steps, read as the family's (its functions, its
+      // "stop repeating"s), right here; none when it has no such rule.
+      if (family) compile(family.body, code, [], family.functions);
+      continue;
+    }
+    if (statement.type === "break") {
+      const out = { op: "break" as const, to: 0 };
+      code.push(out);
+      breaks.push(out);
+      continue;
+    }
+    if (statement.type === "if") {
+      const jumps: { op: "jump"; to: number }[] = [];
+      for (const branch of statement.branches) {
+        const fails = compileCheck(
+          branch.condition,
+          checkCalls,
+          code,
+          compileCalls,
+          branch.log === undefined ? {} : { log: branch.log },
+        );
+        checkCalls = [];
+        compile(branch.body, code, breaks, functions, family);
+        const jump = { op: "jump" as const, to: 0 };
+        code.push(jump);
+        jumps.push(jump);
+        for (const test of fails) test.otherwise = code.length;
+      }
+      if (statement.otherwise)
+        compile(statement.otherwise, code, breaks, functions, family);
+      for (const jump of jumps) jump.to = code.length;
+      continue;
+    }
+    const start = code.length;
+    const { until } = statement;
+    // "repeat until": its log is the check's, which says each round.
+    const repeat: ScriptInstruction = {
+      op: "repeat",
+      times: statement.times,
+      end: 0,
+      ...(statement.counter ? { counter: statement.counter } : {}),
+      ...(statement.each ? { each: statement.each } : {}),
+      ...(until ? {} : log),
+    };
+    code.push(repeat);
+    const own: { op: "break"; to: number; counter?: true }[] = [];
+    // "repeat until": the check's functions, then the check, start every
+    // round, as the "loop" goes back to the step after the "repeat".
+    // With functions, each part of the check is tested on its own, as an
+    // "if"'s is (compileCheck): "and" stops at a part that isn't true,
+    // "or" at one that is.
+    const checks: Extract<ScriptInstruction, { op: "until" }>[] = [];
+    const toBody: { otherwise: number }[] = [];
+    if (until) {
+      const { condition } = until;
+      const parted =
+        condition.atoms.length > 1 && until.calls.length > 0
+          ? callsByPart(condition.atoms, until.calls)
+          : undefined;
+      if (!parted) {
+        compile(until.calls, code, own, functions, family);
+        checks.push({ op: "until", condition, to: 0, ...log });
+        code.push(checks[0]!);
+      } else
+        condition.atoms.forEach((atom, index) => {
+          compile(parted[index]!, code, own, functions, family);
+          const part = { join: condition.join, atoms: [atom] };
+          if (condition.join === "or" || index === condition.atoms.length - 1) {
+            const check = {
+              op: "until" as const,
+              condition: part,
+              to: 0,
+              ...log,
+              part: checkPart(condition, index),
+            };
+            code.push(check);
+            checks.push(check);
+            return;
+          }
+          // "and": a part that isn't true goes on round; one that is, on
+          // to the next part.
+          const test = {
+            op: "branch" as const,
+            condition: part,
+            otherwise: 0,
+            ...log,
+            part: checkPart(condition, index, true),
+          };
+          code.push(test);
+          toBody.push(test);
+        });
+    }
+    for (const test of toBody) test.otherwise = code.length;
+    compile(statement.body, code, own, functions, family);
+    repeat.end = code.length;
+    code.push({ op: "loop", start });
+    for (const out of own) {
+      out.to = code.length;
+      if (statement.counter || statement.each) out.counter = true;
+    }
+    for (const check of checks) check.to = code.length;
+  }
+  compileCalls(checkCalls);
+  if (written !== undefined) markLines(code, from, written);
+  return code;
+}
+
+/** A family's rule, for the `trigger my family` lines of the rule hiding it. */
+type FamilyRuleCode = {
+  body: readonly ScriptStatement[];
+  functions: ReadonlyMap<string, { fn: number; params: string[] }>;
+};
+
+type CompiledFunctions = {
+  code: readonly (readonly ScriptInstruction[])[];
+  names: ReadonlyMap<string, { fn: number; params: string[] }>;
+};
+
+/** The marks that part a program's key (see ScriptPrograms.program). */
+const KEY_MARKS = /[\u0000-\u0008]/;
+
+/** Rules with this key are the same rule: the same event, the same words. */
+function ruleKey(rule: ScriptRule): string {
+  return scriptRuleKey(rule.event);
+}
+
+/** The scripts a script can call the functions of. */
+export type ScriptProgramWith = {
+  /**
+   * A script every script in the game can call the functions of, and whose
+   * it is: a game's own, say.
+   */
+  shared?: { source: string; owner: ScriptOwner };
+  /** The script of the family its owner is in, joined to its own. */
+  family?: string;
+  /** This is the shared script itself: a step in it may be any owner's. */
+  lends?: boolean;
+};
+
+/**
+ * What stands for an owner in its programs' keys: `before` the script's
+ * text and `after` it. Two owners that say the same must read every script
+ * the same. A game that keeps its states in saves must never change it.
+ */
+export type ScriptOwnerMarks = (owner: ScriptOwner) => {
+  before: string;
+  after: string;
+};
+
+/** Something kept for the last `most` keys asked for. */
+class Kept<Value> {
+  private readonly values = new Map<string, Value>();
+
+  constructor(private readonly most: number) {}
+
+  get(key: string): Value | undefined {
+    const value = this.values.get(key);
+    if (value === undefined) return undefined;
+    // Used again: it goes to the back of the line, so the one dropped when
+    // it's full is the one unused for longest.
+    this.values.delete(key);
+    this.values.set(key, value);
+    return value;
+  }
+
+  set(key: string, value: Value): Value {
+    if (this.values.size >= this.most)
+      this.values.delete(this.values.keys().next().value!);
+    this.values.set(key, value);
+    return value;
+  }
+
+  of(key: string, make: () => Value): Value {
+    return this.get(key) ?? this.set(key, make());
+  }
+}
+
+const MOST_PROGRAMS = 256;
+const MOST_SHARED = 16;
+const MOST_FAMILIES = 32;
+
+/** The programs of one game's scripts, each made once and kept. */
+export class ScriptPrograms {
+  private readonly programs = new Kept<ScriptProgram>(MOST_PROGRAMS);
+  /** The words each owner can use, by scriptOwnerKey: worked out once. */
+  private readonly allowed = new Kept<ReadonlySet<string>>(MOST_PROGRAMS);
+  /** The shared script's functions, as they are read and as they run. */
+  private readonly sharedWords = new Kept<ScriptOwnWord[]>(MOST_SHARED);
+  private readonly sharedCode = new Kept<CompiledFunctions>(MOST_SHARED);
+  private readonly families = new Kept<ReturnType<ScriptPrograms["read"]>>(
+    MOST_FAMILIES,
+  );
+  /** The triggers each program listens for, by its key. */
+  private readonly heardByKey = new Map<number, ReadonlySet<string>>();
+  /** The words that make a @variable of the script's own (`my @x is …`). */
+  private readonly ownWords: ReadonlySet<string>;
+
+  constructor(
+    private readonly splat: SplatScript,
+    private readonly marks: ScriptOwnerMarks = (owner) => ({
+      before: scriptOwnerKey(owner),
+      after: "",
+    }),
+  ) {
+    this.ownWords = new Set(
+      splat.words.filter((word) => word.own).map((word) => word.id),
+    );
+  }
+
+  /** Whether the program with this key has a rule for a trigger. */
+  hears(program: number, trigger: string): boolean {
+    return this.heardByKey.get(program)?.has(trigger) === true;
+  }
+
+  private allowedWords(owner: ScriptOwner): ReadonlySet<string> {
+    return this.allowed.of(
+      scriptOwnerKey(owner),
+      () =>
+        new Set(
+          this.splat.words
+            .filter((word) => scriptWordFits(this.splat, word, owner))
+            .map((word) => word.id),
+        ),
+    );
+  }
+
+  private read(source: string, owner: ScriptOwner, scopes: ScriptScopes) {
+    return this.splat.parse(source, { owner, scopes });
+  }
+
+  /** The functions the shared script makes, read once. */
+  private wordsOf(shared: NonNullable<ScriptProgramWith["shared"]>) {
+    return this.sharedWords.of(
+      `${scriptOwnerKey(shared.owner)}\n${shared.source}`,
+      () => this.read(shared.source, shared.owner, { lends: true }).words,
+    );
+  }
+
+  private functionsOf(
+    shared: NonNullable<ScriptProgramWith["shared"]>,
+    words: readonly ScriptOwnWord[],
+  ): CompiledFunctions {
+    return this.sharedCode.of(
+      `${scriptOwnerKey(shared.owner)}\n${shared.source}`,
+      () => {
+        const names = new Map(
+          words.map((word, fn) => [word.name, { fn, params: word.params }]),
+        );
+        return {
+          code: words.map((word) => compile(word.body, [], [], names)),
+          names,
+        };
+      },
+    );
+  }
+
+  /** Whether a setting is a `my @x is …`. */
+  private isOwnVariableLine(command: ScriptCommand): boolean {
+    return (
+      this.ownWords.has(command.word) && command.args.variable !== undefined
+    );
+  }
+
+  /**
+   * A family member's settings: the family's, each `my @x is …` swapped for
+   * the member's own `my @x` line when it has one, so the family's later
+   * lines (`my opacity is @opacity`) see the member's value; then the
+   * member's other lines.
+   */
+  private familySetup(
+    family: readonly ScriptCommand[],
+    own: readonly ScriptCommand[],
+  ): ScriptCommand[] {
+    const mine = new Map<string, ScriptCommand>();
+    for (const command of own)
+      if (this.isOwnVariableLine(command) && !mine.has(command.args.variable!))
+        mine.set(command.args.variable!, command);
+    const used = new Set<ScriptCommand>();
+    const setup = family.map((command) => {
+      const swapped = this.isOwnVariableLine(command)
+        ? mine.get(command.args.variable!)
+        : undefined;
+      if (!swapped) return command;
+      used.add(swapped);
+      return swapped;
+    });
+    return [...setup, ...own.filter((command) => !used.has(command))];
+  }
+
+  /** A script read and made ready to run; the same text is read only once. */
+  program(
+    source: string,
+    owner: ScriptOwner,
+    given: ScriptProgramWith = {},
+  ): ScriptProgram {
+    // A script that can call the shared script's functions is keyed by them.
+    const shared =
+      given.shared && scriptLearns(given.shared.source)
+        ? given.shared
+        : undefined;
+    const learns = shared?.source;
+    const family = given.family?.trim() ? given.family : undefined;
+    const { before, after } = this.marks(owner);
+    const key =
+      `${before}\n${source}${after}` +
+      (learns ? `\n\u0000${learns}` : "") +
+      (family ? `\n\u0005${family}` : "") +
+      // Text that holds one of the marks above could pass for another
+      // script's parts: its own length tells them apart.
+      (KEY_MARKS.test(source) ||
+      (learns && KEY_MARKS.test(learns)) ||
+      (family && KEY_MARKS.test(family))
+        ? `\n\u0004${source.length}` + (family ? `,${learns?.length ?? 0}` : "")
+        : "");
+    return this.programs.of(key, () => {
+      const program = this.make(source, owner, hashText(key), {
+        shared,
+        family,
+        lends: given.lends,
+      });
+      if (this.heardByKey.size >= MOST_PROGRAMS * 4) this.heardByKey.clear();
+      this.heardByKey.set(program.key, new Set(program.heard.keys()));
+      return program;
+    });
+  }
+
+  private make(
+    source: string,
+    owner: ScriptOwner,
+    key: number,
+    { shared, family, lends }: ScriptProgramWith,
+  ): ScriptProgram {
+    const scopes: ScriptScopes = {
+      ...(shared ? { shared: this.wordsOf(shared) } : {}),
+      ...(lends ? { lends } : {}),
+    };
+    // The family's script, read as this owner's.
+    const ofFamily = family
+      ? this.families.of(
+          `${scriptOwnerKey(owner)}\n${shared?.source ?? ""}\u0000${family}`,
+          () => this.read(family, owner, { ...scopes, isFamily: true }),
+        )
+      : undefined;
+    const parsed = this.read(source, owner, {
+      ...scopes,
+      ...(family && ofFamily
+        ? {
+            family: {
+              words: ofFamily.words,
+              rules: new Set(ofFamily.rules.map(ruleKey)),
+              variables: scriptOwnVariables(this.splat, family),
+            },
+          }
+        : {}),
+    });
+    const familyWords = ofFamily?.words ?? [];
+    // The shared functions call only each other; the script's own can call
+    // the family's and the shared too, its own winning when they share a
+    // name, and the family's over the shared.
+    const common = shared
+      ? this.functionsOf(shared, parsed.sharedWords)
+      : { code: [], names: new Map() };
+    const familyAt = (index: number) => common.code.length + index;
+    const ownAt = (index: number) =>
+      common.code.length + familyWords.length + index;
+    const names = new Map(common.names);
+    familyWords.forEach((word, index) => {
+      if (!word.secret)
+        names.set(word.name, { fn: familyAt(index), params: word.params });
+    });
+    parsed.words.forEach((word, index) =>
+      names.set(word.name, { fn: ownAt(index), params: word.params }),
+    );
+    // The family's own code calls its secret functions too, and the
+    // owner's functions in place of the family's others.
+    const familyNames = new Map(common.names);
+    familyWords.forEach((word, index) =>
+      familyNames.set(word.name, { fn: familyAt(index), params: word.params }),
+    );
+    parsed.words.forEach((word, index) => {
+      if (!familyWords.some((each) => each.secret && each.name === word.name))
+        familyNames.set(word.name, { fn: ownAt(index), params: word.params });
+    });
+    const functions = [
+      ...common.code,
+      ...familyWords.map((word) => compile(word.body, [], [], familyNames)),
+      ...parsed.words.map((word) => compile(word.body, [], [], names)),
+    ];
+    const tellable = new Map<string, { fn: number; params: string[] }>();
+    if (shared)
+      for (const word of parsed.sharedWords) {
+        const known = common.names.get(word.name);
+        if (known && !word.secret) tellable.set(word.name, known);
+      }
+    familyWords.forEach((word, index) => {
+      if (word.secret) tellable.delete(word.name);
+      else
+        tellable.set(word.name, { fn: familyAt(index), params: word.params });
+    });
+    for (const word of parsed.words) {
+      const known = names.get(word.name);
+      if (word.secret || !known) tellable.delete(word.name);
+      else tellable.set(word.name, known);
+    }
+    const rules = joinRules(ofFamily?.rules ?? [], parsed.rules).map(
+      ({ family: fromFamily, own, first }) => {
+        const code: ScriptInstruction[] = [];
+        if (own)
+          compile(
+            own.body,
+            code,
+            [],
+            names,
+            fromFamily
+              ? { body: fromFamily.body, functions: familyNames }
+              : undefined,
+          );
+        else if (fromFamily) compile(fromFamily.body, code, [], familyNames);
+        return {
+          event: first.event.word,
+          args: first.event.args,
+          code,
+          ...(first.event.args.id === undefined
+            ? {}
+            : {
+                idKey: scriptIdKey(first.event.args.id),
+                thingKey: scriptThingKey(first.event.args.id),
+              }),
+          written: (own ?? first).written,
+          ...(fromFamily?.log || own?.log ? { log: true as const } : {}),
+        };
+      },
+    );
+    const setup = compile(
+      ofFamily ? this.familySetup(ofFamily.setup, parsed.setup) : parsed.setup,
+      [],
+    );
+    return {
+      owner,
+      key,
+      setup,
+      rules,
+      functions,
+      tellable,
+      tracks: (this.splat.vocabulary.everyRule ?? []).some((test) =>
+        scriptOwnerIs(owner, test),
+      ),
+      listens: new Set(rules.map((rule) => rule.event)),
+      heard: heardRules(rules),
+      allowed: this.allowedWords(owner),
+      uses: new Set(
+        [setup, ...rules.map((rule) => rule.code), ...functions].flatMap(
+          (code) =>
+            code.flatMap((instruction) =>
+              instruction.op === "do" ? [instruction.word] : [],
+            ),
+        ),
+      ),
+    };
+  }
+}
+
+type JoinedRule = { family?: ScriptRule; own?: ScriptRule; first: ScriptRule };
+
+/**
+ * A family's rules and its member's, as one script's. The member's rule for
+ * the same event hides the family's, as a class's own method hides its
+ * parent's; its `trigger my family` lines run the family's steps where they
+ * are.
+ */
+function joinRules(
+  family: readonly ScriptRule[],
+  own: readonly ScriptRule[],
+): JoinedRule[] {
+  const joined = new Map<string, JoinedRule>();
+  const order: JoinedRule[] = [];
+  for (const rule of family) {
+    const entry: JoinedRule = { family: rule, first: rule };
+    order.push(entry);
+    if (!joined.has(ruleKey(rule))) joined.set(ruleKey(rule), entry);
+  }
+  for (const rule of own) {
+    const entry = joined.get(ruleKey(rule));
+    if (entry && !entry.own) entry.own = rule;
+    else order.push({ own: rule, first: rule });
+  }
+  return order;
+}

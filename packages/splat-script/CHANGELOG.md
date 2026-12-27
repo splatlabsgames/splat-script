@@ -5,6 +5,17 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- **A player.** `@splatlabsgames/splat-script/player` runs scripts, for any
+  game: `createScriptPlayer(splat, { … })` takes what the game's own steps,
+  events, checks and properties do, and does the rest. It is the player the
+  Splat Labs games run on.
+- A word can say `secret: true` beside `own: true`: its `{variable}` is the
+  script's own, and no other script can read or change it.
+- `defineVocabulary` says so when a step's pattern ends in `for {seconds}`, which
+  could never be matched: the language reads that itself (`forIsSeconds`).
+- The specification said a trigger's values can be read in a function the rule
+  calls. They can't: hand them to the function.
+
 ## 0.2.2 (2026-12-27)
 
 - The language now has a written

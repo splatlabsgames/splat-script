@@ -19,7 +19,7 @@ import {
 
 // The language specification (spec/*.md) says what this package does, so
 // the package is held to it: every script on its pages is read, and gives
-// just the problems the page says. The game's own player runs them too.
+// just the problems the page says. player-spec.test.ts plays them.
 
 const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
 

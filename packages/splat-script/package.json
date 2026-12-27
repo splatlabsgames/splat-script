@@ -23,7 +23,8 @@
     "node": ">=20"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./player": "./src/player/index.ts"
   },
   "files": [
     "dist",
@@ -35,6 +36,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./player": {
+        "types": "./dist/player.d.ts",
+        "default": "./dist/player.js"
       },
       "./package.json": "./package.json"
     }

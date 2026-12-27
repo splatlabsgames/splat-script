@@ -263,7 +263,8 @@ export type WordDef<Id extends string = string> = {
   secondsRange?: true;
   /**
    * "for N seconds" after it is its own `{seconds}` (a banner's "for 2
-   * seconds" is how long it stays up), kept within these limits.
+   * seconds" is how long it stays up), kept within these limits. The
+   * language reads that ending itself, so leave it out of the patterns.
    */
   forIsSeconds?: ScriptArgLimits;
   /** How long its "over N seconds" can be, when not the usual. */
@@ -301,6 +302,8 @@ export type WordDef<Id extends string = string> = {
   declares?: true;
   /** Its `{variable}` is the script's own, not one every script shares. */
   own?: true;
+  /** With `own`: no other script can read or change it. */
+  secret?: true;
   /**
    * Only some kinds of thing can do it: the kinds, and how a message says
    * so ("doors, gates and chests open"), after "only".
