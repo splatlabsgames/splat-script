@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Uses `@splatlabsgames/splat-script` 0.3.0, so a project with both gets one copy.
+
 ## 0.1.1 (2026-12-27)
 
 - The README shows what a colored script looks like.
