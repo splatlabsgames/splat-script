@@ -39,7 +39,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "event",
     patterns: ["when {text}"],
     example: 'when "alarm"',
-    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger who for who set it off.",
+    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger name for who set it off.",
   },
   every: {
     id: "every",

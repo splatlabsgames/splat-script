@@ -35,6 +35,19 @@ import {
   writtenListProblem,
 } from "./statement-helpers";
 
+/** The brackets in some words that aren't inside others, each "(…)" whole. */
+function outerBrackets(text: string): string[] {
+  const found: string[] = [];
+  let level = 0;
+  let open = 0;
+  for (let at = 0; at < text.length; at += 1) {
+    if (text[at] === "(" && (level += 1) === 1) open = at;
+    else if (text[at] === ")" && level > 0 && (level -= 1) === 0)
+      found.push(text.slice(open, at + 1));
+  }
+  return found;
+}
+
 export abstract class CallReader extends StatementReader {
   /**
    * A step line, and what the game's own code makes of it: it may change
@@ -380,6 +393,7 @@ export abstract class CallReader extends StatementReader {
      * "(@" and "({" start code; `\(` is a plain bracket.
      */
     const quotedCode = (token: PhraseToken): PhraseToken => {
+      if (token.type === "text") this.noteQuotedCalls(token);
       if (token.type !== "text" || !/\((?=[@{])/.test(token.value))
         return token;
       const text = token.value;
@@ -585,6 +599,55 @@ export abstract class CallReader extends StatementReader {
     }
     if (calls.length === 0 && !failed) return { line, calls, failed };
     return { line: { ...line, tokens }, calls, failed };
+  }
+
+  /**
+   * Keeps the functions in brackets in quoted words that aren't code
+   * (ScriptQuotedCall), for a tip once it's known what each gives back.
+   * Only one that would read as it stands counts, so plain words in
+   * brackets, "Hello (you)", are left alone.
+   */
+  private noteQuotedCalls(token: Extract<PhraseToken, { type: "text" }>) {
+    const written = this.tree.lexed.lines[token.line - 1] ?? "";
+    let from = token.start;
+    for (const group of outerBrackets(token.value)) {
+      const code = group.slice(1, -1);
+      // "(@name …" and "({Door}…" are code: all of it runs.
+      if (/^[@{]/.test(code)) continue;
+      const lexed = lexScript(this.splat, code);
+      if (lexed.problems.length) continue;
+      const tokens = phraseTokens(
+        this.splat,
+        lexed.tokens.filter(
+          (each): each is PhraseToken =>
+            each.type !== "newline" && each.type !== "end-of-script",
+        ),
+      );
+      const then = tokens.findIndex((each) => isWordToken(each, "then"));
+      const used = then < 0 ? tokens : tokens.slice(0, then);
+      const builtin = readScriptBuiltin(used, this.splat.message);
+      const own = this.knownByLength.find(({ parts, params }) => {
+        if (!parts.every((part, index) => isWordToken(used[index], part)))
+          return false;
+        const next = used[parts.length];
+        return params.length === 0
+          ? next === undefined
+          : isWordToken(next, "with") ||
+              (params.length === 1 &&
+                next !== undefined &&
+                next.type !== "word");
+      });
+      if (!own && (!builtin || "error" in builtin)) continue;
+      const at = written.indexOf(group, from);
+      if (at >= 0) from = at + group.length;
+      this.quotedCalls.push({
+        code: code.trim(),
+        ...(own ? { name: own.name } : {}),
+        line: token.line,
+        start: at < 0 ? token.start : at,
+        end: at < 0 ? token.end : at + group.length,
+      });
+    }
   }
 
   /**

@@ -290,6 +290,7 @@ const TIPS: ReadonlySet<ScriptMessageCode> = new Set([
   "trigger.value-not-sent",
   "property.own-script",
   "their.own-script",
+  "words.function-plain",
 ]);
 
 /** An error for a thing or a list, a warning for words. */

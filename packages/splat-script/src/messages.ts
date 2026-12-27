@@ -263,6 +263,8 @@ export const SCRIPT_MESSAGES = {
     'I can\'t find the ")" that closes the "(" in these words. For a plain "(", write \\(.',
   "words.code-unread":
     'The code in brackets in these words can\'t be read: "(${code})". It can be a value, math or a function, like "(@name then upper case)".',
+  "words.function-plain":
+    '"(${code})" shows just as it\'s written. To show its answer, keep it in a @variable first, like "@answer is ${code}", and write "(@answer)" here. For a plain "(", write \\(.',
   "call.check-needs-is":
     'Check what a function gives back with "is" or "equals", like "if sum with 1, 2 is 3". Its values are parted by commas: "${joins}" joins two checks.',
   "call.values-commas":

@@ -14,6 +14,7 @@ import { scriptBuiltinOf } from "../builtins";
 import type { SplatScript } from "../language";
 import { scriptSlotInPattern } from "../phrases";
 import { type ScriptProblem, scriptSaid } from "../problems";
+import type { ScriptQuotedCall } from "../read/statement-base";
 import {
   scriptOwnerOne,
   type ScriptOwner,
@@ -231,6 +232,36 @@ export function wordLoops(
       severity: "error" as const,
       ...scriptSaid(splat, "learn.calls-itself", { name: word.name }),
     }));
+}
+
+/**
+ * A tip on each function in brackets in quoted words, "(double with 2)":
+ * it isn't code there, so it shows as written. One that gives nothing back
+ * has nothing to show, so its words are most likely just words.
+ */
+export function quotedCallTips(
+  splat: SplatScript,
+  quoted: readonly ScriptQuotedCall[],
+  words: readonly ScriptOwnWord[],
+  outerWords: readonly ScriptOwnWord[],
+): ScriptProblem[] {
+  return quoted.flatMap(({ code, name, line, start, end }) => {
+    const word =
+      name === undefined
+        ? undefined
+        : (words.find((own) => own.name === name) ??
+          outerWords.find((outer) => outer.name === name));
+    if (name !== undefined && !word?.gives) return [];
+    return [
+      {
+        line,
+        start,
+        end,
+        severity: "tip" as const,
+        ...scriptSaid(splat, "words.function-plain", { code }),
+      },
+    ];
+  });
 }
 
 /**

@@ -536,10 +536,11 @@ the same name.
 
 ### Code in quotes
 
-| Code                 | Kind  | What it says                                                                                                                          |
-| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `words.open-bracket` | error | I can't find the ")" that closes the "(" in these words. For a plain "(", write \\(.                                                  |
-| `words.code-unread`  | error | The code in brackets in these words can't be read: "(‹code›)". It can be a value, math or a function, like "(@name then upper case)". |
+| Code                   | Kind  | What it says                                                                                                                                                               |
+| ---------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `words.open-bracket`   | error | I can't find the ")" that closes the "(" in these words. For a plain "(", write \\(.                                                                                       |
+| `words.code-unread`    | error | The code in brackets in these words can't be read: "(‹code›)". It can be a value, math or a function, like "(@name then upper case)".                                      |
+| `words.function-plain` | tip   | "(‹code›)" shows just as it's written. To show its answer, keep it in a @variable first, like "@answer is ‹code›", and write "(@answer)" here. For a plain "(", write \\(. |
 
 ### Triggers
 

@@ -39,6 +39,7 @@ import {
   callerProblems,
   givesNothingNotes,
   mixedListProblems,
+  quotedCallTips,
   wordAsRule,
   wordLoops,
 } from "./check/steps";
@@ -292,6 +293,7 @@ function readScript(
     ],
     functions: () => [
       ...givesNothingNotes(splat, everyBody, words, outerWords, lexed.lines),
+      ...quotedCallTips(splat, parser.quotedCalls, words, outerWords),
       ...loops,
     ],
     variables: () =>

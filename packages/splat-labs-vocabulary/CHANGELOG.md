@@ -5,6 +5,9 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- The help for `when "alarm"` named `trigger who`, which doesn't exist. It is
+  `trigger name`.
+
 ## 0.1.1 (2026-12-27)
 
 - Uses `@splatlabsgames/splat-script` 0.2.1.

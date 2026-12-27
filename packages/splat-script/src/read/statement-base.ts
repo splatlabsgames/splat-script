@@ -55,6 +55,21 @@ export type ReaderContext = {
   lends?: boolean;
 };
 
+/**
+ * A function in brackets in quoted words, "It is (double with 2)": only
+ * "(@" and "({" start code there, so it shows just as it's written.
+ */
+export type ScriptQuotedCall = {
+  /** What is in the brackets: "double with 2". */
+  code: string;
+  /** The script's function it uses. Absent: one of the language's own. */
+  name?: string;
+  /** Where the brackets are, on the line they're on. */
+  line: number;
+  start: number;
+  end: number;
+};
+
 /** Whether any of these tests picks the owner out. */
 export function ownerIsAny(
   owner: ScriptOwner,
@@ -94,6 +109,8 @@ export abstract class StatementReader {
   protected inTarget = false;
   /** The lines whose functions were read (see expandCalls), by number. */
   readonly expanded = new Set<number>();
+  /** Functions in brackets in quotes, which show as written (quotedCallTips). */
+  readonly quotedCalls: ScriptQuotedCall[] = [];
   /** The game's own code for lines its words can't say. */
   protected readonly hooks: LineHooks;
   /** What the hooks are told about this script, and how they report. */

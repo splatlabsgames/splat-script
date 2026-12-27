@@ -8,6 +8,11 @@ version starts with `0.`, any release may change the API.
 - The language now has a written
   [specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/README.md).
   It is in the repository, not in the package.
+- A function in brackets in quotes, `"It is (double with 2)"`, now gets a tip,
+  `words.function-plain`. Only brackets that start with a `@variable` or an `{ID}`
+  are code there, so it shows just as it's written, and nothing said so.
+- The help for `when "alarm"` named `trigger who`, which doesn't exist. It is
+  `trigger name`.
 - The help for `stop triggering` said it skips the rest of its own rule. It
   doesn't: it keeps the trigger from the scripts that haven't heard it yet, and
   now says so.

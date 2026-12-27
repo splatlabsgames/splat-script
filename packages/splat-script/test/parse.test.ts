@@ -217,6 +217,53 @@ test("a script calls the functions of the scripts it shares with", () => {
   );
 });
 
+test("a function in brackets in quotes gets a tip, as it shows as written", () => {
+  const read = (line: string) =>
+    parseScript(
+      robots,
+      [
+        "learn double with @n",
+        "  give back @n * 2",
+        "end",
+        "learn to party",
+        "  beep",
+        "end",
+        'when "go"',
+        "  @a is 4",
+        `  ${line}`,
+      ].join("\n"),
+      DEPOT_ROLLER,
+    ).problems;
+  const plain = (line: string) =>
+    read(line).map((problem) => {
+      assert.equal(problem.severity, "tip");
+      assert.equal(problem.code, "words.function-plain");
+      assert.equal(problem.line, 9);
+      return `  ${line}`.slice(problem.start, problem.end);
+    });
+  // One of its own, one of the language's, and one with a filter.
+  assert.deepEqual(plain('log "It is (double with 2)!"'), ["(double with 2)"]);
+  assert.deepEqual(plain('log "Today is (the date)"'), ["(the date)"]);
+  assert.deepEqual(plain('@b is "(double 2 then rounded)"'), [
+    "(double 2 then rounded)",
+  ]);
+  // Each is underlined where it stands, also with code inside it.
+  assert.deepEqual(
+    read('log "(double 2) (double 2)"').map(({ start }) => start),
+    [7, 18],
+  );
+  assert.deepEqual(plain('log "(double with (@a))"'), ["(double with (@a))"]);
+  // Real code, a plain bracket on purpose, and plain words.
+  assert.deepEqual(plain('log "(@a + (double with 2))"'), []);
+  assert.deepEqual(plain('log "\\(double with 2)"'), []);
+  assert.deepEqual(
+    plain('log "Hello (you), (double) and (double trouble)"'),
+    [],
+  );
+  // It gives nothing back, so these are most likely just words.
+  assert.deepEqual(plain('log "See you later (party)"'), []);
+});
+
 test("a family lends its functions, its rules and its @variables", () => {
   const family = parseScript(
     robots,

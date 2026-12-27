@@ -668,7 +668,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     ...SCRIPT_CORE_WORDS.heard,
     example: 'when "alarm"',
     characters: EVERYONE,
-    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger who for who set it off.",
+    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger name for who set it off.",
   },
   {
     id: "start",

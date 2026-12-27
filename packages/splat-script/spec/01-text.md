@@ -174,8 +174,41 @@ out just before the line runs, and what it comes to is shown in its place. Code
 works in quotes anywhere in a script.
 
 Any other bracket is only a bracket: `"Hello (you)"` shows as written. So does
-`"(double with 2)"`, since it starts with a word. To show what a function gives back,
-keep it in a variable first.
+`"(double with 2)"`, since it starts with a word. It gets the tip
+`words.function-plain`, as a function that gives something back was likely meant to
+run. To show its answer, keep it in a variable first.
+
+<!-- script
+problems: tip words.function-plain on 5
+logs:
+  Twice 2 is (double with 2)
+  Twice 2 is 4 (really)
+-->
+
+```splatscript
+learn double with @n
+  give back @n * 2
+end
+when I start
+  log "Twice 2 is (double with 2)"
+  @answer is double with 2
+  log "Twice 2 is (@answer) (really)"
+```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- tip `words.function-plain` on line 5
+
+It logs:
+
+```text
+Twice 2 is (double with 2)
+Twice 2 is 4 (really)
+```
+
+<!-- /gives -->
 
 A variable can also stand in quotes with no brackets, as `@coins`,
 `shared @coins` or `{Baker}'s @loaves`, and so can what a
