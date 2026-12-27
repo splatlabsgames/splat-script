@@ -34,6 +34,8 @@ function repo(t, { language = NOTES, vocabulary = NOTES } = {}) {
     manifest("splat-labs-vocabulary", "0.1.0"),
   );
   write("splat-labs-vocabulary/CHANGELOG.md", vocabulary);
+  write("vscode/package.json", manifest("splat-script", "0.0.0"));
+  write("vscode/CHANGELOG.md", NOTES);
   git("init", "-q");
   git("config", "user.email", "test@example.test");
   git("config", "user.name", "Test");
@@ -111,4 +113,20 @@ test("Splat Script alone warns when the vocabulary is left behind", (t) => {
   assert.equal(repo(t).release("splat-script", "patch").warnings.length, 0);
   assert.equal(repo(t).release("splat-script", "minor").warnings.length, 1);
   assert.throws(() => repo(t).release("everything", "patch"), /isn't one of/);
+});
+
+test("the VS Code extension is released on its own", (t) => {
+  const { read, release } = repo(t);
+  assert.deepEqual(release("vscode", "minor"), {
+    releases: [
+      {
+        folder: "vscode",
+        name: "Splat Script for VS Code",
+        version: "0.1.0",
+        tag: "vscode@0.1.0",
+      },
+    ],
+    warnings: [],
+  });
+  assert.match(read("splat-script/package.json"), /0\.2\.0/);
 });

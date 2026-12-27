@@ -1,0 +1,8 @@
+# Changelog
+
+All notable changes to the Splat Script extension for VS Code are listed here.
+
+## Unreleased
+
+- Colors `.splatscript` files, and `splatscript` code blocks in Markdown.
+- Closes braces and quotes, indents, and folds rules.

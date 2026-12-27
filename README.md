@@ -26,6 +26,9 @@ Learn the language at [splatscript.com](https://splatscript.com).
 | [`@splatlabsgames/splat-script`](./packages/splat-script)                   | The language: a parser that explains every problem in plain words, a formatter, colors for an editor, and scripts as blocks. No dependencies. |
 | [`@splatlabsgames/splat-labs-vocabulary`](./packages/splat-labs-vocabulary) | The words of the Splat Labs games. Use it to read Splat Labs scripts, or as a full-size example of a vocabulary.                              |
 
+For an editor, there is a [VS Code extension](./packages/vscode) that colors
+`.splatscript` files.
+
 ## Try it
 
 ```bash
@@ -56,8 +59,8 @@ scripts in [`examples`](./examples).
 ## Where it is now
 
 These packages **read** scripts. **Running** them is still part of the Splat
-Labs game engine, and moves here next. A written language specification, a
-grammar and a VS Code extension are planned too. While versions start with
+Labs game engine, and moves here next. A written language specification is
+planned too. While versions start with
 `0.`, any release may change the API.
 
 ## Contributing

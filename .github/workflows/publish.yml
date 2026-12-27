@@ -30,55 +30,13 @@ concurrency:
 jobs:
   # Raises the versions, checks everything, and commits and tags the release.
   prepare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     permissions:
       contents: write
-    outputs:
-      sha: ${{ steps.commit.outputs.sha }}
-      folders: ${{ steps.release.outputs.folders }}
-    steps:
-      - name: Only from main
-        if: github.ref != 'refs/heads/main'
-        run: |
-          echo "::error::Releases are made from main."
-          exit 1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - name: Raise the versions
-        id: release
-        env:
-          PACKAGE: ${{ inputs.package }}
-          BUMP: ${{ inputs.bump }}
-        run: node scripts/release.mjs --package "$PACKAGE" --bump "$BUMP"
-      - run: pnpm check
-      - name: Commit and tag
-        id: commit
-        if: ${{ !inputs.dry_run }}
-        env:
-          TITLE: ${{ steps.release.outputs.title }}
-          TAGS: ${{ steps.release.outputs.tags }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Release $TITLE"
-          refs=(HEAD:refs/heads/main)
-          for tag in $TAGS; do
-            git tag "$tag"
-            refs+=("refs/tags/$tag")
-          done
-          if ! git push --atomic origin "${refs[@]}"; then
-            echo "::error::Nothing was released. If main changed during this run, run it again."
-            exit 1
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    uses: ./.github/workflows/prepare-release.yml
+    with:
+      package: ${{ inputs.package }}
+      bump: ${{ inputs.bump }}
+      dry_run: ${{ inputs.dry_run }}
 
   # Publishes the release commit. Safe to run again: a version that is
   # already on npm is skipped.

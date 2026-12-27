@@ -1,7 +1,7 @@
 /**
  * Gives the chosen packages their next version, and turns each changelog's
- * "Unreleased" notes into that version's. The "Publish to npm" workflow
- * commits what this changes and publishes it.
+ * "Unreleased" notes into that version's. The publishing workflows commit
+ * what this changes and publish it.
  *
  *   node scripts/release.mjs --package both --bump patch
  */
@@ -14,10 +14,13 @@ import { parseArgs } from "node:util";
 /** In the order they are published: the vocabulary needs the language. */
 const LANGUAGE = "splat-script";
 const VOCABULARY = "splat-labs-vocabulary";
+const VSCODE = "vscode";
 const CHOICES = {
   both: [LANGUAGE, VOCABULARY],
   [LANGUAGE]: [LANGUAGE],
   [VOCABULARY]: [VOCABULARY],
+  // Has both packages inside it, so it goes to the Marketplace alone.
+  [VSCODE]: [VSCODE],
 };
 const BUMPS = ["patch", "minor", "major"];
 
@@ -93,7 +96,8 @@ export function release({ root, choice, bump, today }) {
   const writes = [];
   for (const folder of folders) {
     const manifest = read(folder, "package.json");
-    const { name, version: old } = JSON.parse(manifest);
+    const { name: id, version: old } = JSON.parse(manifest);
+    const name = folder === VSCODE ? "Splat Script for VS Code" : id;
     const version = nextVersion(old, bump);
     const language = releases[0];
     const changelog = datedChangelog(read(folder, "CHANGELOG.md"), {

@@ -1,0 +1,286 @@
+{
+  "name": "splat-script",
+  "displayName": "Splat Script",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Colors for Splat Script, the game scripting language that reads like plain English.",
+  "publisher": "splatlabsgames",
+  "license": "MIT",
+  "homepage": "https://splatscript.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/splatlabsgames/splat-script.git",
+    "directory": "packages/vscode"
+  },
+  "bugs": "https://github.com/splatlabsgames/splat-script/issues",
+  "icon": "icon.png",
+  "galleryBanner": {
+    "color": "#1b1b3a",
+    "theme": "dark"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "splat script",
+    "splatscript",
+    "splat labs",
+    "game scripting",
+    "kids coding"
+  ],
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./dist/extension.js",
+  "browser": "./dist/extension.js",
+  "files": [
+    "dist/extension.js",
+    "syntaxes",
+    "language-configuration.json",
+    "icon.png",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "splatscript",
+        "aliases": [
+          "Splat Script",
+          "splatscript"
+        ],
+        "extensions": [
+          ".splatscript"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "splatscript",
+        "scopeName": "source.splatscript",
+        "path": "./syntaxes/splatscript.tmLanguage.json"
+      },
+      {
+        "scopeName": "markdown.splatscript.codeblock",
+        "path": "./syntaxes/markdown.tmLanguage.json",
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "embeddedLanguages": {
+          "meta.embedded.block.splatscript": "splatscript"
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "[splatscript]": {
+        "editor.semanticHighlighting.enabled": true,
+        "editor.insertSpaces": true,
+        "editor.tabSize": 2
+      }
+    },
+    "semanticTokenTypes": [
+      {
+        "id": "splatEvent",
+        "description": "Splat Script: What starts a rule: when, every, after."
+      },
+      {
+        "id": "splatBlock",
+        "description": "Splat Script: The script's shape: if, else, end."
+      },
+      {
+        "id": "splatLoop",
+        "description": "Splat Script: Doing steps again: repeat, and its end."
+      },
+      {
+        "id": "splatLearn",
+        "description": "Splat Script: What makes a function: learn to."
+      },
+      {
+        "id": "splatStep",
+        "description": "Splat Script: A step: jump, say, wait."
+      },
+      {
+        "id": "splatMode",
+        "description": "Splat Script: A step that keeps going: patrol, chase."
+      },
+      {
+        "id": "splatLook",
+        "description": "Splat Script: A step that changes a setting: my size is."
+      },
+      {
+        "id": "splatRemember",
+        "description": "Splat Script: A step that remembers something."
+      },
+      {
+        "id": "splatUnknown",
+        "description": "Splat Script: A step nothing knows."
+      },
+      {
+        "id": "splatFunction",
+        "description": "Splat Script: What works a value out, or a function of the script's own."
+      },
+      {
+        "id": "splatSet",
+        "description": "Splat Script: What sets a variable: is, goes up by."
+      },
+      {
+        "id": "splatCompare",
+        "description": "Splat Script: The is of a check."
+      },
+      {
+        "id": "splatComparison",
+        "description": "Splat Script: What a check compares by: under, at least."
+      },
+      {
+        "id": "splatJoin",
+        "description": "Splat Script: What joins checks: and, or."
+      },
+      {
+        "id": "splatOption",
+        "description": "Splat Script: What follows a command: for, to, with."
+      },
+      {
+        "id": "splatAdverb",
+        "description": "Splat Script: How a change goes: slowly."
+      },
+      {
+        "id": "splatWho",
+        "description": "Splat Script: The script's owner: my, I, me."
+      },
+      {
+        "id": "splatVariable",
+        "description": "Splat Script: A @variable."
+      },
+      {
+        "id": "splatProperty",
+        "description": "Splat Script: A value something has: my size."
+      },
+      {
+        "id": "splatNumber",
+        "description": "Splat Script: A number with its unit, and yes, no and nothing."
+      },
+      {
+        "id": "splatText",
+        "description": "Splat Script: Words in quotes."
+      },
+      {
+        "id": "splatId",
+        "description": "Splat Script: The {ID} of a thing in the game."
+      },
+      {
+        "id": "splatComment",
+        "description": "Splat Script: A note."
+      },
+      {
+        "id": "splatLog",
+        "description": "Splat Script: The log word, for the script's writer and not the game."
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "splatscript",
+        "scopes": {
+          "splatEvent": [
+            "keyword.control.event.splatscript"
+          ],
+          "splatBlock": [
+            "keyword.control.conditional.splatscript"
+          ],
+          "splatLoop": [
+            "keyword.control.loop.splatscript"
+          ],
+          "splatLearn": [
+            "storage.type.function.splatscript"
+          ],
+          "splatStep": [
+            "entity.name.function.step.splatscript"
+          ],
+          "splatMode": [
+            "entity.name.function.mode.splatscript"
+          ],
+          "splatLook": [
+            "entity.name.function.look.splatscript"
+          ],
+          "splatRemember": [
+            "entity.name.function.remember.splatscript"
+          ],
+          "splatUnknown": [
+            "entity.name.function.unknown.splatscript"
+          ],
+          "splatFunction": [
+            "support.function.splatscript"
+          ],
+          "splatSet": [
+            "keyword.operator.assignment.splatscript"
+          ],
+          "splatCompare": [
+            "keyword.operator.comparison.splatscript"
+          ],
+          "splatComparison": [
+            "keyword.operator.wordlike.comparison.splatscript",
+            "keyword.operator.splatscript"
+          ],
+          "splatJoin": [
+            "keyword.operator.wordlike.logical.splatscript",
+            "keyword.operator.logical.splatscript"
+          ],
+          "splatOption": [
+            "storage.modifier.option.splatscript"
+          ],
+          "splatAdverb": [
+            "storage.modifier.adverb.splatscript"
+          ],
+          "splatWho": [
+            "variable.language.who.splatscript"
+          ],
+          "splatVariable": [
+            "variable.other.readwrite.splatscript"
+          ],
+          "splatProperty": [
+            "variable.other.property.splatscript"
+          ],
+          "splatNumber": [
+            "constant.numeric.splatscript"
+          ],
+          "splatText": [
+            "string.quoted.double.splatscript"
+          ],
+          "splatId": [
+            "entity.name.type.id.splatscript"
+          ],
+          "splatComment": [
+            "comment.line.number-sign.splatscript"
+          ],
+          "splatLog": [
+            "comment.line.log.splatscript"
+          ]
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsdown",
+    "grammar": "node --import tsx scripts/grammar.mts && prettier --write package.json syntaxes",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test scripts",
+    "test": "node --import tsx --test test/*.test.mts",
+    "smoke": "node scripts/smoke.mjs",
+    "vscode:prepublish": "tsdown"
+  },
+  "devDependencies": {
+    "@splatlabsgames/splat-labs-vocabulary": "workspace:*",
+    "@splatlabsgames/splat-script": "workspace:*",
+    "@types/node": "^20",
+    "@types/vscode": "1.100.0",
+    "@vscode/vsce": "4.1.1",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "eslint-config-prettier": "^10.1.8",
+    "tsdown": "0.21.10",
+    "tsx": "^4.23.13",
+    "typescript": "^5",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
+  }
+}
