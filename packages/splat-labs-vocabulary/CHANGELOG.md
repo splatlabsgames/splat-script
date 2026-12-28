@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.2.0 (2026-12-28)
+
 - Keep literal game events such as `when the game is over` distinct from value comparison operators.
 
 - Use current named argument bindings in picture/pose help text.
