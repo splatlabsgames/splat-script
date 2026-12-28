@@ -146,7 +146,7 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
       const from = /\bwhether\b/i.exec(code)?.index ?? 0;
       const text = code.slice(from);
       const retired =
-        /\bis\s+(?:not\s+)?(?:less\s+than|fewer\s+than|more\s+than|greater\s+than|at\s+least|at\s+most|under|below|over|above)\b|\bequals\b|\bis\s+(?:not\s+)?(?=(?:@|[\d"{]|-\d|yes\b|no\b|nothing\b))/i.exec(
+        /\bis\s+(?:not\s+)?(?:less\s+than|fewer\s+than|more\s+than|greater\s+than|at\s+least|at\s+most|under|below|over|above)\b(?=\s+\S)|\bequals\b|\bis\s+(?:not\s+)?(?=(?:@|[\d"{]|-\d|yes\b|no\b|nothing\b))/i.exec(
           text,
         );
       if (retired)

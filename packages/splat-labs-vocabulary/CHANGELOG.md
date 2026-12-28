@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Keep literal game events such as `when the game is over` distinct from value comparison operators.
+
 - Use current named argument bindings in picture/pose help text.
 
 - Convert family-count comparisons in challenge tests while verifying their original execution tree.

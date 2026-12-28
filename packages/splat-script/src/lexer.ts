@@ -782,8 +782,8 @@ function strictProblem(
 /**
  * Tokenize the strict grammar without applying the legacy lexer's word
  * aliases, comparison rewrites, property joins, or math folding. This is an
- * intentionally separate entry point: the old parser continues to use
- * `lexScript` until the strict parser is ready to consume these tokens.
+ * independent validation pass. The normal parser requires this strict
+ * grammar before the shared tree reader processes a program.
  */
 export function lexStrictScript(source: string): StrictScriptLexed {
   const lines = source

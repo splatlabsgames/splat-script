@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Keep literal game events such as `when the game is over` distinct from value comparison operators.
+
 - Breaking: every normal parser and player entry now requires the canonical grammar and explicit block endings. `parseStrict` is an alias, and legacy reading remains confined to the migration entry.
 
 - Correct the function-placement diagnostic to suggest a current assignment.

@@ -1,7 +1,7 @@
 /**
  * Reads a script into a tree of rules and steps, and lists its problems
- * in words a kid can follow. It never throws: a line it can't read is
- * reported and left out, and the rest still works.
+ * in words a kid can follow. It never throws. Invalid strict syntax
+ * rejects the program; semantic diagnostics identify steps that cannot run.
  *
  *   script     = { setup-line | rule | function | blank }
  *   rule       = event-line { statement } "end"
@@ -67,7 +67,7 @@ import { scriptOwnVariableTypes, scriptTypeProblems } from "./type-check";
 import type { ScriptOwner } from "./words";
 
 /**
- * A script's own @variables (`my @x is …`, `secret my @x is …`), as other
+ * A script's own @variables (`my @x = …`, `secret my @x = …`), as other
  * scripts know them (ScriptIdEntry.variables): they reach them as "the
  * {Guard} @x". Read quickly from its lines (no full reading).
  */

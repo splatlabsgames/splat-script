@@ -159,7 +159,7 @@ export const ROBOT_VOCABULARY = defineVocabulary({
         numberFor: [{ traits: { model: ["lifter"] } }],
       },
     },
-    // "my aisle is 3" and "my shelf is 2" one after the other is one move.
+    // "my aisle = 3" and "my shelf = 2" one after the other is one move.
     { key: "aisle", words: ["aisle"], assignable: true, beat: true },
     { key: "shelf", words: ["shelf"], assignable: true, beat: true },
     { key: "serial", words: ["serial", "number"] },
@@ -307,8 +307,8 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     {
       id: "my_gear",
       kind: "look",
-      patterns: ["my gear is {choice}"],
-      example: "my gear is low",
+      patterns: ["my gear = {choice}"],
+      example: "my gear = low",
       help: "How hard my motor works.",
       choices: ["low", "high", "turbo"],
       choiceOwners: { turbo: { site: ["yard"] } },
@@ -455,8 +455,8 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     {
       id: "own_note",
       kind: "look",
-      patterns: ["my {variable} is {value}"],
-      example: "my @load is 0",
+      patterns: ["my {variable} = {value}"],
+      example: "my @load = 0",
       help: "A @variable of my own.",
       sets: true,
       own: true,
@@ -474,8 +474,8 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     {
       id: "count_parcels",
       kind: "remember",
-      patterns: ["{variable} is the parcels on {id}"],
-      example: "@stock is the parcels on the {Shelf 3}",
+      patterns: ["{variable} = the parcels on {id}"],
+      example: "@stock = the parcels on the {Shelf 3}",
       help: "Count the parcels on a shelf.",
       sets: true,
       variableType: "number",

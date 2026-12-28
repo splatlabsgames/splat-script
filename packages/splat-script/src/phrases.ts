@@ -1776,7 +1776,7 @@ function wordMatches(
   if (token.type === "word")
     return want.value === "="
       ? token.binding === true
-      : token.value === want.value;
+      : !token.comparison && !token.binding && token.value === want.value;
   // A value's name ("@letters" in "with @letters is 30").
   if (want.value.startsWith("@"))
     return token.type === "variable" && `@${token.value}` === want.value;

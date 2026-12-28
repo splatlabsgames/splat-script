@@ -34,6 +34,10 @@ test("migration inserts ends using legacy nesting, including unindented bodies",
 });
 
 test("migration preserves game predicates, directions and timed actions", () => {
+  assert.equal(
+    convertScript('when the game is over\n  log "done"').converted,
+    'when the game is over\n  log "done"\nend',
+  );
   const source =
     "when I get hit from below\n  repeat until I am below the map\n    move down 1 block\n  end\nend";
   assert.equal(convertScript(source).converted, source);

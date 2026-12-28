@@ -1302,7 +1302,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     id: "game_over_event",
     kind: "event",
     patterns: ["when the game is over", "when the game ends"],
-    example: "when the game >",
+    example: "when the game is over",
     characters: PLACES,
     help: "When the game ends, won or lost: the hero wins the level, or is beaten for good. A good place for tests.",
   },

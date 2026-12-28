@@ -100,6 +100,10 @@ passed   = "pass" | "passes" | "have" "passed" | "elapse" | "elapses"
 `when @coins >= 3` starts when a [check](05-checks.md) comes true. Every
 other event is the game's.
 
+A registered event keeps its literal words. For example, if a game defines
+`when the game is over`, `over` is part of that event name; `>` cannot replace it.
+Comparison symbols are used between values in a check.
+
 A script can have each event line once. A second rule with the same line is left
 out, with the warning `rule.twice`. In some games' scripts every one counts:
 see [owners](10-vocabulary.md#owners).

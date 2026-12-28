@@ -54,3 +54,34 @@ test("all normal parser entry points reject retired syntax and incomplete blocks
   const canonical = "when I power on\n  @count = 1\nend";
   assert.deepEqual(robots.parse(canonical, read).problems, []);
 });
+
+test("literal event words are distinct from comparison operators", () => {
+  const robots = createSplatScript({
+    ...ROBOT_VOCABULARY,
+    words: [
+      ...ROBOT_VOCABULARY.words,
+      {
+        id: "shift_over",
+        kind: "event",
+        patterns: ["when the shift is over"],
+        example: "when the shift is over",
+        help: "At the end of a shift.",
+      },
+    ],
+  });
+  const current = robots.parse("when the shift is over\n  beep\nend", {
+    owner: DEPOT_ROLLER,
+  });
+  assert.deepEqual(current.problems, []);
+  assert.equal(current.rules[0]?.event.word, "shift_over");
+  const symbol = robots.parse("when the shift >\n  beep\nend", {
+    owner: DEPOT_ROLLER,
+  });
+  assert.ok(symbol.problems.some((problem) => problem.severity === "error"));
+  assert.ok(!symbol.rules.some((rule) => rule.event.word === "shift_over"));
+  assert.ok(
+    strictSyntaxProblems("when @count is over 2\nend").some(
+      (problem) => problem.code === "strict.condition.operator",
+    ),
+  );
+});
