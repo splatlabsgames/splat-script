@@ -11,7 +11,12 @@ import type { ScriptProblemData } from "./problems";
 type Place = { line: number; start: number; end: number };
 
 export type ScriptToken =
-  | (Place & { type: "word"; value: string })
+  | (Place & {
+      type: "word";
+      value: string;
+      binding?: true;
+      comparison?: "==" | "!=" | "<" | "<=" | ">" | ">=";
+    })
   | (Place & {
       type: "number";
       value: number;
@@ -45,7 +50,7 @@ export type ScriptToken =
    * which knows the functions, runs it before its line and puts a
    * "result" in its place.
    */
-  | (Place & { type: "group"; tokens: ScriptToken[] })
+  | (Place & { type: "group"; tokens: ScriptToken[]; condition?: true })
   /** What the line's `value`th function gave back (made by the parser). */
   | (Place & { type: "result"; value: number })
   /**

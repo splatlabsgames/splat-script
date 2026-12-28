@@ -17,7 +17,7 @@ export const SPLAT_LABS_MESSAGES = {
   "ending.for-once":
     '"for" only goes with things to keep doing, like "chase the {Hero} for 2 seconds". "${phrase}" happens once.',
   "ending.over-not-timed":
-    'Only a move that goes somewhere ("run away 3 blocks", "move left 2 blocks", "go home"), "my opacity", "my hue", "my angle" and "my size" can take time, like "my opacity is 0 slowly". "${phrase}" happens at once.',
+    'Only a move that goes somewhere ("run away 3 blocks", "move left 2 blocks", "go home"), "my opacity", "my hue", "my angle" and "my size" can take time, like "my opacity = 0 slowly". "${phrase}" happens at once.',
   "ending.with-not-timed":
     '"with" goes on a move that goes somewhere ("run away 3 blocks", "move left 2 blocks", "go home"), or a "my opacity", "my hue", "my angle" or "my size" line, like "move left 2 blocks with ease-in".',
   "phrase.step-not-when":
@@ -25,9 +25,9 @@ export const SPLAT_LABS_MESSAGES = {
   "answers.too-few":
     '"ask" needs at least ${min} answers to pick from, like yes or no.',
   "my-line.and":
-    'The parts of a "my" line are parted by commas, not "and", like "my shot speed is fast, size is small".',
+    'Put each setting on its own line, using =, like "my shot speed = fast" and "my shot size = small".',
   "test.needs-check":
-    '"test if" needs a check after it, like "test if the {Hero} health is over 50".',
+    '"test if" needs a check after it, like "test if the {Hero} health > 50".',
   "family.none-yet":
     'This isn\'t in a family yet, so "trigger my family" does nothing. Pick a family in the Family menu.',
   "list.setup-written":
@@ -35,7 +35,7 @@ export const SPLAT_LABS_MESSAGES = {
   "top.no-functions":
     'Functions and filters can\'t go in a line at the top of a script. Put this line in a rule, like "when the game starts".',
   "step.outside-rule":
-    'Steps need a "when" line above them, like "${rule}". Only "my" lines, like "my opacity is 50", can go on their own.',
+    'Steps need a "when" line above them, like "${rule}". Only "my" lines, like "my opacity = 50", can go on their own.',
   "parts.whole-not-told": "{boss} names the whole boss. Name one of its parts.",
   "call.shared-secret":
     '"${name}" is the game script\'s secret. Only the game script can use it.',
@@ -71,7 +71,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/walkway-blocks":
     "Walkway blocks can't move. They can hide, fade, flash and turn solid.",
   "splat-labs/platformer-face":
-    'In a Platformer, I can only face left or right, like "my direction is left".',
+    'In a Platformer, I can only face left or right, like "my direction = left".',
   "splat-labs/platformer-walk":
     'In a Platformer, I can only walk left or right, like "move left 3 blocks". To go up, "jump".',
   "splat-labs/burrow-attached-part":
@@ -99,16 +99,16 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/transform-grow":
     'To change my size, write "${suggestion}". It\'s a percent of my own size.',
   "splat-labs/transform-rotate-how":
-    'To spin me round, write "I am spinning". To tilt me, write "my angle is 45".',
+    'To spin me round, write "I am spinning". To tilt me, write "my angle = 45".',
   "splat-labs/transform-spin": 'Write "${suggestion}".',
 
   // Where things are.
   "splat-labs/place-measured":
-    '${shown} is measured, so it can\'t be set. To move me, write "my row is 2" or "my column is 4".',
+    '${shown} is measured, so it can\'t be set. To move me, write "my row = 2" or "my column = 4".',
   "splat-labs/place-labels":
     "${shown} is set by a grown-up, so a script can only read it, like 'if \"fighting\" is in {Game} warning labels'.",
   "splat-labs/place-others":
-    'A script can only move its own character, like "my ${kind} is 2". It can read ${shown}.',
+    'A script can only move its own character, like "my ${kind} = 2". It can read ${shown}.',
   "splat-labs/place-hero":
     'The hero can\'t jump to a block. A game or level script can move the hero with "move the {Hero} to {…}".',
   "splat-labs/place-answer":
@@ -126,7 +126,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/weather-at-once":
     'The weather changes at once, so it can\'t take time. Try "${line}".',
   "splat-labs/typed-answer-order":
-    'After "with", a typed answer takes how many letters first, then the answer it starts with: "with 20, "Hero"". To give only the answer it starts with, name it: "with @default is "Hero"".',
+    'After "with", a typed answer takes how many letters first, then the answer it starts with: "with 20, "Hero"". To give only the answer it starts with, name it: "with @default = "Hero"".',
   "splat-labs/typed-answer-long":
     'The answer can be up to ${letters} letters, so I\'ll start it with "${value}".',
   "splat-labs/restore-place":
@@ -137,11 +137,11 @@ export const SPLAT_LABS_MESSAGES = {
   // Checks: Splat Script's own messages, with the games' examples.
   "check.empty": '"if" needs something to check, like "if the {Hero} is near".',
   "check.within-not-distance":
-    '"within" is for distances, like "my distance to the {Door} is within 5 blocks". For other numbers, write "at most".',
+    'Compare a numeric distance with <=, like "my distance to the {Door} <= 5 blocks".',
   "check.is-before-within":
-    'Write "is" before "within", like "${shown} is within 5 blocks".',
+    'Compare a numeric distance with <=, like "${shown} <= 5 blocks".',
   "check.not-understood":
-    'I don\'t understand that check. Try one like "my health is under 50", "the {Hero} is near" or "a 1 in 3 chance".',
+    'I don\'t understand that check. Try one like "my health < 50", "the {Hero} is near" or "a 1 in 3 chance".',
 
   // Checks of the games' own.
   "splat-labs/check-weapon-choices":
@@ -177,7 +177,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/check-online-owner":
     '"the game is online" is for the game, level and hero scripts.',
   "splat-labs/check-number-of-heroes-only":
-    'Only {Heroes} can be counted beaten or not. For the ones still standing, write "the remaining {${id}} is 0".',
+    'Only {Heroes} can be counted beaten or not. For the ones still standing, write "the remaining {${id}} == 0".',
   "splat-labs/check-count-place-only":
     '"${counting}" is for the game script and level scripts.',
   "splat-labs/check-count-is": 'Write "is" after {${id}}, like "${example}".',
@@ -243,7 +243,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/check-see-within-owner":
     '"I see the {Hero}" is for enemies, not villagers. Try "the {Hero} is within 5 blocks".',
   "splat-labs/check-see-within-plain":
-    'In a check, "within" needs a plain number, like "I see the {Hero} within 5 blocks". For a @variable or math, write "my distance to the {Hero} is at most @blocks".',
+    'In a check, "within" needs a plain number, like "I see the {Hero} within 5 blocks". For a @variable or math, write "my distance to the {Hero} <= @blocks".',
   "splat-labs/check-see-within-blocks":
     '"within" needs how many blocks, like "I see the {Hero} within 5 blocks".',
 
@@ -253,7 +253,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/deal-items":
     "A deal can move 1 to ${most} of an item: a bag's worth.",
   "splat-labs/restore-cant-set":
-    '"restore ${lead} ${choice}" puts back what "${lead} ${choice} is" sets, and this script can\'t set that.',
+    '"restore ${lead} ${choice}" puts back what "${lead} ${choice} =" sets, and this script can\'t set that.',
 
   // Deals.
   "splat-labs/deal-item-unknown":
@@ -265,11 +265,11 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/starting-lives-top":
     '"${line}" goes at the top of the game script, before any "when" line: the hero starts the game with these lives.',
   "splat-labs/starts-at-top":
-    '"${line}" goes at the top of the game script, before any "when" line. To change it here, write "@${variable} is …".',
+    '"${line}" goes at the top of the game script, before any "when" line. To change it here, write "@${variable} = …".',
   "splat-labs/my-variable-top":
-    '"${line}" goes at the top of the script, before any "when" line. To change it here, leave out the "my", like "@${variable} is 6".',
+    '"${line}" goes at the top of the script, before any "when" line. To change it here, leave out the "my", like "@${variable} = 6".',
   "splat-labs/count-heroes-only":
-    'Only {Heroes} can be counted beaten or not. For the ones still standing, write "@${variable} is the remaining {${id}}".',
+    'Only {Heroes} can be counted beaten or not. For the ones still standing, write "@${variable} = the remaining {${id}}".',
   "splat-labs/offer-owner":
     '"offer" is for an Adventure\'s villagers, its game script and its level scripts.',
   "splat-labs/offer-who":
@@ -306,13 +306,13 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/block-memory-whole":
     'Memory is for all the blocks that share a script. Write "my ${said}" in their own script.',
   "splat-labs/block-tell-shape":
-    'A block takes a "my" setting without the "my", like "${who} hue is 25", or a block\'s step, like "${who} flash".',
+    'A block takes a "my" setting without the "my", like "${who} hue = 25", or a block\'s step, like "${who} flash".',
   "splat-labs/starts-at-theirs":
     '"starts at" is for the game\'s @variables. {${id}} sets its own @${name} in its script.',
   "splat-labs/my-variable-theirs":
     'A "my" line gives this script a @variable of its own. {${id}} sets its own @${name} in its script.',
   "splat-labs/my-variable-top-short":
-    '"my @${variable} is …" goes at the top of the script, before any "when" line.',
+    '"my @${variable} = …" goes at the top of the script, before any "when" line.',
   "splat-labs/villager-offer-talk":
     'A villager can only offer a deal to the hero who is talking to them. Put this in "when the {Hero} talks to me".',
   "splat-labs/villager-scroll-talk":

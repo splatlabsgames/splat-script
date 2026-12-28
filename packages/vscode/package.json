@@ -106,7 +106,7 @@
       },
       {
         "id": "splatLook",
-        "description": "Splat Script: A step that changes a setting: my size is."
+        "description": "Splat Script: A step that changes a setting: my size =."
       },
       {
         "id": "splatRemember",
@@ -122,15 +122,15 @@
       },
       {
         "id": "splatSet",
-        "description": "Splat Script: What sets a variable: is, goes up by."
+        "description": "Splat Script: What assigns or binds a value: =."
       },
       {
         "id": "splatCompare",
-        "description": "Splat Script: The is of a check."
+        "description": "Splat Script: The words of a predicate or its negation: is, not."
       },
       {
         "id": "splatComparison",
-        "description": "Splat Script: What a check compares by: under, at least."
+        "description": "Splat Script: What compares values: ==, !=, <, <=, >, >=."
       },
       {
         "id": "splatJoin",

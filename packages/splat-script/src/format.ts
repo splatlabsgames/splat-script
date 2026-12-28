@@ -2,7 +2,7 @@
  * Formats a script the standard way: two spaces of indent per level,
  * single spaces between words, no spaces at the ends of lines, one blank
  * line between the rules at the top, the lines that set things up ("my
- * @count is 0") kept together, a blank line inside a rule only after a
+ * @count = 0") kept together, a blank line inside a rule only after a
  * step that ends a beat (a word's or a property's `beat`), a comment kept
  * right above the line it heads, and nothing trailing. The words
  * themselves are left alone, so a script that doesn't read still formats;
@@ -85,7 +85,7 @@ type FormatTables = {
    */
   beatWords: ReadonlySet<string>;
   /**
-   * "my column is 4", "my row goes up by 1": a step that sets a property
+   * "my column = 4", "my row += 1": a step that sets a property
    * of the script's own that ends a beat. One right after another makes
    * one move, so they stay together.
    */
@@ -117,7 +117,7 @@ function tablesOf(splat: SplatScript): FormatTables {
   });
 }
 
-/** A step that sets a property that ends a beat: "my row is 4". */
+/** A step that sets a property that ends a beat: "my row = 4". */
 function isPropertyBeat(t: FormatTables, block: ScriptBlock): boolean {
   return (
     block.kind === "step" &&
@@ -152,7 +152,7 @@ function formatBody(
     if (!above) return formatted;
     // At the top, a blank line before each rule but the first, unless a
     // comment heads it (the comment sits right above it). Setup lines in a
-    // row ("my @count is 0") stay together.
+    // row ("my @count = 0") stay together.
     const apart =
       depth === 0
         ? above.kind !== "note" &&

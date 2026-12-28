@@ -56,8 +56,13 @@ function play(
 test("what scripts do comes back from each step, by whose it is", () => {
   const stage = villagePlayer.stage(
     cast({
-      Baker: lines("when I start", '  say "Hello"', "  wave"),
-      Miller: lines("when I start", "  walk 2 steps", "  open the {Mill door}"),
+      Baker: lines("when I start", '  say "Hello"', "  wave", "end"),
+      Miller: lines(
+        "when I start",
+        "  walk 2 steps",
+        "  open the {Mill door}",
+        "end",
+      ),
     }),
   );
   assert.deepEqual(play(stage, 21), [
@@ -71,15 +76,16 @@ test("what scripts do comes back from each step, by whose it is", () => {
 
 test("the game's own events, checks, properties and settings", () => {
   const source = lines(
-    "my color is red",
+    "my color = red",
     "when the {Hero} talks to me",
     "  if the {Hero} is near and the {Mill door} is open",
     '    say "Come in, I am at @health"',
     "  end",
+    "end",
   );
   const stage = villagePlayer.stage(
     cast({
-      Baker: source.replace("  if", "  @health is my health\n  if"),
+      Baker: source.replace("  if", "  @health = my health\n  if"),
     }),
   );
   assert.deepEqual(play(stage, 1), []);
@@ -107,7 +113,7 @@ test("a whole family is told, and the teller goes on once all have done it", () 
     guard("Ann", 1),
     guard("Bo", 4),
     ...cast({
-      Baker: lines("when I start", "  all {Guards} patrol", "  wave"),
+      Baker: lines("when I start", "  all {Guards} patrol", "  wave", "end"),
     }),
   ]);
   assert.deepEqual(play(stage, 60), [
@@ -122,15 +128,16 @@ test("a cast finds each other by ID, in a @variable too", () => {
     ...cast({
       Baker: lines(
         "when I start",
-        "  @friend is {Miller}",
+        "  @friend = {Miller}",
         "  @friend wave",
-        "  if @friend is {Miller}",
+        "  if @friend == {Miller}",
         '    say "Hello, @friend"',
         "  end",
-        "  @nobody is {Smith}",
-        "  if @nobody is nothing",
+        "  @nobody = {Smith}",
+        "  if @nobody == nothing",
         "    wave",
         "  end",
+        "end",
       ),
       Miller: "",
     }),
@@ -153,13 +160,14 @@ test("on a stage an ID is the thing's own, however a script writes it", () => {
       Baker: lines(
         "when I start",
         "  open the {mill DOOR}",
-        "  @door is {MILL door}",
+        "  @door = {MILL door}",
         "  open @door",
-        "  @door is 5",
+        "  @door = 5",
         "  open @door",
         "  if the {mill door} is open",
         "    wave",
         "  end",
+        "end",
       ),
     }),
   );
@@ -173,14 +181,15 @@ test("on a stage an ID is the thing's own, however a script writes it", () => {
 test("another's own @variable is read and set, a secret one is neither", () => {
   const stage = villagePlayer.stage(
     cast({
-      Baker: lines("my @loaves is 2", "secret my @plan is 7"),
+      Baker: lines("my @loaves = 2", "secret my @plan = 7"),
       Miller: lines(
         "after 1 second",
-        "  @seen is {Baker}'s @loaves",
-        "  {Baker}'s @loaves is 5",
-        "  {Baker}'s @plan is 8",
+        "  @seen = {Baker}'s @loaves",
+        "  {Baker}'s @loaves = 5",
+        "  {Baker}'s @plan = 8",
         "  wait 0.1 seconds",
-        "  @plan is {Baker}'s @plan",
+        "  @plan = {Baker}'s @plan",
+        "end",
       ),
     }),
   );
@@ -193,7 +202,7 @@ test("another's own @variable is read and set, a secret one is neither", () => {
 test("a shared @variable the game sets is there for every script", () => {
   const stage = villagePlayer.stage(
     cast(
-      { Village: lines("when @coins is at least 3", "  @rich is yes") },
+      { Village: lines("when @coins >= 3", "  @rich = yes", "end") },
       "village",
     ),
   );
@@ -208,10 +217,11 @@ const BUSY = {
   Baker: lines(
     "when I start",
     "  repeat 3 times",
-    "    @roll is a random number from 1 to 100",
+    "    @roll = a random number from 1 to 100",
     '    say "Rolled @roll"',
     "    {Miller} bring sacks with @roll",
     "  end",
+    "end",
   ),
   Miller: lines(
     "learn to bring sacks with @count",
@@ -244,10 +254,12 @@ test("the same seed gives the same chances, another gives others", () => {
 });
 
 test("scripts come and go, and a changed one starts afresh", () => {
-  const stage = villagePlayer.stage(cast({ Baker: "every 1 second\n  wave" }));
+  const stage = villagePlayer.stage(
+    cast({ Baker: "every 1 second\n  wave\nend" }),
+  );
   assert.deepEqual(play(stage, 21), ["20 Baker wave"]);
-  stage.add(cast({ Miller: 'when I start\n  say "New"' })[0]!);
-  stage.add(cast({ baker: 'when I start\n  say "Changed"' })[0]!);
+  stage.add(cast({ Miller: 'when I start\n  say "New"\nend' })[0]!);
+  stage.add(cast({ baker: 'when I start\n  say "Changed"\nend' })[0]!);
   assert.deepEqual(play(stage, 1), [
     "21 baker say Changed",
     "21 Miller say New",
@@ -317,7 +329,7 @@ test("a step can last until the game says it's over", () => {
     {
       id: "Top",
       owner: TOY_OWNER,
-      source: lines("after 0.5 seconds", "  spin", "  @done is yes"),
+      source: lines("after 0.5 seconds", "  spin", "  @done = yes", "end"),
     },
   ]);
   for (let tick = 0; tick < 50; tick += 1) stage.step(() => ({ still: false }));
@@ -348,7 +360,7 @@ const spinner = () => {
   };
   return { player, said, run, steps };
 };
-const SPIN = lines("after 0.5 seconds", "  spin", "  @done is yes");
+const SPIN = lines("after 0.5 seconds", "  spin", "  @done = yes", "end");
 
 test("a step that lasts is in the state until the game says it's over", () => {
   const { said, run, steps } = spinner();
@@ -384,16 +396,18 @@ test("a trigger puts a step that lasts by, and another rule ends it", () => {
   const paused = run(
     lines(
       SPIN,
-      "every 1 second and @go is yes",
+      "every 1 second and @go == yes",
       '  trigger "other"',
+      "end",
       'when "bell"',
       "  wait 0.5 seconds",
-      "  @rung is yes",
+      "  @rung = yes",
+      "end",
     ),
   );
   steps(paused, 15);
   // (Heard from outside, as a script elsewhere would send it.)
-  const other = 'after 0.5 seconds\n  trigger "bell"';
+  const other = 'after 0.5 seconds\n  trigger "bell"\nend';
   paused.add({ id: "Ringer", owner: TOY_OWNER, source: other });
   steps(paused, 15);
   assert.equal(paused.state("Top")?.doing, undefined);
@@ -406,7 +420,7 @@ test("a trigger puts a step that lasts by, and another rule ends it", () => {
   assert.deepEqual(paused.state("Top")?.doing, { word: "spin", args: {} });
   assert.deepEqual(said, ["10 starts"]);
 
-  const ended = run(lines(SPIN, "after 1 second", "  @other is yes"));
+  const ended = run(lines(SPIN, "after 1 second", "  @other = yes", "end"));
   steps(ended, 30);
   assert.equal(ended.state("Top")?.doing, undefined);
   assert.equal(ended.variables.other, true);
@@ -431,10 +445,12 @@ test("side by side, each rule has a step of its own that lasts", () => {
         source: lines(
           "after 1 second",
           "  open the {Mill door}",
-          "  @one is yes",
+          "  @one = yes",
+          "end",
           "after 1 second",
           "  wait 0.5 seconds",
-          "  @two is yes",
+          "  @two = yes",
+          "end",
         ),
       },
     ]),
@@ -472,8 +488,12 @@ test("a step of the game's that goes wrong stops only its own script", () => {
       wrong.push(`${who} ${error instanceof Error ? error.message : ""}`),
   });
   const stage = player.stage([
-    { id: "Bad", owner: TOY_OWNER, source: "after 0.5 seconds\n  break" },
-    { id: "Good", owner: TOY_OWNER, source: "after 1 second\n  @fine is yes" },
+    { id: "Bad", owner: TOY_OWNER, source: "after 0.5 seconds\n  break\nend" },
+    {
+      id: "Good",
+      owner: TOY_OWNER,
+      source: "after 1 second\n  @fine = yes\nend",
+    },
   ]);
   for (let tick = 0; tick < 21; tick += 1) stage.step();
   assert.equal(stage.variables.fine, true);
@@ -485,7 +505,7 @@ test("a word the game doesn't run does nothing, and the script goes on", () => {
     {
       id: "Top",
       owner: TOY_OWNER,
-      source: lines("after 0.5 seconds", "  spin", "  @done is yes"),
+      source: lines("after 0.5 seconds", "  spin", "  @done = yes", "end"),
     },
   ]);
   // (Half a second is the least an "after" can be.)
@@ -518,7 +538,7 @@ test("a name the vocabulary doesn't have is found as the player is made", () => 
 test("a game with a loop of its own steps one script at a time", () => {
   const player = createScriptPlayer(TOY);
   const program = player.program(
-    "every 1 second\n  @n goes up by 1",
+    "every 1 second\n  @n = @n + (1)\nend",
     TOY_OWNER,
   );
   let state: ScriptState | undefined;

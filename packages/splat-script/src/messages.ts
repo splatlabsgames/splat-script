@@ -13,6 +13,24 @@ import {
 } from "./problems";
 
 export const SCRIPT_MESSAGES = {
+  "strict.open-quote": "Close these quoted words with a double quote.",
+  "strict.bare-at": "A variable needs a name after @.",
+  "strict.malformed-operator":
+    "Use one contiguous operator: =, ==, !=, <, <=, >, or >=.",
+  "strict.unexpected-character":
+    "This character is not part of the language outside quoted text.",
+  "strict.block.end": "Close each block with its own end.",
+  "strict.end.label": "Use one bare end for each block.",
+  "strict.end.stray": "This end has no open block.",
+  "strict.else.stray": "Else belongs inside an if block.",
+  "strict.header.then": "An if header ends at its condition; remove then.",
+  "strict.assignment.increment":
+    "Write the new value explicitly, for example @count = @count + 1.",
+  "strict.assignment.start": "Initial values use =, for example @count = 0.",
+  "strict.assignment.is": "Assignments use = instead of is.",
+  "strict.setting.compact": "Put each setting on its own line, using =.",
+  "strict.condition.operator": "Compare values with ==, !=, <, <=, >, or >=.",
+  "strict.condition.assignment": "Use == to compare values; = assigns a value.",
   // Splitting a script into tokens (lexer.ts).
   "lex.too-many-lines":
     "A script can be up to ${max} lines long. I stop reading here.",
@@ -87,9 +105,9 @@ export const SCRIPT_MESSAGES = {
   "ending.with-needs-timing":
     '"with" needs a timing, like "with ease-in" or "with cubic-bezier(0.55, 0, 1, 0.45)".',
   "remember.check-needs-if":
-    '"${line}" checks ${shown}, so it needs "if" in front: "if ${line}". To set ${shown}, write "${shown} is 3".',
+    '"${line}" checks ${shown}, so it needs "if" in front: "if ${line}". To set ${shown}, write "${shown} = 3".',
   "remember.how":
-    'To remember something, write "${shown} is 3", for words, ${shown} is "hello", or ${shown} is yes. To change a number, write "${shown} goes up by 1".',
+    'To remember something, write "${shown} = 3", for words, ${shown} = "hello", or ${shown} = yes. To change a number, write "${shown} = ${shown} + 1".',
   "look.choices": '"${name}" can be ${allowed}, like "${example}".',
   "look.needs": '"${name}" needs ${needs}, like "${example}".',
   "look.number":
@@ -113,7 +131,7 @@ export const SCRIPT_MESSAGES = {
   "builtin.needs-one":
     '"${name}" needs one value after it. Write it like "${example}".',
   "builtin.list-and-or":
-    'The values after "${name}" are parted by commas, with "and" before the last one if you like, not "or". Write it like "${example}".',
+    'The values after "${name}" are parted by commas, never "and" or "or". Write it like "${example}".',
   "builtin.needs-values":
     '"${name}" needs values after it, with commas between. Write it like "${example}".',
   "builtin.needs-two":
@@ -161,33 +179,32 @@ export const SCRIPT_MESSAGES = {
   "text.too-long": "That's a lot to say. I'll use the first ${max} letters.",
 
   // Checks: what an "if" asks.
-  "check.empty": '"if" needs something to check, like "if @count is 3".',
+  "check.empty": '"if" needs something to check, like "if @count == 3".',
   "check.and-or":
-    'Use "and" or "or" on one line, not both. Put one check inside another "if" instead.',
+    "Use parentheses to group checks. The order is not, then and, then or.",
   "check.missing-part": 'Something to check is missing next to "${join}".',
+  "check.comparison-operator": "Compare values with ==, !=, <, <=, >, or >=.",
   "check.is-after":
-    'Write "is" after "${shown}", like "${example} is yes" or "${example} is at least 3".',
+    'Write a comparison operator after "${shown}", like "${example} == yes" or "${example} >= 3".',
   "check.within-not-distance":
-    '"within" is for distances. For other numbers, write "at most".',
-  "check.is-before-within":
-    'Write "is" before "within", like "${shown} is within 5".',
-  "check.equals-with-compare":
-    '"equals" means "is the same as". With "${compare}", write "is", like "${example} is ${compare} 3".',
+    "Compare numeric distances with <=, for example my distance to {Door} <= 5.",
+  "check.is-before-within": 'Compare a distance with <=, like "${shown} <= 5".',
+  "check.equals-with-compare": "Compare values with ==, !=, <, <=, >, or >=.",
   "check.words-need-is":
-    '"${shown}" holds words, so check it with "is", like "${shown} is ${choice}".',
-  "check.choices": '"${shown} is" can be ${choices}.',
+    '"${shown}" holds words, so compare with == or !=, like "${shown} == ${choice}".',
+  "check.choices": '"${shown}" can be compared with ${choices}.',
   "check.against-number":
-    'Check "${shown}" against a number, like "${shown} is ${example}".',
+    'Check "${shown}" against a number, like "${shown} ${example}".',
   "check.against-value":
-    'Check "${shown}" against a number, words in quotes, yes, no, nothing or another @variable, like "${example} is yes".',
+    'Check "${shown}" against a number, words in quotes, yes, no, nothing or another @variable, like "${example} == yes".',
   "check.nothing-needs-is":
-    'Nothing can only be checked with "is", like "${example} is nothing".',
+    'Compare nothing with == or !=, like "${example} == nothing".',
   "check.things-need-is":
-    'Things can only be checked with "is", like "${example} is {${id}}". "under", "over", "at least" and "at most" are for numbers.',
+    'Compare things with == or !=, like "${example} == {${id}}". Ordering operators are for numbers.',
   "check.yes-no-needs-is":
-    'Yes and no can only be checked with "is", like "${example} is yes". "under", "over", "at least" and "at most" are for numbers.',
+    'Compare yes and no with == or !=, like "${example} == yes". Ordering operators are for numbers.',
   "check.words-only-is":
-    'Words can only be checked with "is", like "${example} is "ready"". "under", "over", "at least" and "at most" are for numbers.',
+    'Compare words with == or !=, like "${example} == "ready"". Ordering operators are for numbers.',
   "check.which-list":
     'Say which list or family, like ""Feb" is in @months" or "@guard is in {Ghosts}".',
   "check.which-family":
@@ -195,13 +212,13 @@ export const SCRIPT_MESSAGES = {
   "check.wrong-owner": '"${example}" is for ${allowed}.',
   "check.chance": 'Write a chance like "a 1 in 3 chance" or "a 30% chance".',
   "check.equals-elsewhere":
-    '"equals" is for @variables, math and functions, like "@count equals 3". In this check, write "is".',
+    'Use == for value equality, like "@count == 3". Registered game predicates keep their own words.',
   "check.not-understood":
-    'I don\'t understand that check. Try one like "@count is at least 3" or "a 1 in 3 chance".',
+    'I don\'t understand that check. Try one like "@count >= 3" or "a 1 in 3 chance".',
 
   // Reading a script's statements: ends, functions' names, calls' values.
   "end.names-one":
-    'An "end" names one thing at most. This one closes the "${word}" on line ${line}.',
+    'Use a bare "end". This one closes the "${word}" on line ${line}.',
   "end.closes-other":
     'This "end" closes the "${word}" on line ${line}, not a "${label}".',
   "log.does-nothing":
@@ -235,9 +252,9 @@ export const SCRIPT_MESSAGES = {
   "call.no-such-value": '"${name}" has no @${given}. Its values are ${values}.',
   "call.value-twice": "@${name} is given twice.",
   "call.needs-too": '"${name}" needs ${values} too.',
-  "my-line.and": 'The parts of a "my" line are parted by commas, not "and".',
+  "my-line.and": "Put each setting on its own line, using =.",
   "my-line.part-unread":
-    '"${part}" doesn\'t read as a "${lead}" line. Each part after a comma is one more "${lead}" setting.',
+    '"${part}" doesn\'t read as a "${lead}" line. Put each setting on its own line, using =.',
   "trigger.brought-only-like":
     '"trigger ${thing}" only works in a rule that brings it, like ${rules}.',
   "trigger.brought-only":
@@ -245,9 +262,9 @@ export const SCRIPT_MESSAGES = {
 
   // Steps: checks kept as values, functions and filters, a family's rules.
   "whether.needs-check":
-    '"whether" needs a check after it, like "${variable} is whether ${check}".',
+    '"whether" needs a check after it, like "${variable} = whether ${check}".',
   "test.needs-check":
-    '"test if" needs a check after it, like "test if @count is over 3".',
+    '"test if" needs a check after it, like "test if @count > 3".',
   "call.needs-with":
     'After a function\'s name comes "with" and its values, like "(double with 2)".',
   "call.unknown-function":
@@ -264,13 +281,13 @@ export const SCRIPT_MESSAGES = {
   "words.code-unread":
     'The code in brackets in these words can\'t be read: "(${code})". It can be a value, math or a function, like "(@name then upper case)".',
   "words.function-plain":
-    '"(${code})" shows just as it\'s written. To show its answer, keep it in a @variable first, like "@answer is ${code}", and write "(@answer)" here. For a plain "(", write \\(.',
+    '"(${code})" shows just as it\'s written. To show its answer, keep it in a @variable first, like "@answer = ${code}", and write "(@answer)" here. For a plain "(", write \\(.',
   "call.check-needs-is":
-    'Check what a function gives back with "is" or "equals", like "if sum with 1, 2 is 3". Its values are parted by commas: "${joins}" joins two checks.',
+    'Compare what a function gives back with ==, !=, <, <=, >, or >=, like "if sum with 1, 2 == 3". Its values are parted by commas: "${joins}" joins two checks.',
   "call.values-commas":
     'The values for ${usage} are parted by commas, not "and".',
   "call.values-named":
-    'Give every value its name, like "@${name} is 2", or give them all in order with no names.',
+    'Give every value its name, like "@${name} = 2", or give them all in order with no names.',
   "call.values-kinds":
     "The values for ${usage} are numbers, words in quotes or @variables, with commas between.",
   "call.needs-values":
@@ -291,12 +308,12 @@ export const SCRIPT_MESSAGES = {
 
   // Rules, repeats, ifs, triggers and tellings.
   "trigger.read-only":
-    '"${shown}" can be read, not changed. Keep it in a @variable of your own: @value is ${shown}.',
+    '"${shown}" can be read, not changed. Keep it in a @variable of your own: @value = ${shown}.',
   "trigger.needs-name": 'Name the trigger in quotes, like trigger "alarm".',
   "trigger.values-named":
-    'Give every value its name, like "@count is 5", or give them all in order with no names.',
+    'Give every value its name, like "@count = 5", or give them all in order with no names.',
   "trigger.values-after-with":
-    'After the name comes "with" and the values, like trigger "${name}" with @count is 5.',
+    'After the name comes "with" and the values, like trigger "${name}" with @count = 5.',
   "each.outside-repeat":
     '{${id}} only works inside a "repeat all", like "repeat all ${group}".',
   "trigger.id-outside-heard":
@@ -378,7 +395,7 @@ export const SCRIPT_MESSAGES = {
   "every.only-and":
     'An "every" line can only join its checks with "and". To check one thing or another, put an "if" under it.',
   "every.and-needs-check":
-    'Something to check is missing after "and", like "every 3 seconds and @count is 3".',
+    'Something to check is missing after "and", like "every 3 seconds and @count == 3".',
   "else.no-if": 'This "else" has no "if" above it.',
   "block.still-inside":
     'This line is still inside the "${word}" on line ${line}. If it shouldn\'t be, add an "end" line above it.',
@@ -427,9 +444,9 @@ export const SCRIPT_MESSAGES = {
   "function.at-top":
     'A function can\'t go in a line at the top of a script. Use it under a "when" line.',
   "function.not-here":
-    'A function can\'t go in this line. Get what it gives back first, like "@number is double with 2", then use @number here.',
+    'A function can\'t go in this line. Get what it gives back first, like "@number = double with 2", then use @number here.',
   "math.not-here":
-    'Math can\'t go in this line. Work it out first, like "@number is ${math}", then use @number here.',
+    'Math can\'t go in this line. Work it out first, like "@number = ${math}", then use @number here.',
   "math.divides-by-zero":
     "Dividing by 0 can't be done, so this gives 0. Divide by another number.",
   "variable.never-set": "Nothing sets @${name}. Did you mean @${near}?",
@@ -480,7 +497,7 @@ export const SCRIPT_MESSAGES = {
   "their.unknown-meant": "{${id}} has no @${name}. Did you mean @${near}?",
   "their.unknown-has": "{${id}} has no @${name}. It has ${variables}.",
   "their.unknown":
-    '{${id}} has no @${name}. Give it one at the top of its script, like "my @${name} is 5".',
+    '{${id}} has no @${name}. Give it one at the top of its script, like "my @${name} = 5".',
   "type.place-here": "on line ${line}",
   "type.place-there": "in ${where}",
   "type.starts-at":
@@ -497,7 +514,7 @@ export const SCRIPT_MESSAGES = {
   "type.lists-not-compared":
     'Lists can\'t be under or over each other: only numbers can. To count a list, use "the number of @${name}".',
   "type.things-not-compared":
-    'Things can\'t be under or over each other: only numbers can. Check them with "is".',
+    "Things can't be under or over each other: only numbers can. Check them with == or !=.",
   "type.never-equal":
     "This checks whether ${left} is ${right}, which is never true.",
   "type.in-not-list":
@@ -519,14 +536,14 @@ export const SCRIPT_MESSAGES = {
   "type.repeat-not-list":
     "@${name} holds ${type}, not a list, so this goes round once.",
   "type.answers-one":
-    '@${name} holds ${type}, which is one answer, and asking needs at least 2. Give a list, like "@${name} is "yes", "no" and "maybe"".',
+    '@${name} holds ${type}, which is one answer, and asking needs at least 2. Give a list, like "@${name} = "yes", "no", "maybe"".',
   "type.answers-things":
-    '@${name} holds ${type}. Answers are words or numbers, like "@${name} is "yes", "no" and "maybe"".',
+    '@${name} holds ${type}. Answers are words or numbers, like "@${name} = "yes", "no", "maybe"".',
   "type.list-no-yes-no":
     "A list holds words, numbers or things, not yes or no.",
   "type.list-place-one": "One place in a list holds one value, not a list.",
   "type.add-not-list":
-    '@${name} holds ${type}, not a list. Make it a list first, like "@${name} is "a", "b"".',
+    '@${name} holds ${type}, not a list. Make it a list first, like "@${name} = "a", "b"".',
   "type.never-in-list": "@${name} holds ${type}, so ${given} is never in it.",
   "type.not-a-thing": "@${name} holds ${type}, not a thing.",
   "type.wrong-kind": "@${name} holds ${kind}, and only ${what}.",
@@ -536,7 +553,7 @@ export const SCRIPT_MESSAGES = {
     "@${name} is ${type} in the family, so this one should be too: the family's lines use it.",
   "retired.now-says": 'Splat Script now says "${now}" instead of "${old}".',
   "retired.not-in-front":
-    'Splat Script now puts "not" in front of the check instead of "${old}", like "if not @done is yes".',
+    'Splat Script now puts "not" in front of the check instead of "${old}", like "if not @done == yes".',
   "script.unreadable":
     "I couldn't read this script. Try taking out the last thing you changed.",
 } as const satisfies ScriptMessages;

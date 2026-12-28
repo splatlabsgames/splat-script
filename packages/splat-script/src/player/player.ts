@@ -18,6 +18,7 @@ import {
 } from "./program";
 import type { ScriptOwner, WordDef } from "../words";
 import { beginState, runTurn } from "./run";
+import { ScriptStateUpgradeError } from "./state";
 import {
   createScriptStage,
   type ScriptCastMember,
@@ -150,7 +151,11 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
         ).console?.error(`${world.who ?? "A script"} could not run`, error);
       }
       return {
-        state: beginState(parts, program, world),
+        // Keep the original save intact; a failed upgrade must never replay setup.
+        state:
+          error instanceof ScriptStateUpgradeError && before
+            ? before
+            : beginState(parts, program, world),
         notes: game.notes?.(world) ?? {},
       };
     }

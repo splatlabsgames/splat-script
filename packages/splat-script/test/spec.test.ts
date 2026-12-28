@@ -30,7 +30,7 @@ const scripts = [...pages].flatMap(([file, page]) => specScripts(file, page));
 /** The notes on a script, as a page writes them. */
 function notes(source: string, owner: SpecOwner): string[] {
   return splat
-    .parse(source, {
+    .parseStrict(source, {
       owner: SPEC_OWNERS[owner],
       ids: SPEC_IDS,
       variableTypes: [],

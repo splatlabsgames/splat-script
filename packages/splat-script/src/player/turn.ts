@@ -375,7 +375,7 @@ export class Turn {
 
   /** What makes this script's chances its own: the seed, the script, and whose. */
   private chanceOf(): string {
-    return `${this.world.variables?.[SCRIPT_SEED] ?? ""}|${this.program.key}|${this.mark()}|${this.tick}`;
+    return `${this.world.variables?.[SCRIPT_SEED] ?? ""}|${this.state.programIdentity ?? this.program.key}|${this.mark()}|${this.tick}`;
   }
 
   /**
@@ -436,7 +436,7 @@ export class Turn {
   /** This script, as "trigger is from me" tells it from another. */
   sentBy(): string {
     const { who, id } = this.world;
-    return `${this.program.key}|${who ?? ""}|${id ?? ""}|${this.startedAt()}`;
+    return `${this.state.programIdentity ?? this.program.key}|${who ?? ""}|${id ?? ""}|${this.startedAt()}`;
   }
 
   // Things.

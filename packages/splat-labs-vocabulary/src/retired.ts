@@ -40,31 +40,31 @@ const RETIRED: readonly RetiredWording[] = [
   },
   {
     old: new RegExp(String.raw`\bI ${CANT} (attack|jump)\b`, "i"),
-    now: (match) => `my ${match[1].toLowerCase()} is off`,
+    now: (match) => `my ${match[1].toLowerCase()} = off`,
   },
   {
     old: /\bI can (attack|jump)( again)?\b/i,
-    now: (match) => `my ${match[1].toLowerCase()} is on`,
+    now: (match) => `my ${match[1].toLowerCase()} = on`,
   },
   {
     old: new RegExp(String.raw`${TOLD} ${CANT} (attack|jump)\b`, "i"),
-    now: (match) => `${match[1]} ${match[2].toLowerCase()} is off`,
+    now: (match) => `${match[1]} ${match[2].toLowerCase()} = off`,
   },
   {
     old: new RegExp(String.raw`${TOLD} can (attack|jump)( again)?\b`, "i"),
-    now: (match) => `${match[1]} ${match[2].toLowerCase()} is on`,
+    now: (match) => `${match[1]} ${match[2].toLowerCase()} = on`,
   },
   { old: /\b(don'?t|do not) attack\b/i, now: () => "stop attacking" },
   {
     old: /\bmy shots? (doesn'?t|don'?t|does not|do not) spin\b/i,
-    now: () => "my shot spin is off",
+    now: () => "my shot spin = off",
   },
   {
     old: new RegExp(
       String.raw`\bI (?:don'?t|do not|${CANT}) walk down stairs\b`,
       "i",
     ),
-    now: () => "my walk down stairs is off",
+    now: () => "my walk down stairs = off",
   },
   {
     old: new RegExp(
@@ -97,32 +97,32 @@ const RETIRED: readonly RetiredWording[] = [
     old: /(?:\bthe )?(\{[^{}]+\}) of (?:the )?(\{[^{}]+\})/i,
     now: (match) => `${match[2]}'s ${match[1]}`,
   },
-  // "is" sets, as it sets a setting ("my size is 150%"): "@count is 3".
+  // Assignment uses = for variables and settings.
   // "gets" only means receives.
   {
     old: /((?:shared )?@\w+|\{[^{}]+\}(?:'s)?\s*@\w+) gets\b/i,
-    now: (match) => `${match[1]} is`,
+    now: (match) => `${match[1]} =`,
   },
-  { old: /\bmy (row|column) gets\b/i, now: (match) => `my ${match[1]} is` },
+  { old: /\bmy (row|column) gets\b/i, now: (match) => `my ${match[1]} =` },
   // A check says what its "when" says: "I see the hero".
   { old: /\bI can see\b/i, now: () => "I see" },
-  // The same or smaller is "at most", and the same or bigger "at least":
+  // Inclusive comparison uses <= or >=:
   // no comparison has an "or" in it, so every "or" joins two checks.
   {
-    old: /\b(?:(?:less|fewer) than or equals?(?: to)?|equals?(?: to)? or (?:less|fewer) than|no (?:more|greater) than)\b/i,
-    now: () => "at most",
+    old: /\b(?:is\s+)?(?:(?:less|fewer) than or equals?(?: to)?|equals?(?: to)? or (?:less|fewer) than|no (?:more|greater) than)\b/i,
+    now: () => "<=",
   },
   {
-    old: /\b(?:(?:more|greater) than or equals?(?: to)?|equals?(?: to)? or (?:more|greater) than|no (?:less|fewer) than)\b/i,
-    now: () => "at least",
+    old: /\b(?:is\s+)?(?:(?:more|greater) than or equals?(?: to)?|equals?(?: to)? or (?:more|greater) than|no (?:less|fewer) than)\b/i,
+    now: () => ">=",
   },
   {
-    old: /\b(-?\d+(?:\.\d+)?%?|@\w+)((?: (?:blocks?|tiles?|percent|degrees?|coins?))?) or (less|fewer|more)\b/i,
+    old: /\b(?:is\s+)?(-?\d+(?:\.\d+)?%?|@\w+)((?: (?:blocks?|tiles?|percent|degrees?|coins?))?) or (less|fewer|more)\b/i,
     now: (match) =>
-      `${/^(less|fewer)$/i.test(match[3]) ? "at most" : "at least"} ${match[1]}${match[2]}`,
+      `${/^(less|fewer)$/i.test(match[3]) ? "<=" : ">="} ${match[1]}${match[2]}`,
   },
-  // "not" goes in front of the check, or after "is": "@count is not 3".
-  { old: /(?<!\bis )\bnot equals\b/i, now: () => "is not" },
+  // Inequality has one spelling.
+  { old: /(?<!\bis )\bnot equals\b/i, now: () => "!=" },
   // The game gives and takes, everywhere, the thing first and then who:
   // "{Game} give 5 coins to the {Hero}", "{Game} take 5 coins from the {Hero}". Quoted
   // words are blanked out in the match, so the fix reads what's written.

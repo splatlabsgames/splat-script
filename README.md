@@ -7,10 +7,12 @@ when I start
   patrol
 
   attack
+end
 
 when I see the {Hero}
   say "Stop right there!"
   chase the {Hero}
+end
 ```
 
 It was made for [Splat Labs](https://splatlabs.games), where kids use it to

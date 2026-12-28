@@ -95,7 +95,8 @@ function tablesOf(splat: SplatScript): LineTables {
         const [first, second] = pattern.split(/\s+/);
         if (!first || !second) continue;
         if (first.toLowerCase() === "i") afterI.add(second.toLowerCase());
-        if (first === "{variable}") afterVariable.add(second.toLowerCase());
+        if (first === "{variable}")
+          afterVariable.add(second === "=" ? "is" : second.toLowerCase());
         const braces = /^\{(.+)\}$/.exec(first);
         const key = braces ? scriptIdKey(braces[1]) : undefined;
         if (key === undefined || !entities.has(key)) continue;

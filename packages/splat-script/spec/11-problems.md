@@ -44,11 +44,17 @@ that isn't told gives no problem about them:
 
 ## What a problem does
 
-Only errors change what runs. The rest of the script runs without the line that
-has one:
+Only errors change what runs. Strict lexical or structural errors (such as a
+retired spelling, an invalid operator, or a missing block ending) prevent the
+whole script from executing. They never expose an unfinished block's body as
+unguarded steps.
+
+After a script passes those checks, other reading errors affect its tree as
+follows:
 
 - A **step** is left out, all of it, and the next step runs.
-- A **setting** is left out alone. In a line with several, `my color is red, my opacity is 50%`, the others stay.
+- A **setting** is left out alone. Each assignment occupies its own line;
+  a compact line containing several settings is a structural error.
 - The line that starts a **rule** takes the whole rule with it.
 - An **`if`** or **`repeat`** line takes all the steps under it, up to its `end`. For
   an `if` that includes every `else`.
@@ -65,7 +71,7 @@ An error on any part of a line that [carries on](01-text.md#a-line-that-carries-
 is an error on the whole of it.
 
 <!-- script
-problems: error phrase.unknown-word on 2, error check.not-understood on 4, error phrase.unknown-word on 11
+problems: error phrase.unknown-word on 2, error check.not-understood on 4, error phrase.unknown-word on 12
 logs:
   One
   Two
@@ -81,9 +87,11 @@ when I start
     log "Sleep"
   end
   log "Two"
+end
 
 when the moon is full
   log "Howl"
+end
 ```
 
 <!-- gives -->
@@ -92,7 +100,7 @@ A reader gives these problems:
 
 - error `phrase.unknown-word` on line 2
 - error `check.not-understood` on line 4
-- error `phrase.unknown-word` on line 11
+- error `phrase.unknown-word` on line 12
 
 It logs:
 
@@ -119,6 +127,7 @@ when I start
   if the {Mill door} isn't open
     wave
   end
+end
 ```
 
 <!-- gives -->
@@ -167,6 +176,26 @@ the same name.
 | `lex.open-bracket`      | error | I can't find the ")" that closes "‹name›(". Put one after its numbers.                 |
 | `lex.brackets`          | error | Leave the brackets off: ‹plain›                                                        |
 | `lex.part-comma`        | error | A part is named with words, not a comma. Did you mean ‹better›?                        |
+
+### Canonical syntax and block structure
+
+| Code                          | Kind  | What it says                                                     |
+| ----------------------------- | ----- | ---------------------------------------------------------------- |
+| `strict.open-quote`           | error | Close these quoted words with a double quote.                    |
+| `strict.bare-at`              | error | A variable needs a name after @.                                 |
+| `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.     |
+| `strict.unexpected-character` | error | This character is not part of the language outside quoted text.  |
+| `strict.block.end`            | error | Close each block with its own end.                               |
+| `strict.end.label`            | error | Use one bare end for each block.                                 |
+| `strict.end.stray`            | error | This end has no open block.                                      |
+| `strict.else.stray`           | error | Else belongs inside an if block.                                 |
+| `strict.header.then`          | error | An if header ends at its condition; remove then.                 |
+| `strict.assignment.increment` | error | Write the new value explicitly, for example @count = @count + 1. |
+| `strict.assignment.start`     | error | Initial values use =, for example @count = 0.                    |
+| `strict.assignment.is`        | error | Assignments use = instead of is.                                 |
+| `strict.setting.compact`      | error | Put each setting on its own line, using =.                       |
+| `strict.condition.operator`   | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                 |
+| `strict.condition.assignment` | error | Use == to compare values; = assigns a value.                     |
 
 ### Matching a line to a word
 
@@ -253,29 +282,29 @@ the same name.
 
 ### Settings on one line
 
-| Code                  | Kind  | What it says                                                                                    |
-| --------------------- | ----- | ----------------------------------------------------------------------------------------------- |
-| `my-line.and`         | error | The parts of a "my" line are parted by commas, not "and".                                       |
-| `my-line.part-unread` | error | "‹part›" doesn't read as a "‹lead›" line. Each part after a comma is one more "‹lead›" setting. |
+| Code                  | Kind  | What it says                                                                         |
+| --------------------- | ----- | ------------------------------------------------------------------------------------ |
+| `my-line.and`         | error | Put each setting on its own line, using =.                                           |
+| `my-line.part-unread` | error | "‹part›" doesn't read as a "‹lead›" line. Put each setting on its own line, using =. |
 
 ### Keeping values
 
-| Code                      | Kind  | What it says                                                                                                                                     |
-| ------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `remember.check-needs-if` | error | "‹line›" checks ‹shown›, so it needs "if" in front: "if ‹line›". To set ‹shown›, write "‹shown› is 3".                                           |
-| `remember.how`            | error | To remember something, write "‹shown› is 3", for words, ‹shown› is "hello", or ‹shown› is yes. To change a number, write "‹shown› goes up by 1". |
+| Code                      | Kind  | What it says                                                                                                                                   |
+| ------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `remember.check-needs-if` | error | "‹line›" checks ‹shown›, so it needs "if" in front: "if ‹line›". To set ‹shown›, write "‹shown› = 3".                                          |
+| `remember.how`            | error | To remember something, write "‹shown› = 3", for words, ‹shown› = "hello", or ‹shown› = yes. To change a number, write "‹shown› = ‹shown› + 1". |
 
 ### Keeping a check
 
-| Code                  | Kind  | What it says                                                            |
-| --------------------- | ----- | ----------------------------------------------------------------------- |
-| `whether.needs-check` | error | "whether" needs a check after it, like "‹variable› is whether ‹check›". |
+| Code                  | Kind  | What it says                                                           |
+| --------------------- | ----- | ---------------------------------------------------------------------- |
+| `whether.needs-check` | error | "whether" needs a check after it, like "‹variable› = whether ‹check›". |
 
 ### Testing a check
 
-| Code               | Kind  | What it says                                                       |
-| ------------------ | ----- | ------------------------------------------------------------------ |
-| `test.needs-check` | error | "test if" needs a check after it, like "test if @count is over 3". |
+| Code               | Kind  | What it says                                                  |
+| ------------------ | ----- | ------------------------------------------------------------- |
+| `test.needs-check` | error | "test if" needs a check after it, like "test if @count \> 3". |
 
 ### Lists
 
@@ -300,7 +329,7 @@ the same name.
 | `math.sign-needs-value` | error   | A "‹sign›" needs a number or a @variable after it, like "@count ‹example›".                         |
 | `math.stray-close`      | error   | This ")" has no "(" before it.                                                                      |
 | `math.sign-needs-sides` | error   | A "‹sign›" needs a number or a @variable on each side, like "@count ‹sign› 2".                      |
-| `math.not-here`         | error   | Math can't go in this line. Work it out first, like "@number is ‹math›", then use @number here.     |
+| `math.not-here`         | error   | Math can't go in this line. Work it out first, like "@number = ‹math›", then use @number here.      |
 | `math.divides-by-zero`  | warning | Dividing by 0 can't be done, so this gives 0. Divide by another number.                             |
 
 ### Timings
@@ -319,29 +348,30 @@ the same name.
 
 ### Checks
 
-| Code                        | Kind  | What it says                                                                                                                  |
-| --------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `check.empty`               | error | "if" needs something to check, like "if @count is 3".                                                                         |
-| `check.and-or`              | error | Use "and" or "or" on one line, not both. Put one check inside another "if" instead.                                           |
-| `check.missing-part`        | error | Something to check is missing next to "‹join›".                                                                               |
-| `check.is-after`            | error | Write "is" after "‹shown›", like "‹example› is yes" or "‹example› is at least 3".                                             |
-| `check.within-not-distance` | error | "within" is for distances. For other numbers, write "at most".                                                                |
-| `check.is-before-within`    | error | Write "is" before "within", like "‹shown› is within 5".                                                                       |
-| `check.equals-with-compare` | error | "equals" means "is the same as". With "‹compare›", write "is", like "‹example› is ‹compare› 3".                               |
-| `check.words-need-is`       | error | "‹shown›" holds words, so check it with "is", like "‹shown› is ‹choice›".                                                     |
-| `check.choices`             | error | "‹shown› is" can be ‹choices›.                                                                                                |
-| `check.against-number`      | error | Check "‹shown›" against a number, like "‹shown› is ‹example›".                                                                |
-| `check.against-value`       | error | Check "‹shown›" against a number, words in quotes, yes, no, nothing or another @variable, like "‹example› is yes".            |
-| `check.nothing-needs-is`    | error | Nothing can only be checked with "is", like "‹example› is nothing".                                                           |
-| `check.things-need-is`      | error | Things can only be checked with "is", like "‹example› is {‹id›}". "under", "over", "at least" and "at most" are for numbers.  |
-| `check.yes-no-needs-is`     | error | Yes and no can only be checked with "is", like "‹example› is yes". "under", "over", "at least" and "at most" are for numbers. |
-| `check.words-only-is`       | error | Words can only be checked with "is", like "‹example› is "ready"". "under", "over", "at least" and "at most" are for numbers.  |
-| `check.which-list`          | error | Say which list or family, like ""Feb" is in @months" or "@guard is in {Ghosts}".                                              |
-| `check.which-family`        | error | Say which family or @variable, like "{‹id›} is in {Ghosts}".                                                                  |
-| `check.wrong-owner`         | error | "‹example›" is for ‹allowed›.                                                                                                 |
-| `check.chance`              | error | Write a chance like "a 1 in 3 chance" or "a 30% chance".                                                                      |
-| `check.equals-elsewhere`    | error | "equals" is for @variables, math and functions, like "@count equals 3". In this check, write "is".                            |
-| `check.not-understood`      | error | I don't understand that check. Try one like "@count is at least 3" or "a 1 in 3 chance".                                      |
+| Code                        | Kind  | What it says                                                                                                       |
+| --------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------ |
+| `check.empty`               | error | "if" needs something to check, like "if @count == 3".                                                              |
+| `check.and-or`              | error | Use parentheses to group checks. The order is not, then and, then or.                                              |
+| `check.missing-part`        | error | Something to check is missing next to "‹join›".                                                                    |
+| `check.comparison-operator` | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                                                                   |
+| `check.is-after`            | error | Write a comparison operator after "‹shown›", like "‹example› == yes" or "‹example› \>= 3".                         |
+| `check.within-not-distance` | error | Compare numeric distances with \<=, for example my distance to {Door} \<= 5.                                       |
+| `check.is-before-within`    | error | Compare a distance with \<=, like "‹shown› \<= 5".                                                                 |
+| `check.equals-with-compare` | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                                                                   |
+| `check.words-need-is`       | error | "‹shown›" holds words, so compare with == or !=, like "‹shown› == ‹choice›".                                       |
+| `check.choices`             | error | "‹shown›" can be compared with ‹choices›.                                                                          |
+| `check.against-number`      | error | Check "‹shown›" against a number, like "‹shown› ‹example›".                                                        |
+| `check.against-value`       | error | Check "‹shown›" against a number, words in quotes, yes, no, nothing or another @variable, like "‹example› == yes". |
+| `check.nothing-needs-is`    | error | Compare nothing with == or !=, like "‹example› == nothing".                                                        |
+| `check.things-need-is`      | error | Compare things with == or !=, like "‹example› == {‹id›}". Ordering operators are for numbers.                      |
+| `check.yes-no-needs-is`     | error | Compare yes and no with == or !=, like "‹example› == yes". Ordering operators are for numbers.                     |
+| `check.words-only-is`       | error | Compare words with == or !=, like "‹example› == "ready"". Ordering operators are for numbers.                      |
+| `check.which-list`          | error | Say which list or family, like ""Feb" is in @months" or "@guard is in {Ghosts}".                                   |
+| `check.which-family`        | error | Say which family or @variable, like "{‹id›} is in {Ghosts}".                                                       |
+| `check.wrong-owner`         | error | "‹example›" is for ‹allowed›.                                                                                      |
+| `check.chance`              | error | Write a chance like "a 1 in 3 chance" or "a 30% chance".                                                           |
+| `check.equals-elsewhere`    | error | Use == for value equality, like "@count == 3". Registered game predicates keep their own words.                    |
+| `check.not-understood`      | error | I don't understand that check. Try one like "@count \>= 3" or "a 1 in 3 chance".                                   |
 
 ### `if`
 
@@ -396,11 +426,11 @@ the same name.
 
 ### `end`
 
-| Code                   | Kind    | What it says                                                                   |
-| ---------------------- | ------- | ------------------------------------------------------------------------------ |
-| `end.names-one`        | warning | An "end" names one thing at most. This one closes the "‹word›" on line ‹line›. |
-| `end.closes-other`     | warning | This "end" closes the "‹word›" on line ‹line›, not a "‹label›".                |
-| `end.nothing-to-close` | error   | This "end" has nothing to close.                                               |
+| Code                   | Kind    | What it says                                                    |
+| ---------------------- | ------- | --------------------------------------------------------------- |
+| `end.names-one`        | warning | Use a bare "end". This one closes the "‹word›" on line ‹line›.  |
+| `end.closes-other`     | warning | This "end" closes the "‹word›" on line ‹line›, not a "‹label›". |
+| `end.nothing-to-close` | error   | This "end" has nothing to close.                                |
 
 ### Blocks
 
@@ -430,7 +460,7 @@ the same name.
 | Code                    | Kind  | What it says                                                                                              |
 | ----------------------- | ----- | --------------------------------------------------------------------------------------------------------- |
 | `every.only-and`        | error | An "every" line can only join its checks with "and". To check one thing or another, put an "if" under it. |
-| `every.and-needs-check` | error | Something to check is missing after "and", like "every 3 seconds and @count is 3".                        |
+| `every.and-needs-check` | error | Something to check is missing after "and", like "every 3 seconds and @count == 3".                        |
 
 ### The top of a script
 
@@ -477,32 +507,32 @@ the same name.
 
 ### Using functions
 
-| Code                    | Kind    | What it says                                                                                                                                       |
-| ----------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `call.takes-nothing`    | error   | "‹name›" takes nothing: write just "‹name›".                                                                                                       |
-| `call.no-such-value`    | error   | "‹name›" has no @‹given›. Its values are ‹values›.                                                                                                 |
-| `call.value-twice`      | error   | @‹name› is given twice.                                                                                                                            |
-| `call.needs-too`        | error   | "‹name›" needs ‹values› too.                                                                                                                       |
-| `call.needs-with`       | error   | After a function's name comes "with" and its values, like "(double with 2)".                                                                       |
-| `call.unknown-function` | error   | I don't know a function called "‹name›". Brackets hold math, like (2 + 2), or a function, like (double with 2).                                    |
-| `call.check-needs-is`   | error   | Check what a function gives back with "is" or "equals", like "if sum with 1, 2 is 3". Its values are parted by commas: "‹joins›" joins two checks. |
-| `call.values-commas`    | error   | The values for ‹usage› are parted by commas, not "and".                                                                                            |
-| `call.values-named`     | error   | Give every value its name, like "@‹name› is 2", or give them all in order with no names.                                                           |
-| `call.values-kinds`     | error   | The values for ‹usage› are numbers, words in quotes or @variables, with commas between.                                                            |
-| `call.needs-values`     | error   | "‹name›" needs ‹things›: ‹values›. Write ‹usage› with values in their place.                                                                       |
-| `call.family-secret`    | error   | "‹name›" is the family's secret. Only the family's script can use it.                                                                              |
-| `call.shared-secret`    | error   | "‹name›" is another script's secret. Only that script can use it.                                                                                  |
-| `call.idle-step`        | warning | "‹name›" has a step ‹owner› can't do, so it does nothing here: ‹steps›.                                                                            |
-| `call.idle-steps`       | warning | "‹name›" has steps ‹owner› can't do, so they do nothing here: ‹steps›.                                                                             |
-| `call.gives-nothing`    | warning | "‹name›" doesn't give anything back, so this gets nothing. Add a "give back" line to it.                                                           |
+| Code                    | Kind    | What it says                                                                                                                                                    |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `call.takes-nothing`    | error   | "‹name›" takes nothing: write just "‹name›".                                                                                                                    |
+| `call.no-such-value`    | error   | "‹name›" has no @‹given›. Its values are ‹values›.                                                                                                              |
+| `call.value-twice`      | error   | @‹name› is given twice.                                                                                                                                         |
+| `call.needs-too`        | error   | "‹name›" needs ‹values› too.                                                                                                                                    |
+| `call.needs-with`       | error   | After a function's name comes "with" and its values, like "(double with 2)".                                                                                    |
+| `call.unknown-function` | error   | I don't know a function called "‹name›". Brackets hold math, like (2 + 2), or a function, like (double with 2).                                                 |
+| `call.check-needs-is`   | error   | Compare what a function gives back with ==, !=, \<, \<=, \>, or \>=, like "if sum with 1, 2 == 3". Its values are parted by commas: "‹joins›" joins two checks. |
+| `call.values-commas`    | error   | The values for ‹usage› are parted by commas, not "and".                                                                                                         |
+| `call.values-named`     | error   | Give every value its name, like "@‹name› = 2", or give them all in order with no names.                                                                         |
+| `call.values-kinds`     | error   | The values for ‹usage› are numbers, words in quotes or @variables, with commas between.                                                                         |
+| `call.needs-values`     | error   | "‹name›" needs ‹things›: ‹values›. Write ‹usage› with values in their place.                                                                                    |
+| `call.family-secret`    | error   | "‹name›" is the family's secret. Only the family's script can use it.                                                                                           |
+| `call.shared-secret`    | error   | "‹name›" is another script's secret. Only that script can use it.                                                                                               |
+| `call.idle-step`        | warning | "‹name›" has a step ‹owner› can't do, so it does nothing here: ‹steps›.                                                                                         |
+| `call.idle-steps`       | warning | "‹name›" has steps ‹owner› can't do, so they do nothing here: ‹steps›.                                                                                          |
+| `call.gives-nothing`    | warning | "‹name›" doesn't give anything back, so this gets nothing. Add a "give back" line to it.                                                                        |
 
 ### Where functions go
 
-| Code                | Kind  | What it says                                                                                                            |
-| ------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
-| `function.in-when`  | error | A function can't go in a "when" line: a "when" is checked many times a second. Use it in an "if" under the "when".      |
-| `function.at-top`   | error | A function can't go in a line at the top of a script. Use it under a "when" line.                                       |
-| `function.not-here` | error | A function can't go in this line. Get what it gives back first, like "@number is double with 2", then use @number here. |
+| Code                | Kind  | What it says                                                                                                           |
+| ------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| `function.in-when`  | error | A function can't go in a "when" line: a "when" is checked many times a second. Use it in an "if" under the "when".     |
+| `function.at-top`   | error | A function can't go in a line at the top of a script. Use it under a "when" line.                                      |
+| `function.not-here` | error | A function can't go in this line. Get what it gives back first, like "@number = double with 2", then use @number here. |
 
 ### `give back`
 
@@ -513,17 +543,17 @@ the same name.
 
 ### Built-in functions
 
-| Code                    | Kind  | What it says                                                                                                                     |
-| ----------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `builtin.takes-nothing` | error | "‹name›" takes nothing after it.                                                                                                 |
-| `builtin.needs-one`     | error | "‹name›" needs one value after it. Write it like "‹example›".                                                                    |
-| `builtin.list-and-or`   | error | The values after "‹name›" are parted by commas, with "and" before the last one if you like, not "or". Write it like "‹example›". |
-| `builtin.needs-values`  | error | "‹name›" needs values after it, with commas between. Write it like "‹example›".                                                  |
-| `builtin.needs-two`     | error | "‹name›" needs two or more values after it, with commas between. Write it like "‹example›".                                      |
-| `builtin.of-list`       | error | "‹name›" needs a place in the list, "of" and the list, like "item 2 of @months".                                                 |
-| `builtin.one-variable`  | error | "‹name›" needs one list's @variable after it. Write it like "‹example›".                                                         |
-| `builtin.replace`       | error | "‹name›" needs what to find, "with" what to put there, and "in" which words. Write it like "‹example›".                          |
-| `builtin.divide`        | error | "‹name›" needs one number divided by another. Write it like "‹example›".                                                         |
+| Code                    | Kind  | What it says                                                                                            |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
+| `builtin.takes-nothing` | error | "‹name›" takes nothing after it.                                                                        |
+| `builtin.needs-one`     | error | "‹name›" needs one value after it. Write it like "‹example›".                                           |
+| `builtin.list-and-or`   | error | The values after "‹name›" are parted by commas, never "and" or "or". Write it like "‹example›".         |
+| `builtin.needs-values`  | error | "‹name›" needs values after it, with commas between. Write it like "‹example›".                         |
+| `builtin.needs-two`     | error | "‹name›" needs two or more values after it, with commas between. Write it like "‹example›".             |
+| `builtin.of-list`       | error | "‹name›" needs a place in the list, "of" and the list, like "item 2 of @months".                        |
+| `builtin.one-variable`  | error | "‹name›" needs one list's @variable after it. Write it like "‹example›".                                |
+| `builtin.replace`       | error | "‹name›" needs what to find, "with" what to put there, and "in" which words. Write it like "‹example›". |
+| `builtin.divide`        | error | "‹name›" needs one number divided by another. Write it like "‹example›".                                |
 
 ### Filters
 
@@ -536,11 +566,11 @@ the same name.
 
 ### Code in quotes
 
-| Code                   | Kind  | What it says                                                                                                                                                               |
-| ---------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `words.open-bracket`   | error | I can't find the ")" that closes the "(" in these words. For a plain "(", write \\(.                                                                                       |
-| `words.code-unread`    | error | The code in brackets in these words can't be read: "(‹code›)". It can be a value, math or a function, like "(@name then upper case)".                                      |
-| `words.function-plain` | tip   | "(‹code›)" shows just as it's written. To show its answer, keep it in a @variable first, like "@answer is ‹code›", and write "(@answer)" here. For a plain "(", write \\(. |
+| Code                   | Kind  | What it says                                                                                                                                                              |
+| ---------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `words.open-bracket`   | error | I can't find the ")" that closes the "(" in these words. For a plain "(", write \\(.                                                                                      |
+| `words.code-unread`    | error | The code in brackets in these words can't be read: "(‹code›)". It can be a value, math or a function, like "(@name then upper case)".                                     |
+| `words.function-plain` | tip   | "(‹code›)" shows just as it's written. To show its answer, keep it in a @variable first, like "@answer = ‹code›", and write "(@answer)" here. For a plain "(", write \\(. |
 
 ### Triggers
 
@@ -548,10 +578,10 @@ the same name.
 | ------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------- |
 | `trigger.brought-only-like`          | error | "trigger ‹thing›" only works in a rule that brings it, like ‹rules›.                                    |
 | `trigger.brought-only`               | error | "trigger ‹thing›" only works in a rule that brings it.                                                  |
-| `trigger.read-only`                  | error | "‹shown›" can be read, not changed. Keep it in a @variable of your own: @value is ‹shown›.              |
+| `trigger.read-only`                  | error | "‹shown›" can be read, not changed. Keep it in a @variable of your own: @value = ‹shown›.               |
 | `trigger.needs-name`                 | error | Name the trigger in quotes, like trigger "alarm".                                                       |
-| `trigger.values-named`               | error | Give every value its name, like "@count is 5", or give them all in order with no names.                 |
-| `trigger.values-after-with`          | error | After the name comes "with" and the values, like trigger "‹name›" with @count is 5.                     |
+| `trigger.values-named`               | error | Give every value its name, like "@count = 5", or give them all in order with no names.                  |
+| `trigger.values-after-with`          | error | After the name comes "with" and the values, like trigger "‹name›" with @count = 5.                      |
 | `trigger.id-outside-heard`           | error | {trigger id} only works in a "when" with a name, like when "alarm".                                     |
 | `trigger.value-outside-heard-brings` | error | This rule's trigger brings ‹brings›. "‹written›" only works in a "when" with a name, like when "alarm". |
 | `trigger.value-outside-heard`        | error | "‹written›" only works in a "when" with a name, like when "alarm".                                      |
@@ -633,14 +663,14 @@ the same name.
 
 ### Another script's variables
 
-| Code                  | Kind  | What it says                                                                         |
-| --------------------- | ----- | ------------------------------------------------------------------------------------ |
-| `their.own-script`    | tip   | This is {‹id›}'s own script, so write @‹name›.                                       |
-| `their.no-variables`  | error | {‹id›} has no @variables of its own.                                                 |
-| `their.secret`        | error | @‹name› is a secret of {‹id›}'s. Only its own script can use it.                     |
-| `their.unknown-meant` | error | {‹id›} has no @‹name›. Did you mean @‹near›?                                         |
-| `their.unknown-has`   | error | {‹id›} has no @‹name›. It has ‹variables›.                                           |
-| `their.unknown`       | error | {‹id›} has no @‹name›. Give it one at the top of its script, like "my @‹name› is 5". |
+| Code                  | Kind  | What it says                                                                        |
+| --------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `their.own-script`    | tip   | This is {‹id›}'s own script, so write @‹name›.                                      |
+| `their.no-variables`  | error | {‹id›} has no @variables of its own.                                                |
+| `their.secret`        | error | @‹name› is a secret of {‹id›}'s. Only its own script can use it.                    |
+| `their.unknown-meant` | error | {‹id›} has no @‹name›. Did you mean @‹near›?                                        |
+| `their.unknown-has`   | error | {‹id›} has no @‹name›. It has ‹variables›.                                          |
+| `their.unknown`       | error | {‹id›} has no @‹name›. Give it one at the top of its script, like "my @‹name› = 5". |
 
 ### Variables
 
@@ -650,42 +680,42 @@ the same name.
 
 ### Kinds of value
 
-| Code                          | Kind             | What it says                                                                                                                    |
-| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `type.starts-at`              | warning          | @‹name› starts at ‹declared› ‹place›, so it can't hold ‹type›. A @variable keeps one kind of value.                             |
-| `type.changes`                | warning          | @‹name› gets ‹type› here, and ‹other› ‹place›. A @variable keeps one kind of value.                                             |
-| `type.not-things`             | error            | @‹name› holds ‹type›, not things.                                                                                               |
-| `type.list-of-things`         | error            | @‹name› holds a list of things. ‹fix›                                                                                           |
-| `type.lists-not-compared`     | error            | Lists can't be under or over each other: only numbers can. To count a list, use "the number of @‹name›".                        |
-| `type.things-not-compared`    | error            | Things can't be under or over each other: only numbers can. Check them with "is".                                               |
-| `type.never-equal`            | error            | This checks whether ‹left› is ‹right›, which is never true.                                                                     |
-| `type.in-not-list`            | error or warning | @‹name› holds ‹type›, not a list. "is in" checks whether a list has a value.                                                    |
-| `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                                  |
-| `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                           |
-| `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                                 |
-| `type.holds-not-list`         | error or warning | @‹name› holds ‹type›, not a list.                                                                                               |
-| `type.is-not-list`            | error or warning | This is ‹type›, not a list.                                                                                                     |
-| `type.holds-not-list-letters` | error or warning | @‹name› holds ‹type›, not a list. To count its letters, write "the number of letters in @‹name›".                               |
-| `type.is-not-list-letters`    | error or warning | This is ‹type›, not a list. To count its letters, write "the number of letters in @words".                                      |
-| `type.item-place`             | error or warning | An item's place in the list is a number, like "item 2 of @‹name›".                                                              |
-| `type.repeat-not-list`        | warning          | @‹name› holds ‹type›, not a list, so this goes round once.                                                                      |
-| `type.answers-one`            | error            | @‹name› holds ‹type›, which is one answer, and asking needs at least 2. Give a list, like "@‹name› is "yes", "no" and "maybe"". |
-| `type.answers-things`         | error            | @‹name› holds ‹type›. Answers are words or numbers, like "@‹name› is "yes", "no" and "maybe"".                                  |
-| `type.list-no-yes-no`         | error            | A list holds words, numbers or things, not yes or no.                                                                           |
-| `type.list-place-one`         | error            | One place in a list holds one value, not a list.                                                                                |
-| `type.add-not-list`           | error            | @‹name› holds ‹type›, not a list. Make it a list first, like "@‹name› is "a", "b"".                                             |
-| `type.never-in-list`          | warning          | @‹name› holds ‹type›, so ‹given› is never in it.                                                                                |
-| `type.not-a-thing`            | error            | @‹name› holds ‹type›, not a thing.                                                                                              |
-| `type.wrong-kind`             | error            | @‹name› holds ‹kind›, and only ‹what›.                                                                                          |
-| `type.family-differs-named`   | warning          | @‹name› is ‹type› in the ‹family› family, so this one should be too: the family's lines use it.                                 |
-| `type.family-differs`         | warning          | @‹name› is ‹type› in the family, so this one should be too: the family's lines use it.                                          |
+| Code                          | Kind             | What it says                                                                                                                |
+| ----------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `type.starts-at`              | warning          | @‹name› starts at ‹declared› ‹place›, so it can't hold ‹type›. A @variable keeps one kind of value.                         |
+| `type.changes`                | warning          | @‹name› gets ‹type› here, and ‹other› ‹place›. A @variable keeps one kind of value.                                         |
+| `type.not-things`             | error            | @‹name› holds ‹type›, not things.                                                                                           |
+| `type.list-of-things`         | error            | @‹name› holds a list of things. ‹fix›                                                                                       |
+| `type.lists-not-compared`     | error            | Lists can't be under or over each other: only numbers can. To count a list, use "the number of @‹name›".                    |
+| `type.things-not-compared`    | error            | Things can't be under or over each other: only numbers can. Check them with == or !=.                                       |
+| `type.never-equal`            | error            | This checks whether ‹left› is ‹right›, which is never true.                                                                 |
+| `type.in-not-list`            | error or warning | @‹name› holds ‹type›, not a list. "is in" checks whether a list has a value.                                                |
+| `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                              |
+| `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                       |
+| `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                             |
+| `type.holds-not-list`         | error or warning | @‹name› holds ‹type›, not a list.                                                                                           |
+| `type.is-not-list`            | error or warning | This is ‹type›, not a list.                                                                                                 |
+| `type.holds-not-list-letters` | error or warning | @‹name› holds ‹type›, not a list. To count its letters, write "the number of letters in @‹name›".                           |
+| `type.is-not-list-letters`    | error or warning | This is ‹type›, not a list. To count its letters, write "the number of letters in @words".                                  |
+| `type.item-place`             | error or warning | An item's place in the list is a number, like "item 2 of @‹name›".                                                          |
+| `type.repeat-not-list`        | warning          | @‹name› holds ‹type›, not a list, so this goes round once.                                                                  |
+| `type.answers-one`            | error            | @‹name› holds ‹type›, which is one answer, and asking needs at least 2. Give a list, like "@‹name› = "yes", "no", "maybe"". |
+| `type.answers-things`         | error            | @‹name› holds ‹type›. Answers are words or numbers, like "@‹name› = "yes", "no", "maybe"".                                  |
+| `type.list-no-yes-no`         | error            | A list holds words, numbers or things, not yes or no.                                                                       |
+| `type.list-place-one`         | error            | One place in a list holds one value, not a list.                                                                            |
+| `type.add-not-list`           | error            | @‹name› holds ‹type›, not a list. Make it a list first, like "@‹name› = "a", "b"".                                          |
+| `type.never-in-list`          | warning          | @‹name› holds ‹type›, so ‹given› is never in it.                                                                            |
+| `type.not-a-thing`            | error            | @‹name› holds ‹type›, not a thing.                                                                                          |
+| `type.wrong-kind`             | error            | @‹name› holds ‹kind›, and only ‹what›.                                                                                      |
+| `type.family-differs-named`   | warning          | @‹name› is ‹type› in the ‹family› family, so this one should be too: the family's lines use it.                             |
+| `type.family-differs`         | warning          | @‹name› is ‹type› in the family, so this one should be too: the family's lines use it.                                      |
 
 ### Old wordings
 
 | Code                   | Kind  | What it says                                                                                      |
 | ---------------------- | ----- | ------------------------------------------------------------------------------------------------- |
 | `retired.now-says`     | error | Splat Script now says "‹now›" instead of "‹old›".                                                 |
-| `retired.not-in-front` | error | Splat Script now puts "not" in front of the check instead of "‹old›", like "if not @done is yes". |
+| `retired.not-in-front` | error | Splat Script now puts "not" in front of the check instead of "‹old›", like "if not @done == yes". |
 
 ### The whole script
 

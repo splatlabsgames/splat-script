@@ -149,7 +149,7 @@ const CORE_CHECK_WORDS = ["chance"];
 const VALUE_WORDS = new Set(["yes", "no", "nothing"]);
 
 /** What sets a @variable, in every game: "is", "goes up by". */
-const CORE_SET_WORDS = ["is", "are", "goes", "up", "down", "by"];
+const CORE_SET_WORDS = ["=", "goes", "up", "down", "by"];
 
 /** What the colors know of one game: all of it from its vocabulary's data. */
 type RoleTables = {
@@ -478,6 +478,21 @@ function readLineRoles(
           endOf,
         ).slice(3)
       : lineRoles(splat, line, endOf);
+  // Operators retain one role across their complete source span, including
+  // the normalized tokens used internally for a symbolic comparison.
+  for (const token of lexScript(splat, line).tokens) {
+    if (token.type !== "word") continue;
+    const role =
+      token.value === ","
+        ? "plain"
+        : token.comparison
+          ? "comparison"
+          : token.binding
+            ? "set"
+            : undefined;
+    if (role)
+      for (let at = token.start; at < token.end; at += 1) roles[at] = role;
+  }
   // "log …", "debug …": the word "log" is dimmed; the rest keeps its colors.
   const logged = /^(\s*)(?:log|debug)\b/i.exec(line);
   if (!logged) return roles;
@@ -488,7 +503,7 @@ function readLineRoles(
 }
 
 /** "… with @count is 5, @word is "hi"": values given by name. */
-const NAMED_WITH = /\bwith\s+@[a-z0-9_]+\s+is\b/i;
+const NAMED_WITH = /\bwith\s+@[a-z0-9_]+\s*=(?!=)/i;
 
 /**
  * A call or trigger with values given by name: the words before "with" as
@@ -1086,7 +1101,7 @@ function traced(
     ? trace.parts.findIndex(
         (part) =>
           part.want.type === "word" &&
-          (part.want.value === "is" ||
+          (part.want.value === "=" ||
             part.want.value === "are" ||
             part.want.value === "goes"),
       )
@@ -1375,7 +1390,7 @@ function checkWords(
   // After a check's "is": a setting's or a trigger's words, "is dark", "is
   // a speed boost", are values, like words in quotes.
   let afterIs = false;
-  for (const match of line.matchAll(/[a-z]+|<=|>=|[<>=≤≥]/gi)) {
+  for (const match of line.matchAll(/[a-z]+|==|!=|<=|>=|[<>]/gi)) {
     const at = match.index;
     const end = at + match[0].length;
     const word = match[0].toLowerCase();
@@ -1387,7 +1402,7 @@ function checkWords(
         : word === "and" || word === "or"
           ? "join"
           : "comparison";
-      afterIs = now === "compare";
+      afterIs = now === "compare" || /^(?:==|!=|<=|>=|<|>)$/.test(word);
     } else if (
       afterIs &&
       (role === "block" || role === "loop") &&

@@ -15,7 +15,7 @@
 gives back when it doesn't say.
 
 A percent, `10%`, isn't a value. It only goes where a line asks for one, like
-`my opacity is 50%`, so `@x is 10%` is an error.
+`my opacity = 50%`, so `@x = 10%` is an error.
 
 A **thing** points at something in the game. It is not the thing's name: two
 things are the same when they are one and the same thing. A family's ID, like
@@ -30,12 +30,11 @@ words, yes, no, nothing, things and lists.
 
 ## Lists
 
-A list is values with commas between. `and` may stand before the last one, so
-`"Jan", "Feb" and "Mar"` is three values. Two values can have just `and`.
+A list is two or more values separated by commas, such as
+`"Jan", "Feb", "Mar"`. Do not put `and` before the last value.
 
 ```ebnf
-list       = ( value { "," value } [ "," ] "and" value
-           | value "," value { "," value } ) [ "," ]
+list       = value "," value { "," value }
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
 ```
 
@@ -57,11 +56,12 @@ logs:
 
 ```splatscript
 when I start
-  @months is "Jan", "Feb" and "Mar"
+  @months = "Jan", "Feb", "Mar"
   log "@months"
-  @size is the number of @months
-  @second is item 2 of @months
+  @size = the number of @months
+  @second = item 2 of @months
   log "@size months, and the 2nd is @second"
+end
 ```
 
 <!-- gives -->
@@ -83,7 +83,7 @@ Jan, Feb and Mar
 **Is it the same?** The first line that fits says so:
 
 1. Next to a number, or words written like one, `nothing` is 0. So
-   `@count is 0` is true before anything sets `@count`.
+   `@count == 0` is true before anything sets `@count`.
 2. Two that are both numbers, or words written like numbers, are the same when
    the numbers are. `"3.0"` is `3`.
 3. Two that are words, or words and a number, are the same when their letters
@@ -110,20 +110,21 @@ logs:
 
 ```splatscript
 when I start
-  if @count is 0
+  if @count == 0
     log "nothing is 0"
   end
-  @name is "Ann"
-  if @name is "ANN "
+  @name = "Ann"
+  if @name == "ANN "
     log "capitals don't matter"
   end
-  @three is "3.0"
-  if @three is 3
+  @three = "3.0"
+  if @three == 3
     log "\"3.0\" is 3"
   end
-  if @count is no
+  if @count == no
     log "nothing is not no"
   end
+end
 ```
 
 <!-- gives -->
@@ -152,8 +153,8 @@ There are two kinds, and which one a name means depends on whose it is:
 - A **shared** variable belongs to the whole game. Every script reads and sets
   the same one.
 - A script's **own** variable belongs to it alone. A script gives itself one with
-  a setting of the game's, which must be written `my @name is …`, and
-  `secret my @name is …` for one that no other script can read. A game doesn't
+  a setting of the game's, which must be written `my @name = …`, and
+  `secret my @name = …` for one that no other script can read. A game doesn't
   have to have these, and may let them be steps too. The village has them as
   settings.
 
@@ -177,13 +178,16 @@ logs:
 
 ```splatscript
 # {Miller}'s script
-my @visits is 5
+my @visits = 5
 when I start
-  shared @visits is 1
+  shared @visits = 1
   log "mine @visits, everyone's shared @visits"
+end
+
 # {Baker}'s script
 when I start
   log "Baker sees @visits"
+end
 ```
 
 <!-- gives -->
@@ -201,7 +205,7 @@ A script sees what it set at once. [Chapter 9](09-running.md#when-others-see-it)
 says when other scripts do.
 
 A game may let a shared variable have a value from the start. If it does, the
-setting must be written `@name starts at …`, and it leaves a variable that
+setting must be written `@name = …`, and it leaves a variable that
 already holds something as it is.
 
 ### What a variable keeps

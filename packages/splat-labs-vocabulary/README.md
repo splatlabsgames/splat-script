@@ -8,7 +8,7 @@ script is written. A _vocabulary_ tells it what one game's scripts can say:
 who can have a script, the words they can use, and what they can ask about.
 This package is the vocabulary of the Splat Labs games, the Platformer and
 the Adventure: about 280 words, from `chase the {Hero}` to
-`my weather is raining`.
+`my weather = raining`.
 
 Use it to read, check, format and color a Splat Labs script outside the
 game: in an editor extension, a linter, or a tool of your own.
@@ -45,7 +45,8 @@ const script = `when I see the {Hero}
 say "Stop right there!"
 chase the {Hero}
 wait 2 seconds
-jump left 30 blocks`;
+jump left 30 blocks
+end`;
 
 const read = splat.parse(script, { owner: enemy });
 
@@ -78,7 +79,7 @@ poses its art has, the parts of its boss, the kind of object it is).
 
 ```ts
 const villager = splatLabsOwner(ADVENTURE_VILLAGER);
-const greeting = 'when the {Hero} talks to me\n  say "Hello!"';
+const greeting = 'when the {Hero} talks to me\n  say "Hello!"\nend';
 
 const forVillager = splat.parse(greeting, { owner: villager }).problems;
 // []
@@ -91,7 +92,7 @@ const boxer = splatLabsOwner({
   character: "enemy",
   poses: ["windup"],
 });
-const boxerNotes = splat.parse('when I start\n  my pose is "windup"', {
+const boxerNotes = splat.parse('when I start\n  my pose = "windup"\nend', {
   owner: boxer,
 }).problems; // []
 ```

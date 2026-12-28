@@ -15,6 +15,7 @@ export type {
   ScriptStageTurn,
 } from "./stage";
 export {
+  ScriptStateUpgradeError,
   newScriptVariables,
   scriptHearing,
   scriptToldStatus,
@@ -63,7 +64,11 @@ export type {
   ScriptWorld,
 } from "./types";
 
-export { hashText, scriptInstructionLine } from "./program";
+export {
+  SCRIPT_COMPILER_VERSION,
+  hashText,
+  scriptInstructionLine,
+} from "./program";
 export type {
   ScriptCheckPart,
   ScriptInstruction,

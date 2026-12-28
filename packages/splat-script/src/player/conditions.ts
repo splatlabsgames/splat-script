@@ -5,6 +5,7 @@
  */
 import {
   scriptCoreCheck,
+  scriptConditionValue,
   type ScriptCheckMarks,
   type ScriptCondition,
   type ScriptConditionAtom,
@@ -142,9 +143,7 @@ export function conditionHolds(
 ): boolean {
   const holds = (atom: ScriptConditionAtom, part: number) =>
     atomHolds(turn, atom, part, run) !== (atom.not === true);
-  return condition.join === "and"
-    ? condition.atoms.every(holds)
-    : condition.atoms.some(holds);
+  return scriptConditionValue(condition, holds);
 }
 
 const quoted = (value: ScriptValue) =>

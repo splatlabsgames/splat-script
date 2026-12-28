@@ -106,7 +106,7 @@ test("each owner is offered its own words", () => {
     scriptWordsFor(splat, splatLabsOwner(owner)).map((word) => word.id);
   assert.ok(offered(ADVENTURE_VILLAGER).includes("say"));
   assert.ok(!offered(ADVENTURE_LEVEL).includes("chase"));
-  // "my pose is …" only for art that has poses.
+  // "my pose = …" only for art that has poses.
   assert.ok(!offered(PLATFORMER_ENEMY).includes("my_pose"));
   assert.ok(
     offered({ ...PLATFORMER_ENEMY, poses: ["windup"] }).includes("my_pose"),
@@ -145,10 +145,10 @@ test("a weather's name needs no quotes, and an everyday word names one", () => {
   assert.equal(scriptWeatherByName("Wind & Snow"), "wind_snow");
   assert.equal(scriptWeatherByName("raining"), "drizzle");
   assert.equal(scriptWeatherByName("banana"), undefined);
-  const { call, problems } = read("my weather is raining", ADVENTURE_LEVEL);
+  const { call, problems } = read("my weather = raining", ADVENTURE_LEVEL);
   assert.deepEqual(problems, []);
   assert.equal(call?.word, "level_weather");
-  const wrong = read("my weather is banana", ADVENTURE_LEVEL);
+  const wrong = read("my weather = banana", ADVENTURE_LEVEL);
   assert.equal(wrong.problems[0].code, "splat-labs/weather-unknown");
 });
 
@@ -166,23 +166,25 @@ test("Format puts a blank line after a step that takes its time", () => {
   const source = `when I start
   say "Hi!"
   jump
-  my column is 4
-  my row is 2
+  my column = 4
+  my row = 2
   wait 1 second
   I burrow over 1 second and go
-  say "Bye!"`;
+  say "Bye!"
+end`;
   const formatted = `when I start
   say "Hi!"
   jump
 
-  my column is 4
-  my row is 2
+  my column = 4
+  my row = 2
 
   wait 1 second
 
   I burrow over 1 second and go
 
-  say "Bye!"`;
+  say "Bye!"
+end`;
   const owner = splatLabsOwner(PLATFORMER_ENEMY);
   assert.equal(formatScript(splat, source, owner), formatted);
   assert.equal(formatScript(data, source, owner), formatted);
@@ -196,11 +198,11 @@ test("the colors know the games' checks, units and properties from data", () => 
   for (const line of [
     "near the {Door} and locked",
     `offer "Health egg" to {Hero} for 10 coins`,
-    `@apples is the number of "Sack of apples" in the {Hero}'s bag`,
-    "@far is my distance to the hero + my health",
-    "if the number of {Ghosts} is over 3",
+    `@apples = the number of "Sack of apples" in the {Hero}'s bag`,
+    "@far = my distance to the hero + my health",
+    "if the number of {Ghosts} > 3",
     "{Game} give 5 coins to the {Hero}",
-    "@coins starts at 10",
+    "@coins = 10",
     "chase the hero",
   ])
     assert.deepEqual(
@@ -223,10 +225,9 @@ test("the colors know the games' checks, units and properties from data", () => 
     "{Game}=id",
     "give=step",
   ]);
-  assert.deepEqual(runs("@coins starts at 10"), [
+  assert.deepEqual(runs("@coins = 10"), [
     "@coins=variable",
-    "starts=set",
-    "at=set",
+    "==set",
     "10=number",
   ]);
 });
@@ -244,12 +245,12 @@ test("a block's numbers and names are told apart by the slots' data", () => {
   };
   // How far (within the jump's own limits), then how high: both in
   // blocks, told apart by "up".
-  assert.deepEqual(slots("jump left 3 blocks up 2 blocks"), [
+  assert.deepEqual(slots("jump left 3 blocks, up 2 blocks"), [
     { min: 0.5, max: 12, step: 1 },
     { min: 0.5, max: 6, step: 1 },
   ]);
   // A number with no unit, on a word that turns, is degrees.
-  assert.deepEqual(slots("my angle is 90"), [{ min: -180, max: 180, step: 1 }]);
+  assert.deepEqual(slots("my angle = 90"), [{ min: -180, max: 180, step: 1 }]);
   const [gift] = scriptToBlocks(
     data,
     '{Game} give "Health egg" to the {Hero}',

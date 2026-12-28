@@ -28,6 +28,8 @@ import { specGrammar } from "./support/spec-tables";
 const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
 
 /** What the parser says of a script the grammar must not allow. */
+// Legacy spellings remain in the corpus only as rejection cases. Current
+// positive fixtures were converted with execution-tree equivalence checks.
 const WRONG_SHAPE = new Set([
   "end.nothing-to-close",
   "else.no-if",
@@ -41,6 +43,10 @@ const WRONG_SHAPE = new Set([
   "check.empty",
   "check.and-or",
   "check.missing-part",
+  "strict.block.end",
+  "strict.end.stray",
+  "strict.end.label",
+  "strict.else.stray",
 ]);
 
 const pages = specPages(SPEC);
@@ -68,7 +74,7 @@ for (const [file, page] of pages)
     if (skipsGrammar) continue;
     test(`${at} fits the grammar if it reads`, () => {
       for (const { source } of scripts) {
-        const { problems } = village.parse(source, {
+        const { problems } = village.parseStrict(source, {
           owner: SPEC_OWNERS[owner as SpecOwner],
           ids: SPEC_IDS,
         });
@@ -85,9 +91,9 @@ test("the grammar says what the parser says of the tests' scripts", () => {
   let refused = 0;
   for (const source of scriptsRead) {
     const parsed = [
-      village.parse(source, { owner: SPEC_OWNERS.person }),
-      village.parse(source, { owner: SPEC_OWNERS.village }),
-      arena.parse(source, { owner: FLAT_GUARD }),
+      village.parseStrict(source, { owner: SPEC_OWNERS.person }),
+      village.parseStrict(source, { owner: SPEC_OWNERS.village }),
+      arena.parseStrict(source, { owner: FLAT_GUARD }),
     ];
     const allowed = allows(source);
     if (

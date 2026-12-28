@@ -315,7 +315,10 @@ export function foldScriptMath(
         : after.type === "number"
           ? "-"
           : "(";
-    if (token?.type === "word")
+    if (
+      token?.type === "word" &&
+      !["yes", "no", "nothing"].includes(token.value)
+    )
       throw new MathFault(after.start, token.end, "math.function-in-math", {
         sign: shown === "(" ? "+" : shown,
       });
@@ -384,9 +387,57 @@ export function foldScriptMath(
     while (at < raw.length) {
       const token = raw[at];
       if (token.type === "symbol") {
-        if (token.value === ",") at += 1;
-        else if (token.value === "(") fold();
-        else if (token.value === "-") {
+        if (token.value === ",") {
+          out.push({
+            type: "word",
+            value: ",",
+            line: token.line,
+            start: token.start,
+            end: token.end,
+          });
+          at += 1;
+        } else if (token.value === "(") {
+          let nesting = 1;
+          let end = at + 1;
+          for (; end < raw.length && nesting > 0; end += 1) {
+            if (isSign(raw[end], "(")) nesting += 1;
+            else if (isSign(raw[end], ")")) nesting -= 1;
+          }
+          const inner = raw.slice(at + 1, end - 1);
+          const condition = inner.some(
+            (part) =>
+              part.type === "word" &&
+              !part.binding &&
+              ["is", "equals", "and", "or", "not"].includes(part.value),
+          );
+          if (nesting === 0 && condition) {
+            if (outside >= SCRIPT_MATH_MAX_DEPTH)
+              throw new MathFault(
+                token.start,
+                raw[end - 1].end,
+                "math.too-deep",
+                { max: SCRIPT_MATH_MAX_DEPTH },
+              );
+            const tokens = foldScriptMath(
+              inner,
+              problems,
+              shared,
+              outside + 1,
+              say,
+            );
+            if (tokens.some((part) => part.type === "broken"))
+              throw new MathFault(token.start, raw[end - 1].end, "");
+            out.push({
+              type: "group",
+              condition: true,
+              tokens,
+              line: token.line,
+              start: token.start,
+              end: raw[end - 1].end,
+            });
+            at = end;
+          } else fold();
+        } else if (token.value === "-") {
           // A "-" on its own, with no value after it, was always skipped.
           if (startsValue(at + 1)) fold();
           else at += 1;

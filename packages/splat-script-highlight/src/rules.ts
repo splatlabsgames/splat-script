@@ -82,13 +82,12 @@ type GameWords = {
   commands: Map<string, ColoredRole>;
   /** What an "I …" command goes on with: the "am" of "I am invisible". */
   i: Map<string, ColoredRole>;
-  /** What a setting is of: the "launch speed" of "my launch speed is". */
+  /** What a setting is of: the "launch speed" of "my launch speed =". */
   settings: Map<string, ColoredRole>;
 };
 
 /** A setting's line, up to its name: "my ", "level ", "{Game} ". */
-const SETTING =
-  /^(my |level |\{[^{}]+\} )([a-z][a-z' -]*?) (?:is|are)(?![\w'-])/i;
+const SETTING = /^(my |level |\{[^{}]+\} )([a-z][a-z' -]*?) =(?!=)/i;
 
 /** The words of the language and the game, by what Splat Script reads them as. */
 function gameWords(vocabulary: Vocabulary): GameWords {
@@ -187,7 +186,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
   return {
     lines: [
       {
-        // A check, like the ones after "if": "when @coins is over 3".
+        // A check, like the ones after "if": "when @coins > 3".
         starts: [[`when(?=${SPACE}(?:shared${SPACE})?@)`, "event"]],
         rest: "event",
         inside: checks,
@@ -204,9 +203,9 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
       }),
       line(["else if", "if"], "block", { rest: "block", inside: checks }),
       line(["else"], "block"),
-      // An end can say what it ends: "end repeat".
+      // Every block closes with one bare end.
       {
-        starts: [[`end(?:${SPACE}(?:repeat|when|if|learn))?\\b`, "block"]],
+        starts: [["end\\b", "block"]],
         inside: ["values"],
       },
       line(["log", "debug"], "log", { inside: checks }),
@@ -233,6 +232,8 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         [["#.*", "comment"]],
         [['"(?:\\\\.|[^"\\\\\\n])*"?', "text"]],
         [[`${ID}(?:'s)?`, "id"]],
+        [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
+        [["(?<![!<>=])=(?![!<>=])", "set"]],
         [["\\bshared", "remember"], [SPACE], ["@[a-z0-9_]+", "variable"]],
         [["@[a-z0-9_]+", "variable"]],
         [
@@ -270,28 +271,15 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         [["(?<=,[ \\t])(?:up|down)\\b", "option"]],
       ],
       checks: [
-        word("compare", "is", "are", "not", "equals"),
-        word(
-          "comparison",
-          "at least",
-          "at most",
-          "under",
-          "over",
-          "below",
-          "above",
-          "less than",
-          "more than",
-          "fewer than",
-          "greater than",
-        ),
-        [["[<>]=?|[≤≥]", "comparison"]],
+        // Registered game predicates still use words: "{Door} is open".
+        word("compare", "is", "are", "not"),
         word("join", "and", "or"),
       ],
       counting: [word("loop", "for", "from", "to", "by", "in")],
       setting: [
         ...byRole(words.settings).map(([role, names]): WordRule => [
           [
-            `(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))${anyOf(names)}(?=${SPACE}(?:is|are|=)\\b)`,
+            `(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))${anyOf(names)}(?=[ \\t]*=(?!=))`,
             role,
           ],
         ]),
@@ -299,22 +287,12 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         ...(choices.length
           ? [
               [
-                [`${WORD_START}(?:is|are|=)`, "set"],
+                ["(?<![!<>=])=(?![!<>=])", "set"],
                 [SPACE],
                 [anyOf(choices), "number"],
               ] satisfies WordRule,
             ]
           : []),
-        word(
-          "set",
-          "is",
-          "are",
-          "=",
-          "goes up by",
-          "goes down by",
-          "starts at",
-        ),
-        word("number", "goes up", "goes down"),
       ],
       properties: [word("property", ...properties)],
     },

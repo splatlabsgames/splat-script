@@ -39,7 +39,7 @@ test("a game with no words of its own still has the language's", () => {
   // With no way of telling owners apart, every word is everyone's.
   assert.deepEqual(
     ids(scriptWordsFor(plain, { traits: {} })),
-    ids(SCRIPT_CORE_WORD_LIST),
+    ids(SCRIPT_CORE_WORD_LIST.filter((word) => !word.unlisted)),
   );
 });
 

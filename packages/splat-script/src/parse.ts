@@ -4,7 +4,7 @@
  * reported and left out, and the rest still works.
  *
  *   script     = { setup-line | rule | function | blank }
- *   rule       = event-line { statement } [ "end" ]
+ *   rule       = event-line { statement } "end"
  *   function   = "learn" ["to"] name ["with" @values] { statement } "end"
  *   statement  = repeat | if | "stop repeating" | phrase-line
  *   repeat     = "repeat" (N | @variable) ["times"] { statement } "end"
@@ -16,7 +16,7 @@
  *                [ "else" { statement } ] "end"
  *
  * A rule starts at a line beginning "when", "every" or "after", and runs
- * to the next one (or an "end" of its own, which it doesn't need). A line
+ * through its matching bare "end". An incomplete block is an error. A line
  * outside any rule sets the script's owner up: it runs when the owner
  * starts, before its rules. Each line's phrase ("run away 3 blocks") is
  * read against the game's words (phrases.ts).
@@ -61,6 +61,7 @@ import type {
 } from "./reading";
 import { redLines, runsDespiteRed, withoutRedLines } from "./red-lines";
 import { retiredWordProblems } from "./retired";
+import { strictSyntaxProblems } from "./strict-validation";
 import { readScriptTree } from "./tree";
 import { scriptOwnVariableTypes, scriptTypeProblems } from "./type-check";
 import type { ScriptOwner } from "./words";
@@ -76,7 +77,7 @@ export function scriptOwnVariables(
 ): ScriptOwnVariable[] {
   const found = new Map<string, ScriptOwnVariable>();
   for (const match of source.matchAll(
-    /^[ \t]*(?:log[ \t]+)?(secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]+is\b/gim,
+    /^[ \t]*(?:log[ \t]+)?(secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]*=(?!=)/gim,
   )) {
     const name = match[2]!.toLowerCase();
     if (!found.has(name))
@@ -134,8 +135,8 @@ export function scriptTriggerIndex(
       if (!send) continue;
       const key = scriptTriggerKey(send[1]!);
       const rest = send[2]!.replace(/#.*$/, "");
-      const names = [...rest.matchAll(/@([a-z0-9_]+)\s+is\b/gi)].map((match) =>
-        match[1]!.toLowerCase(),
+      const names = [...rest.matchAll(/@([a-z0-9_]+)\s*=(?!=)/gi)].map(
+        (match) => match[1]!.toLowerCase(),
       );
       const before = sent.get(key);
       if (/\bwith\b/i.test(rest) && names.length === 0) sent.set(key, null);
@@ -157,6 +158,55 @@ export function parseScript(
   context: ScriptReadContext = {},
 ): ParsedScript {
   try {
+    // Check the bounded input before tokenizing it or walking its blocks.
+    const tooManyCharacters = source.length > splat.limits.characters;
+    const tooManyLines =
+      !tooManyCharacters &&
+      source.split(/\r\n?|\n/).length > splat.limits.lines;
+    if (tooManyCharacters || tooManyLines) {
+      const code = tooManyCharacters
+        ? "lex.too-many-letters"
+        : "lex.too-many-lines";
+      const max = tooManyCharacters
+        ? splat.limits.characters
+        : splat.limits.lines;
+      return {
+        setup: [],
+        rules: [],
+        words: [],
+        sharedWords: [],
+        problems: [
+          {
+            line: 1,
+            start: 0,
+            end: 1,
+            severity: "error",
+            code,
+            message: splat.message(code, { max }),
+          },
+        ],
+      };
+    }
+    const strictProblems = strictSyntaxProblems(source);
+    if (strictProblems.length) {
+      const suggestions = new Map(
+        retiredWordProblems(splat, source.split(/\r\n?|\n/), owner)
+          .filter((problem) => problem.suggestion)
+          .map((problem) => [problem.line, problem.suggestion!]),
+      );
+      return {
+        setup: [],
+        rules: [],
+        problems: strictProblems.map((problem) => ({
+          ...problem,
+          ...(suggestions.has(problem.line)
+            ? { suggestion: suggestions.get(problem.line) }
+            : {}),
+        })),
+        words: [],
+        sharedWords: [],
+      };
+    }
     return readScript(splat, source, owner, context);
   } catch {
     return {

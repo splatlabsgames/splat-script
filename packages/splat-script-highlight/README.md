@@ -26,7 +26,7 @@ import splatscript from "@splatlabsgames/splat-script-highlight/highlightjs";
 
 hljs.registerLanguage("splatscript", splatscript);
 
-const { value } = hljs.highlight("when I start\n  patrol", {
+const { value } = hljs.highlight("when I start\n  patrol\nend", {
   language: "splatscript",
 });
 // <span class="hljs-keyword event_">when …
@@ -48,7 +48,8 @@ Without a build step, in a page:
 </script>
 
 <pre><code class="language-splatscript">when I start
-  patrol</code></pre>
+  patrol
+end</code></pre>
 ```
 
 Always name the language, as `class="language-splatscript"` does. A script reads
@@ -64,7 +65,7 @@ const shiki = await createHighlighter({
   langs: [splatscriptGrammar],
   themes: ["github-dark"],
 });
-const html = shiki.codeToHtml("when I start\n  patrol", {
+const html = shiki.codeToHtml("when I start\n  patrol\nend", {
   lang: "splatscript",
   theme: "github-dark",
 });

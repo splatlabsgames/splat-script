@@ -141,7 +141,7 @@ function transformHint({
   const angle = (value: number, code = "splat-labs/transform-angle") => {
     // -180 to 180: 270 is -90, and 180 stays 180.
     const turned = ((Math.round(value) % 360) + 360) % 360;
-    return hint(code, `my angle is ${turned > 180 ? turned - 360 : turned}`);
+    return hint(code, `my angle = ${turned > 180 ? turned - 360 : turned}`);
   };
   // "my tilt" is how far the platform under me has tipped: read, not set.
   if (my === "tilt")
@@ -173,7 +173,7 @@ function transformHint({
     const { min, max } = SCRIPT_SIZE_LIMITS;
     return hint(
       "splat-labs/transform-size",
-      `my size is ${Math.min(max, Math.max(min, Math.round(percent)))}%`,
+      `my size = ${Math.min(max, Math.max(min, Math.round(percent)))}%`,
     );
   }
   if (
@@ -329,7 +329,7 @@ export const SPLAT_LABS_PHRASE_HOOKS: PhraseHooks = {
       return word.id === "my_direction"
         ? {
             code: "splat-labs/platformer-face",
-            suggestion: "my direction is left",
+            suggestion: "my direction = left",
           }
         : {
             code: "splat-labs/platformer-walk",

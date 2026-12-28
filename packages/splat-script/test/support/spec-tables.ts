@@ -142,13 +142,13 @@ const READ_ITSELF: Readonly<Record<string, readonly string[]>> = {
   becomes_true: ["when check"],
   log_value: ["log value"],
   test: ["test if check", "test {text} if check"],
-  set_whether: ["{variable} is whether check"],
+  set_whether: ["{variable} = whether check"],
 };
 
 function wordsTable(): string {
   return table(
     ["Name", "Written", "Kind", "Example"],
-    SCRIPT_CORE_WORD_LIST.map((word) => [
+    SCRIPT_CORE_WORD_LIST.filter((word) => !word.unlisted).map((word) => [
       code(word.id),
       orList(word.patterns.length ? word.patterns : READ_ITSELF[word.id]!),
       KINDS[word.kind],
@@ -322,6 +322,7 @@ export function specSeverities(
 /** What a code's first part is about, in the order they are listed. */
 const PARTS: Readonly<Record<string, string>> = {
   lex: "Reading the text",
+  strict: "Canonical syntax and block structure",
   phrase: "Matching a line to a word",
   word: "Whose word it is",
   arg: "Names a word takes",

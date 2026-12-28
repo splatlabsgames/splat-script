@@ -315,6 +315,10 @@ export abstract class TellReader extends CallReader {
       const command: ScriptTell["command"] = step
         ? { word: step.word, args: step.args }
         : undefined;
+      if (bare && !command) {
+        this.error(line, this.say("call.needs-with"));
+        return null;
+      }
       if (!("name" in named) && !command) {
         this.error(
           line,

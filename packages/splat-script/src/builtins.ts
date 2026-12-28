@@ -88,7 +88,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "day", "of", "the", "week"],
     values: "none",
     type: "number",
-    example: "@day is the day of the week",
+    example: "@day = the day of the week",
     help: "Today's day of the week, as a number: 1 is Monday and 7 is Sunday.",
   },
   {
@@ -96,7 +96,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "date"],
     values: "none",
     type: "words",
-    example: "@today is the date",
+    example: "@today = the date",
     help: "Today's date, in words, like “16 November 2026”.",
   },
   {
@@ -104,7 +104,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "day"],
     values: "none",
     type: "number",
-    example: "@day is the day",
+    example: "@day = the day",
     help: "Today's day of the month, from 1 to 31.",
   },
   {
@@ -112,7 +112,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "month"],
     values: "none",
     type: "number",
-    example: "@month is the month",
+    example: "@month = the month",
     help: "This month, as a number: 1 is January and 12 is December.",
   },
   {
@@ -120,7 +120,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "year"],
     values: "none",
     type: "number",
-    example: "@year is the year",
+    example: "@year = the year",
     help: "This year, like 2026.",
   },
   {
@@ -128,21 +128,21 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "hour"],
     values: "none",
     type: "number",
-    example: "@hour is the hour",
+    example: "@hour = the hour",
     help: "The hour of the day, from 0 (midnight) to 23 (11 at night).",
   },
   {
     id: "random_one",
     words: ["a", "random", "one", "of"],
     values: "list",
-    example: '@word is a random one of "foo", "bar" and "baz"',
+    example: '@word = a random one of "foo", "bar", "baz"',
     help: "Pick one of the values at random, one of a list, like @jokes, or one of a family, like {Ghosts}. Every player in an online game gets the same one.",
   },
   {
     id: "item",
     words: ["item"],
     values: "of_list",
-    example: "@month is item 2 of @months",
+    example: "@month = item 2 of @months",
     help: "The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.",
   },
   {
@@ -150,7 +150,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["replace"],
     values: "replace",
     type: "words",
-    example: '@x is replace "hello" with "goodbye" in "Hello everyone"',
+    example: '@x = replace "hello" with "goodbye" in "Hello everyone"',
     help: "Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.",
   },
   {
@@ -158,7 +158,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "number", "of", "letters", "in"],
     values: "one",
     type: "number",
-    example: '@length is the number of letters in "Hello"',
+    example: '@length = the number of letters in "Hello"',
     help: "How many letters some words have, spaces too.",
   },
   {
@@ -170,7 +170,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "number", "of"],
     values: "one_variable",
     type: "number",
-    example: "@size is the number of @months",
+    example: "@size = the number of @months",
     help: "How many values a list has. Nothing has 0.",
   },
   {
@@ -178,7 +178,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "bigger", "of"],
     values: "two_or_more",
     type: "number",
-    example: "@best is the bigger of @score, @best",
+    example: "@best = the bigger of @score, @best",
     help: "The biggest of two or more numbers.",
   },
   {
@@ -186,7 +186,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "smaller", "of"],
     values: "two_or_more",
     type: "number",
-    example: "@least is the smaller of @a, @b",
+    example: "@least = the smaller of @a, @b",
     help: "The smallest of two or more numbers.",
   },
   {
@@ -194,7 +194,7 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     words: ["the", "remainder", "of"],
     values: "divide",
     type: "number",
-    example: "@left is the remainder of @count / 3",
+    example: "@left = the remainder of @count / 3",
     help: "What's left over when one number is divided by another: the remainder of 7 / 3 is 1.",
   },
 ];
@@ -210,7 +210,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["upper", "case"],
     values: "one",
     type: "words",
-    example: '@x is "hello" then upper case',
+    example: '@x = "hello" then upper case',
     help: "Every letter a capital: “HELLO”.",
   },
   {
@@ -218,7 +218,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["lower", "case"],
     values: "one",
     type: "words",
-    example: '@x is "HELLO" then lower case',
+    example: '@x = "HELLO" then lower case',
     help: "Every letter small: “hello”.",
   },
   {
@@ -226,7 +226,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["capitalize"],
     values: "one",
     type: "words",
-    example: '@x is "hELLO world" then capitalize',
+    example: '@x = "hELLO world" then capitalize',
     help: "A capital at the start of each word, and the rest small: “Hello World”.",
   },
   {
@@ -234,7 +234,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["reverse"],
     values: "one",
     type: "words",
-    example: '@x is "hello" then reverse',
+    example: '@x = "hello" then reverse',
     help: "The letters back to front: “olleh”.",
   },
   {
@@ -242,7 +242,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["rounded"],
     values: "one",
     type: "number",
-    example: "@x is 7 / 2 then rounded",
+    example: "@x = 7 / 2 then rounded",
     help: "The nearest whole number: 3.5 is 4, and 3.4 is 3.",
   },
   {
@@ -250,7 +250,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["rounded", "up"],
     values: "one",
     type: "number",
-    example: "@x is 7 / 2 then rounded up",
+    example: "@x = 7 / 2 then rounded up",
     help: "The whole number at or above it: 3.1 is 4.",
   },
   {
@@ -258,7 +258,7 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
     words: ["rounded", "down"],
     values: "one",
     type: "number",
-    example: "@x is 7 / 2 then rounded down",
+    example: "@x = 7 / 2 then rounded down",
     help: "The whole number at or below it: 3.9 is 3.",
   },
 ];
@@ -440,12 +440,12 @@ export function readScriptBuiltin(
    * Values parted by commas, with "and" allowed before the last one
    * ("3, 9 and 4"), as kids write a list.
    */
-  const listed = (from: readonly PhraseToken[]) =>
-    values(
-      from.length >= 3 && isWord(from[from.length - 2], "and")
-        ? [...from.slice(0, -2), from[from.length - 1]]
-        : from,
-    );
+  const listed = (from: readonly PhraseToken[]) => {
+    if (from.length === 0 || from.length % 2 === 0) return undefined;
+    if (from.some((token, index) => index % 2 === 1 && !isWord(token, ",")))
+      return undefined;
+    return values(from.filter((_, index) => index % 2 === 0));
+  };
   switch (word.values) {
     case "none":
       return rest.length === 0

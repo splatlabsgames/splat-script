@@ -4,7 +4,8 @@
  * the ones that were already going (the specification's "Running").
  */
 import { conditionHolds, explainCondition } from "./conditions";
-import type { ScriptProgram } from "./program";
+import { SCRIPT_COMPILER_VERSION, type ScriptProgram } from "./program";
+import { ScriptStateUpgradeError } from "./state";
 import { stillDoing } from "./steps";
 import { scriptLogDuration } from "./reports";
 import { checkRun, resumePaused, startHeard, startTold } from "./rules";
@@ -28,6 +29,12 @@ export function runTurn(
   previous: ScriptState | undefined,
   world: ScriptWorld,
 ): { state: ScriptState; notes: ScriptNotesOf<ScriptGame> } {
+  if (
+    previous &&
+    previous.program !== -1 &&
+    previous.compilerVersion !== SCRIPT_COMPILER_VERSION
+  )
+    throw new ScriptStateUpgradeError(previous.compilerVersion);
   const notes = parts.game.notes?.(world) ?? {};
   const fresh = previous === undefined || previous.program !== program.key;
   if (!fresh && isQuiet(parts, program, previous, world))
@@ -78,6 +85,7 @@ export function beginState(
     fired: [],
     ...parts.game.begin?.(world, program),
     program: program.key,
+    compilerVersion: SCRIPT_COMPILER_VERSION,
     startTick: world.tick,
     every: [],
   };

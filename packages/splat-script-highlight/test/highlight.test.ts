@@ -113,8 +113,8 @@ test("each kind of line and value has its role", () => {
     ["# The guard", "comment"],
     ["when I start", "event"],
     ["I start", "who"],
-    ["@count is 0", "variable"],
-    ["is 0", "set"],
+    ["@count = 0", "variable"],
+    ["= 0", "set"],
     ["@score = 0", "variable"],
     ["= 0", "set"],
     ["2 blocks slowly", "number"],
@@ -125,7 +125,7 @@ test("each kind of line and value has its role", () => {
     ["if my health", "block"],
     ["my health", "who"],
     ["health", "property"],
-    ["under 50", "comparison"],
+    ["< 50", "comparison"],
     [">= 3", "comparison"],
     ["and @count", "join"],
     ["say", "step"],
@@ -143,16 +143,16 @@ test("each kind of line and value has its role", () => {
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });
 
-test("a line that ends in a comma carries on over the next", () => {
+test("a comma never changes the next line into a continuation", () => {
   const script = 'patrol "a",\n  if then\nwhen I start';
   for (const paint of [byHighlightjs, byShiki])
     for (const ending of [script, script.replace(/\n/g, "\r\n")]) {
       const [, second, third] = paint(ending);
-      assert.equal(second![2], "mode");
+      assert.equal(second![2], "block");
       assert.equal(third![0], "event");
     }
   // An empty line ends it. (Shiki doesn't show a grammar its empty lines.)
-  assert.equal(byHighlightjs("patrol,\n\nif @a is 1")[2]![0], "block");
+  assert.equal(byHighlightjs("patrol,\n\nif @a == 1")[2]![0], "block");
 });
 
 test("a quote left open ends with its line", () => {
@@ -190,7 +190,7 @@ test("another game's words get their colors, and Splat Labs' don't", () => {
 
 test("a game with no words of its own still colors the language", () => {
   const none = defineVocabulary({ name: "none" });
-  const script = "when I start\n  @a is 1 # note\nstep";
+  const script = "when I start\n  @a = 1 # note\nstep";
   const painted = highlightjsPainter(highlightjsLanguage(none))(script);
   assert.deepEqual(shikiPainter(shikiLanguage(none))(script), painted);
   assert.equal(painted[0]![0], "event");
@@ -229,4 +229,24 @@ test("a long script is quick to color", () => {
   byHighlightjs(long);
   const took = performance.now() - start;
   assert.ok(took < 2000, `${Math.round(took)} ms`);
+});
+
+test("symbolic comparison and binding operators agree in both highlighters", () => {
+  for (const paint of [byHighlightjs, byShiki]) {
+    for (const operator of ["==", "!=", "<", "<=", ">", ">="]) {
+      const source = `if 2 ${operator} @count`;
+      const roles = paint(source)[0]!;
+      const start = source.indexOf(operator);
+      assert.deepEqual(
+        roles.slice(start, start + operator.length),
+        Array(operator.length).fill("comparison"),
+      );
+    }
+    const source = 'trigger "alarm" with @count = 3, @name = "is under 5"';
+    const roles = paint(source)[0]!;
+    for (const match of source.matchAll(/=/g))
+      assert.equal(roles[match.index], "set");
+    assert.equal(roles[source.indexOf("is under")], "text");
+    assert.notEqual(paint("if @count === 3")[0]![10], "comparison");
+  }
 });

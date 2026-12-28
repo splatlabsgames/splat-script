@@ -25,6 +25,7 @@ import { type ScriptCondition, scriptCoreCheck } from "./conditions";
 import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "./ids";
 import type { SplatScript } from "./language";
 import {
+  commentStart,
   readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
@@ -1176,17 +1177,16 @@ export function scriptOwnVariableTypes(
 ): { name: string; type?: ScriptType }[] {
   const found = new Map<string, ScriptType | undefined>();
   for (const match of source.matchAll(
-    /^[ \t]*(?:log[ \t]+)?(?:secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]+is[ \t]+(.*)$/gim,
+    /^[ \t]*(?:log[ \t]+)?(?:secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]*=(?!=)[ \t]*(.*)$/gim,
   )) {
     const name = match[1]!.toLowerCase();
     if (found.has(name)) continue;
-    const written = match[2]!.replace(/#.*$/, "").trim();
-    // A list written out: "Jan", "Feb" and "Mar"; 1, 2 and 3.
+    const value = match[2]!;
+    const comment = commentStart(value);
+    const written = (comment < 0 ? value : value.slice(0, comment)).trim();
+    // A list written out: "Jan", "Feb", "Mar"; 1, 2, 3.
     const listOf = (one: string) =>
-      new RegExp(
-        `^${one}(\\s*,\\s*${one})*(\\s*,?\\s+and\\s+|\\s*,\\s*)${one}$`,
-        "i",
-      );
+      new RegExp(`^${one}(\\s*,\\s*${one})+$`, "i");
     // An empty list that says its kind: "a list of words".
     const emptyOf = /^(?:a|an\s+empty)\s+list\s+of\s+([a-z]+)$/i.exec(
       written,

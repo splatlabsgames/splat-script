@@ -4,8 +4,10 @@
  * has one of its own: "isn't" and "hasn't", where "not" now goes in
  * front of the check.
  */
+import { readScriptCondition } from "./conditions";
+import { groupLines } from "./lines";
 import type { SplatScript } from "./language";
-import { commentStart, scriptQuotedParts } from "./lexer";
+import { commentStart, lexScript, scriptQuotedParts } from "./lexer";
 import { type ScriptProblem, scriptSaid } from "./problems";
 import { type OwnerTest, type ScriptOwner, scriptOwnerIs } from "./words";
 
@@ -98,7 +100,7 @@ export function retiredWordProblems(
     if (!match) return;
     const start = match.index;
     const end = start + match[0].length;
-    const verb = match[1]!.toLowerCase();
+    let verb = match[1]!.toLowerCase();
     const at = checkStart(plain, start);
     const said = scriptSaid(splat, "retired.not-in-front", {
       old: code.slice(start, end),
@@ -113,6 +115,40 @@ export function retiredWordProblems(
       });
       return;
     }
+    // Value equality uses a symbol; registered predicates keep their verb.
+    const left = lexScript(splat, code.slice(at, start))
+      .tokens.slice()
+      .reverse()
+      .find(
+        (token) => token.type !== "newline" && token.type !== "end-of-script",
+      );
+    // Some game properties (for example an entity's health) are read by
+    // condition hooks rather than folded into one value token by the lexer.
+    const equality = "if " + code.slice(at, start) + "==" + code.slice(end);
+    const equalityLexed = lexScript(splat, equality);
+    const equalityTokens =
+      groupLines(
+        splat,
+        equalityLexed.tokens,
+        equalityLexed.lines,
+      )[0]?.tokens.slice(1) ?? [];
+    const readsAsEquality =
+      owner &&
+      readScriptCondition(
+        splat,
+        equalityTokens,
+        { text: equality, start: 0, end: equality.length, number: index + 1 },
+        owner,
+        [],
+      ) !== null;
+    if (
+      verb === "is" &&
+      left &&
+      (["variable", "math", "number", "text"].includes(left.type) ||
+        readsAsEquality) &&
+      !/^\s+(?:in|empty)\b/i.test(code.slice(end))
+    )
+      verb = "==";
     // Already "not … isn't": the two cancel out.
     const doubled = /^not\s+/i.exec(code.slice(at));
     const lead = doubled

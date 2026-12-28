@@ -58,9 +58,8 @@ export function toShiki(rules: HighlightRules): ShikiLanguage {
       ...rules.lines.map(({ starts, rest, inside }) => ({
         begin: `(?i)^[ \\t]*${pattern(starts)}`,
         beginCaptures: captures(starts),
-        // A line that ends in a comma carries on over the next. These
-        // grammars see the line break too, which isn't an end of its own.
-        end: "(?<![,\\n])$",
+        // A comma separates values on this line; it does not continue a setting.
+        end: "$",
         ...(rest ? { contentName: scope(rest) } : {}),
         patterns: include(inside),
       })),

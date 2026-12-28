@@ -301,6 +301,10 @@ export type ScriptMode = { word: string; [slot: string]: unknown };
 export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   /** The script it's running (its `ScriptProgram.key`). */
   program: number;
+  /** Missing in older saves. Only an explicit migration may upgrade it. */
+  compilerVersion?: number;
+  /** Original identity retained by explicit migration for rolls and trigger senders. */
+  programIdentity?: number;
   startTick: number;
   /** The mode it's in, for the game to act on. Absent: none yet. */
   mode?: ScriptMode;

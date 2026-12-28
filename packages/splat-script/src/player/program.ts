@@ -17,7 +17,7 @@ import type {
   ScriptStatement,
 } from "../ast";
 import { type ScriptBuiltinId, scriptBuiltinOf } from "../builtins";
-import type { ScriptCondition } from "../conditions";
+import type { ScriptCondition, ScriptConditionExpression } from "../conditions";
 import { scriptIdKey, scriptThingKey } from "../ids";
 import type { SplatScript } from "../language";
 import { scriptOwnVariables } from "../parse";
@@ -141,6 +141,9 @@ export type ScriptInstruction =
       all?: true;
       log?: string;
     };
+
+/** Increment when saved instruction positions or continuation formats change. */
+export const SCRIPT_COMPILER_VERSION = 2 as const;
 
 /** A script made ready to run (see ScriptPlayer.program). */
 export type ScriptProgram = {
@@ -312,13 +315,106 @@ function checkPart(
  * before it. Gives the tests to point at what comes when the check is
  * false.
  */
+type CheckExit = { otherwise: number } | { to: number };
+
+function pointCheckExits(exits: readonly CheckExit[], at: number) {
+  for (const exit of exits) {
+    if ("otherwise" in exit) exit.otherwise = at;
+    else exit.to = at;
+  }
+}
+
+/** A settled result, used to log once without evaluating skipped branches. */
+function settledCondition(value: boolean): ScriptCondition {
+  return {
+    join: "and",
+    atoms: [{ kind: "value", left: 1, op: "eq", value: value ? 1 : 0 }],
+  };
+}
+
+/** Compile the boolean tree into branches, preserving suspended calls. */
+function compileConditionExpression(
+  condition: ScriptCondition,
+  calls: readonly ScriptOwnCall[],
+  code: ScriptInstruction[],
+  compileCalls: (calls: readonly ScriptOwnCall[]) => void,
+  log: { log?: string },
+): CheckExit[] {
+  const parts = callsByPart(condition.atoms, calls);
+  const emit = (
+    node: ScriptConditionExpression,
+  ): { yes: CheckExit[]; no: CheckExit[] } => {
+    if (node.kind === "atom") {
+      compileCalls(parts[node.index]!);
+      const test = {
+        op: "branch" as const,
+        condition: {
+          join: "and" as const,
+          atoms: [condition.atoms[node.index]!],
+        },
+        otherwise: 0,
+      };
+      const passed = { op: "jump" as const, to: 0 };
+      code.push(test, passed);
+      return { yes: [passed], no: [test] };
+    }
+    if (node.kind === "not") {
+      const child = emit(node.child);
+      return { yes: child.no, no: child.yes };
+    }
+    const stop: CheckExit[] = [];
+    let carry: CheckExit[] = [];
+    for (const child of node.parts) {
+      pointCheckExits(carry, code.length);
+      const exits = emit(child);
+      stop.push(...(node.kind === "and" ? exits.no : exits.yes));
+      carry = node.kind === "and" ? exits.yes : exits.no;
+    }
+    return node.kind === "and"
+      ? { yes: carry, no: stop }
+      : { yes: stop, no: carry };
+  };
+  const exits = emit(condition.expression!);
+  if (log.log === undefined) {
+    pointCheckExits(exits.yes, code.length);
+    return exits.no;
+  }
+  pointCheckExits(exits.yes, code.length);
+  code.push({
+    op: "branch",
+    condition: settledCondition(true),
+    otherwise: 0,
+    ...log,
+  });
+  const toBody = { op: "jump" as const, to: 0 };
+  code.push(toBody);
+  pointCheckExits(exits.no, code.length);
+  const failed = {
+    op: "branch" as const,
+    condition: settledCondition(false),
+    otherwise: 0,
+    ...log,
+  };
+  code.push(failed);
+  toBody.to = code.length;
+  return [failed];
+}
+
 function compileCheck(
   condition: ScriptCondition,
   calls: readonly ScriptOwnCall[],
   code: ScriptInstruction[],
   compileCalls: (calls: readonly ScriptOwnCall[]) => void,
   log: { log?: string },
-): { otherwise: number }[] {
+): CheckExit[] {
+  if (condition.expression && calls.length > 0)
+    return compileConditionExpression(
+      condition,
+      calls,
+      code,
+      compileCalls,
+      log,
+    );
   if (condition.atoms.length < 2 || calls.length === 0) {
     compileCalls(calls);
     const test = { op: "branch" as const, condition, otherwise: 0, ...log };
@@ -523,7 +619,7 @@ function compile(
         const jump = { op: "jump" as const, to: 0 };
         code.push(jump);
         jumps.push(jump);
-        for (const test of fails) test.otherwise = code.length;
+        pointCheckExits(fails, code.length);
       }
       if (statement.otherwise)
         compile(statement.otherwise, code, breaks, functions, family);
@@ -549,47 +645,78 @@ function compile(
     // "if"'s is (compileCheck): "and" stops at a part that isn't true,
     // "or" at one that is.
     const checks: Extract<ScriptInstruction, { op: "until" }>[] = [];
-    const toBody: { otherwise: number }[] = [];
+    const toBody: CheckExit[] = [];
     if (until) {
       const { condition } = until;
-      const parted =
-        condition.atoms.length > 1 && until.calls.length > 0
-          ? callsByPart(condition.atoms, until.calls)
-          : undefined;
-      if (!parted) {
-        compile(until.calls, code, own, functions, family);
-        checks.push({ op: "until", condition, to: 0, ...log });
-        code.push(checks[0]!);
-      } else
-        condition.atoms.forEach((atom, index) => {
-          compile(parted[index]!, code, own, functions, family);
-          const part = { join: condition.join, atoms: [atom] };
-          if (condition.join === "or" || index === condition.atoms.length - 1) {
-            const check = {
-              op: "until" as const,
+      if (condition.expression && until.calls.length > 0) {
+        const fails = compileCheck(
+          condition,
+          until.calls,
+          code,
+          (calls) => compile(calls, code, own, functions, family),
+          {},
+        );
+        const done = {
+          op: "until" as const,
+          condition: settledCondition(true),
+          to: 0,
+          ...log,
+        };
+        code.push(done);
+        checks.push(done);
+        pointCheckExits(fails, code.length);
+        const more = {
+          op: "branch" as const,
+          condition: settledCondition(false),
+          otherwise: 0,
+          ...log,
+          part: { explain: settledCondition(false), round: true as const },
+        };
+        code.push(more);
+        toBody.push(more);
+      } else {
+        const parted =
+          condition.atoms.length > 1 && until.calls.length > 0
+            ? callsByPart(condition.atoms, until.calls)
+            : undefined;
+        if (!parted) {
+          compile(until.calls, code, own, functions, family);
+          checks.push({ op: "until", condition, to: 0, ...log });
+          code.push(checks[0]!);
+        } else
+          condition.atoms.forEach((atom, index) => {
+            compile(parted[index]!, code, own, functions, family);
+            const part = { join: condition.join, atoms: [atom] };
+            if (
+              condition.join === "or" ||
+              index === condition.atoms.length - 1
+            ) {
+              const check = {
+                op: "until" as const,
+                condition: part,
+                to: 0,
+                ...log,
+                part: checkPart(condition, index),
+              };
+              code.push(check);
+              checks.push(check);
+              return;
+            }
+            // "and": a part that isn't true goes on round; one that is, on
+            // to the next part.
+            const test = {
+              op: "branch" as const,
               condition: part,
-              to: 0,
+              otherwise: 0,
               ...log,
-              part: checkPart(condition, index),
+              part: checkPart(condition, index, true),
             };
-            code.push(check);
-            checks.push(check);
-            return;
-          }
-          // "and": a part that isn't true goes on round; one that is, on
-          // to the next part.
-          const test = {
-            op: "branch" as const,
-            condition: part,
-            otherwise: 0,
-            ...log,
-            part: checkPart(condition, index, true),
-          };
-          code.push(test);
-          toBody.push(test);
-        });
+            code.push(test);
+            toBody.push(test);
+          });
+      }
     }
-    for (const test of toBody) test.otherwise = code.length;
+    pointCheckExits(toBody, code.length);
     compile(statement.body, code, own, functions, family);
     repeat.end = code.length;
     code.push({ op: "loop", start });
@@ -801,7 +928,7 @@ export class ScriptPrograms {
     const family = given.family?.trim() ? given.family : undefined;
     const { before, after } = this.marks(owner);
     const key =
-      `${before}\n${source}${after}` +
+      `compiler:${SCRIPT_COMPILER_VERSION}\n${before}\n${source}${after}` +
       (learns ? `\n\u0000${learns}` : "") +
       (family ? `\n\u0005${family}` : "") +
       // Text that holds one of the marks above could pass for another

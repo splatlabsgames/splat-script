@@ -103,17 +103,18 @@ test("a script reads into its setup, rules and functions", () => {
   const parsed = parseScript(
     robots,
     [
-      "my @load is 0",
+      "my @load = 0",
       "when I power on",
       "  beep 2 times",
       "  repeat 3 times",
       "    lift 1 metre",
       "  end",
-      "  if my battery is under 20",
+      "  if my battery < 20",
       "    wait 2 seconds",
       "  else",
       "    beep",
       "  end",
+      "end",
       "learn to patrol with @laps",
       "  repeat @laps times",
       "    beep",
@@ -121,9 +122,10 @@ test("a script reads into its setup, rules and functions", () => {
       "  give back @laps * 2",
       "end",
       'when "go"',
-      "  patrol 2",
-      "  @n is (patrol 3) + 1",
-      '  trigger "done" with @count is @n',
+      "  patrol with 2",
+      "  @n = (patrol with 3) + 1",
+      '  trigger "done" with @count = @n',
+      "end",
     ].join("\n"),
     DEPOT_LIFTER,
   );
@@ -149,8 +151,8 @@ test("a script reads into its setup, rules and functions", () => {
   );
   // A function run for its answer comes just before the line that uses it.
   assert.deepEqual(parsed.rules[1].body, [
-    { type: "call", name: "patrol", values: [2], line: 19 },
-    { type: "call", name: "patrol", values: [3], line: 20, result: 0 },
+    { type: "call", name: "patrol", values: [2], line: 20 },
+    { type: "call", name: "patrol", values: [3], line: 21, result: 0 },
     {
       type: "command",
       word: "set_variable",
@@ -158,14 +160,14 @@ test("a script reads into its setup, rules and functions", () => {
         variable: "n",
         value: { math: "+", left: { result: 0 }, right: 1 },
       },
-      line: 20,
+      line: 21,
     },
     {
       type: "trigger",
       name: "done",
       values: [{ variable: "n" }],
       names: ["count"],
-      line: 21,
+      line: 22,
     },
   ]);
   assert.deepEqual(
@@ -182,8 +184,10 @@ test("a line with a red note is left out, and the rest still runs", () => {
       "  fly away",
       "  beep",
       "  sound the horn",
+      "end",
       "when I bump a shelf",
       "  beep",
+      "end",
     ].join("\n"),
     DEPOT_LIFTER,
   );
@@ -192,7 +196,7 @@ test("a line with a red note is left out, and the rest still runs", () => {
     [
       [2, "robots/no-flying"],
       [4, "robots/wrong-site"],
-      [5, "word.wrong-owner"],
+      [6, "word.wrong-owner"],
     ],
   );
   // The rule a lifter can't have is gone; the other keeps its good step.
@@ -211,7 +215,8 @@ test("a script calls the functions of the scripts it shares with", () => {
     "learn to ring\n  beep\nend\nsecret learn to hide\n  wait 1 second\nend",
     DEPOT_ROLLER,
   ).words;
-  const source = "when I power on\n  ring\n  hide\nlearn to ring\n  beep\nend";
+  const source =
+    "when I power on\n  ring\n  hide\nend\nlearn to ring\n  beep\nend";
   // A shared script's secret functions stay its own; a name it uses can
   // be made again, and the script's own wins.
   assert.deepEqual(notes(source, DEPOT_ROLLER, { scopes: { shared: depot } }), [
@@ -224,7 +229,7 @@ test("a script calls the functions of the scripts it shares with", () => {
   });
   assert.deepEqual(
     after.problems.map((problem) => [problem.line, problem.code]),
-    [[4, "learn.taken"]],
+    [[5, "learn.taken"]],
   );
   assert.deepEqual(
     after.sharedWords.map((word) => [word.name, word.secret]),
@@ -247,8 +252,9 @@ test("a function in brackets in quotes gets a tip, as it shows as written", () =
         "  beep",
         "end",
         'when "go"',
-        "  @a is 4",
+        "  @a = 4",
         `  ${line}`,
+        "end",
       ].join("\n"),
       DEPOT_ROLLER,
     ).problems;
@@ -262,7 +268,7 @@ test("a function in brackets in quotes gets a tip, as it shows as written", () =
   // One of its own, one of the language's, and one with a filter.
   assert.deepEqual(plain('log "It is (double with 2)!"'), ["(double with 2)"]);
   assert.deepEqual(plain('log "Today is (the date)"'), ["(the date)"]);
-  assert.deepEqual(plain('@b is "(double 2 then rounded)"'), [
+  assert.deepEqual(plain('@b = "(double 2 then rounded)"'), [
     "(double 2 then rounded)",
   ]);
   // Each is underlined where it stands, also with code inside it.
@@ -285,7 +291,7 @@ test("a function in brackets in quotes gets a tip, as it shows as written", () =
 test("a family lends its functions, its rules and its @variables", () => {
   const family = parseScript(
     robots,
-    "my @load is 0\nlearn to regroup\n  beep\nend\nwhen I power on\n  beep",
+    "my @load = 0\nlearn to regroup\n  beep\nend\nwhen I power on\n  beep\nend",
     DEPOT_ROLLER,
     { scopes: { isFamily: true } },
   );
@@ -294,17 +300,18 @@ test("a family lends its functions, its rules and its @variables", () => {
       name: "Rollers",
       words: family.words,
       rules: new Set(family.rules.map((rule) => scriptRuleKey(rule.event))),
-      variables: scriptOwnVariables(robots, "my @load is 0"),
+      variables: scriptOwnVariables(robots, "my @load = 0"),
     },
   };
   const parsed = parseScript(
     robots,
     [
-      'my @load is "full"',
+      'my @load = "full"',
       "when I power on",
       "  regroup",
       "  trigger my family",
-      "  @load goes up by 1",
+      "  @load = @load + 1",
+      "end",
     ].join("\n"),
     DEPOT_ROLLER,
     { scopes, variableTypes: [] },
@@ -338,10 +345,11 @@ test("IDs are checked against the game's, and tellings against who is told", () 
       "  restock the {Shelf 4}",
       "  restock the {Twin}",
       "  restock the {Crane}'s {middle arm}",
-      "  the {Rusty} patrol 2",
+      "  the {Rusty} patrol with 2",
       "  the {Rusty} sneak",
       "  all {Lifters} beep",
       "  the {Rusty} lift 1 metre",
+      "end",
     ].join("\n"),
     DEPOT_ROLLER,
     { ids: IDS },
@@ -367,7 +375,7 @@ test("IDs are checked against the game's, and tellings against who is told", () 
     ],
   );
   // Without the game's IDs, nothing about them is checked.
-  assert.deepEqual(notes("when I power on\n  restock the {Shelf 4}"), []);
+  assert.deepEqual(notes("when I power on\n  restock the {Shelf 4}\nend"), []);
 });
 
 test("a property is read only where it can be", () => {
@@ -375,13 +383,14 @@ test("a property is read only where it can be", () => {
     notes(
       [
         "when I power on",
-        "  @a is my gap to me",
-        "  @b is the {Rusty}'s aisle",
-        "  @c is the {Lifters}'s aisle",
-        "  @d is the {North aisle}'s shelf",
-        "  @e is my reach",
-        "  @f is the {Fleet}'s aisle",
-        "  @g is the {Warehouse} stock list",
+        "  @a = my gap to me",
+        "  @b = the {Rusty}'s aisle",
+        "  @c = the {Lifters}'s aisle",
+        "  @d = the {North aisle}'s shelf",
+        "  @e = my reach",
+        "  @f = the {Fleet}'s aisle",
+        "  @g = the {Warehouse} stock list",
+        "end",
       ].join("\n"),
       YARD_ROLLER,
       { ids: IDS, self: "Rusty" },
@@ -398,7 +407,7 @@ test("a property is read only where it can be", () => {
     ],
   );
   assert.deepEqual(
-    notes("when I power on\n  @e is my reach", DEPOT_LIFTER),
+    notes("when I power on\n  @e = my reach\nend", DEPOT_LIFTER),
     [],
   );
 });
@@ -408,10 +417,11 @@ test("another script's @variables are checked against what it has", () => {
     notes(
       [
         "when I power on",
-        "  @a is the {Rusty} @load",
-        "  @b is the {Rusty} @pin",
-        "  @c is the {Rusty} @loat",
-        "  @d is the {Shelf 3} @load",
+        "  @a = the {Rusty} @load",
+        "  @b = the {Rusty} @pin",
+        "  @c = the {Rusty} @loat",
+        "  @d = the {Shelf 3} @load",
+        "end",
       ].join("\n"),
       DEPOT_LIFTER,
       { ids: IDS },
@@ -426,7 +436,7 @@ test("another script's @variables are checked against what it has", () => {
 
 test("triggers get tips against the whole game's", () => {
   const triggers = scriptTriggerIndex([
-    'when I power on\n  trigger "go" with @count is 2',
+    'when I power on\n  trigger "go" with @count = 2\nend',
     undefined,
   ]);
   assert.deepEqual([...triggers.sent.get("go")!], ["count"]);
@@ -436,13 +446,15 @@ test("triggers get tips against the whole game's", () => {
         'when "go"',
         "  log trigger @count",
         "  log trigger @size",
+        "end",
         "when I power on",
         '  trigger "stop"',
+        "end",
       ].join("\n"),
       DEPOT_ROLLER,
       { triggers },
     ),
-    ["3 tip trigger.value-not-sent", "5 tip trigger.no-when"],
+    ["3 tip trigger.value-not-sent", "6 tip trigger.no-when"],
   );
 });
 
@@ -450,10 +462,11 @@ test("types come from the game's words, entities and IDs", () => {
   const depot = [
     "@orders begins as 0",
     "when I power on",
-    "  @spot is {Shelf 3}",
-    "  @crew is {Lifters}",
-    "  @bay is {Dock}",
-    "  @who is {me}",
+    "  @spot = {Shelf 3}",
+    "  @crew = {Lifters}",
+    "  @bay = {Dock}",
+    "  @who = {me}",
+    "end",
   ].join("\n");
   const sets = scriptVariableSets(
     robots,
@@ -475,16 +488,17 @@ test("types come from the game's words, entities and IDs", () => {
     robots,
     [
       "when I power on",
-      '  @orders is "many"',
+      '  @orders = "many"',
       "  restock @bay",
       "  restock @crew",
       "  restock all @crew",
       "  park at @crew",
       "  @crew beep",
-      "  @x is @spot + 1",
-      "  @stock is the parcels on the {Shelf 3}",
-      '  @stock is "lots"',
+      "  @x = @spot + 1",
+      "  @stock = the parcels on the {Shelf 3}",
+      '  @stock = "lots"',
       "  restock @spot",
+      "end",
     ].join("\n"),
     DEPOT_ROLLER,
     { ids: IDS, variableTypes },
@@ -521,7 +535,7 @@ test("types come from the game's words, entities and IDs", () => {
     "@crew holds a list of things. A robot parks at one bay: pick one.",
   );
   // Without the game's types, only a list that mixes its values is noted.
-  assert.deepEqual(notes('when I power on\n  @mix is "a", 3'), [
+  assert.deepEqual(notes('when I power on\n  @mix = "a", 3\nend'), [
     "2 error list.mixed",
   ]);
 });
@@ -533,6 +547,7 @@ test("a game's own checks run where they say, then the caller's", () => {
     "  beep",
     "  beep",
     "  restock the {Nowhere}",
+    "end",
   ].join("\n");
   const said = (message: string) => () => [
     { line: 5, start: 0, end: 1, severity: "tip" as const, message },
@@ -552,9 +567,14 @@ test("a game's own checks run where they say, then the caller's", () => {
 test("a retired wording says what is written now, and nothing else", () => {
   const parsed = parseScript(
     robots,
-    ["when I boot", "  honk", "  if @done isn't yes", "    beep", "  end"].join(
-      "\n",
-    ),
+    [
+      "when I boot",
+      "  honk",
+      "  if @done isn't yes",
+      "    beep",
+      "  end",
+      "end",
+    ].join("\n"),
     DEPOT_ROLLER,
   );
   assert.deepEqual(
@@ -567,11 +587,11 @@ test("a retired wording says what is written now, and nothing else", () => {
       [1, "retired.now-says", "when I power on"],
       [2, "retired.now-says", "sound the horn"],
       // The language's own: "not" goes in front of the check.
-      [3, "retired.not-in-front", "if not @done is yes"],
+      [3, "retired.not-in-front", "if not @done == yes"],
     ],
   );
   // A wording retired for some owners only.
-  assert.deepEqual(notes("when I boot\n  beep", DEPOT_LIFTER), [
+  assert.deepEqual(notes("when I boot\n  beep\nend", DEPOT_LIFTER), [
     "1 error phrase.unknown-word-meant",
   ]);
 });
@@ -581,11 +601,11 @@ test("a script's own @variables are read from its lines", () => {
     scriptOwnVariables(
       robots,
       [
-        "my @load is 0",
-        'secret my @pin is "x"',
-        "my @home is {Dock}",
-        'my @tags is "a", "b"',
-        "my @crew is a list of robots",
+        "my @load = 0",
+        'secret my @pin = "x"',
+        "my @home = {Dock}",
+        'my @tags = "a", "b"',
+        "my @crew = a list of robots",
       ].join("\n"),
     ),
     [
@@ -602,7 +622,7 @@ test("two games' scripts are read side by side", () => {
   const plain = createSplatScript(
     defineVocabulary({ name: "plain", words: SCRIPT_CORE_WORD_LIST }),
   );
-  const source = 'when "go"\n  beep\n  wait 1 second';
+  const source = 'when "go"\n  beep\n  wait 1 second\nend';
   const anyone: ScriptOwner = { traits: {} };
   assert.deepEqual(
     parseScript(plain, source, anyone).problems.map((problem) => problem.line),

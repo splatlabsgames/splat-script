@@ -112,7 +112,7 @@ export const SPLAT_LABS_PROPERTIES: readonly PropertyDef[] = [
     words: [setting],
     setByStep: true,
     check: {
-      example: `under ${SETTING_EXAMPLES[setting] ?? 1}`,
+      example: `< ${SETTING_EXAMPLES[setting] ?? 1}`,
       // "my health is 100%".
       percent: true,
       // "my look is dark", "my weapon is lobbed shot": what the step that

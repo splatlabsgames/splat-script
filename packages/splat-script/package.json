@@ -39,8 +39,8 @@
         "default": "./dist/index.js"
       },
       "./migration": {
-        "types": "./dist/migration.d.ts",
-        "default": "./dist/migration.js"
+        "types": "./dist/migration/index.d.ts",
+        "default": "./dist/migration/index.js"
       },
       "./player": {
         "types": "./dist/player.d.ts",
@@ -52,13 +52,14 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "lint": "eslint src test",
+    "lint": "eslint src test cli",
     "test": "node --import tsx --test test/*.test.ts",
     "spec:tables": "node --import tsx test/support/write-spec-tables.ts",
     "smoke": "node scripts/smoke-packed.mjs",
     "prepack": "pnpm build"
   },
   "devDependencies": {
+    "@splatlabsgames/splat-script-legacy": "npm:@splatlabsgames/splat-script@0.3.0",
     "@types/node": "^20",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
@@ -66,5 +67,8 @@
     "tsdown": "0.21.10",
     "tsx": "^4.23.13",
     "typescript": "^5"
+  },
+  "bin": {
+    "splat-script-migrate": "./dist/migration/cli.js"
   }
 }

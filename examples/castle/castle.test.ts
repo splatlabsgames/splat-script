@@ -40,7 +40,7 @@ test("a slip in a script is explained", () => {
   const [thief, ...others] = castleCast();
   assert.deepEqual(
     castleProblems([
-      { ...thief!, source: "when the night starts\n  walk to the {Gait}" },
+      { ...thief!, source: "when the night starts\n  walk to the {Gait}\nend" },
       ...others,
     ]).slice(0, 1),
     [

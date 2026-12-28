@@ -37,8 +37,8 @@ const wordIds = (owner: ScriptOwner) =>
   arena.wordsFor(owner).map((word) => word.id);
 
 test("a place is x, y and z in 3D, and a row and a column when flat", () => {
-  const deep = "when I start\n  my x is 4\n  my y is 2\n  my z is -6";
-  const flat = "when I start\n  my row is 3\n  my column is 2";
+  const deep = "when I start\n  my x = 4\n  my y = 2\n  my z = -6\nend";
+  const flat = "when I start\n  my row = 3\n  my column = 2\nend";
   assert.deepEqual(notes(deep, DEEP_GUARD), []);
   assert.deepEqual(notes(flat, FLAT_GUARD), []);
 
@@ -61,9 +61,10 @@ test("a place is x, y and z in 3D, and a row and a column when flat", () => {
 test("the wrong place is caught in a check and in math too", () => {
   const source = [
     "when I start",
-    "  if my y is over 5",
-    "    @high is my y + 1",
+    "  if my y > 5",
+    "    @high = my y + 1",
     "  end",
+    "end",
   ].join("\n");
   assert.deepEqual(notes(source, DEEP_GUARD), []);
   assert.deepEqual(notes(source, FLAT_GUARD), [
@@ -74,8 +75,8 @@ test("the wrong place is caught in a check and in math too", () => {
 
 test("a place reads as the same step whichever it is", () => {
   const step = (source: string, owner: ScriptOwner) =>
-    arena.parse(`when I start\n  ${source}`, { owner }).rules[0]?.body[0];
-  assert.deepEqual(step("my x is 4", DEEP_GUARD), {
+    arena.parse(`when I start\n  ${source}\nend`, { owner }).rules[0]?.body[0];
+  assert.deepEqual(step("my x = 4", DEEP_GUARD), {
     type: "command",
     word: "set_variable",
     args: {
@@ -84,7 +85,7 @@ test("a place reads as the same step whichever it is", () => {
     },
     line: 2,
   });
-  assert.deepEqual(step("my row is 4", FLAT_GUARD), {
+  assert.deepEqual(step("my row = 4", FLAT_GUARD), {
     type: "command",
     word: "set_variable",
     args: {
@@ -101,6 +102,7 @@ test("forward and back are ways to go in 3D only", () => {
     "  pace left 2 paces",
     "  pace forward 3 paces",
     "  pace back 1 pace",
+    "end",
   ].join("\n");
   assert.deepEqual(notes(source, DEEP_GUARD), []);
   assert.deepEqual(notes(source, FLAT_GUARD), [
@@ -126,10 +128,11 @@ test("a word is for the kinds of game it lists, and no others", () => {
   assert.ok(wordIds(FLAT_GUARD).includes("pace"));
   assert.ok(wordIds(DEEP_GUARD).includes("pace"));
 
-  assert.deepEqual(messages("when I start\n  climb the ladder", DEEP_GUARD), [
-    '"climb the ladder" is for flat games, not 3D games.',
-  ]);
-  assert.deepEqual(messages("when I start\n  turn around", FLAT_GUARD), [
+  assert.deepEqual(
+    messages("when I start\n  climb the ladder\nend", DEEP_GUARD),
+    ['"climb the ladder" is for flat games, not 3D games.'],
+  );
+  assert.deepEqual(messages("when I start\n  turn around\nend", FLAT_GUARD), [
     '"turn around" is for 3D games, not flat games.',
   ]);
 });
@@ -138,17 +141,18 @@ test("Format and the colors know both kinds' places", () => {
   // Places set one after another are one move, so they stay together.
   assert.equal(
     arena.format(
-      "when I start\nmy x is 4\nmy y is 2\npace forward 3 paces\nturn around",
+      "when I start\nmy x = 4\nmy y = 2\npace forward 3 paces\nturn around\nend",
       DEEP_GUARD,
     ),
     [
       "when I start",
-      "  my x is 4",
-      "  my y is 2",
+      "  my x = 4",
+      "  my y = 2",
       "",
       "  pace forward 3 paces",
       "",
       "  turn around",
+      "end",
     ].join("\n"),
   );
   const roles = arena.roles("@high is my y + 1")[0];
@@ -158,10 +162,11 @@ test("Format and the colors know both kinds' places", () => {
 test("a script goes to blocks and back unchanged", () => {
   const source = [
     "when I start",
-    "  my x is 4",
-    "  if my y is over 5",
+    "  my x = 4",
+    "  if my y > 5",
     "    pace back 1 pace",
     "  end",
+    "end",
   ].join("\n");
   const blocks = arena.blocks.read(source, DEEP_GUARD);
   assert.deepEqual(

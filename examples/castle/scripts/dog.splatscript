@@ -1,4 +1,4 @@
-my speed is 5 paces
+my speed = 5 paces
 
 when "alarm"
   say "Woof!"
@@ -6,3 +6,4 @@ when "alarm"
   shut the {Gate}
   say "Woof woof."
   walk to the {Treasure}
+end

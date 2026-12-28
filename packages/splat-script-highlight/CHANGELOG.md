@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color symbolic comparison and binding operators consistently, use bare block endings, and remove retired phrase and multiline-setting grammar rules.
+
 ## 0.1.3 (2026-12-27)
 
 - Highlight canonical `=` assignment and symbolic comparison operators in

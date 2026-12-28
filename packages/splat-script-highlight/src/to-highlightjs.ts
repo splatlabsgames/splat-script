@@ -59,9 +59,8 @@ export function toHighlightjs(rules: HighlightRules): HighlightjsLanguage {
           ...(rest ? { scope: ROLE_LOOKS[rest].highlightjs } : {}),
           begin: patterns(begin),
           beginScope: scopes(begin),
-          // A line that ends in a comma carries on over the next. Windows
-          // ends lines with \r\n, and JavaScript sees an end before each.
-          end: "(?<![,\\r])$",
+          // A comma separates values on this line; it does not continue a setting.
+          end: "$",
           contains: inside(groups),
         };
       }),

@@ -119,7 +119,11 @@ function restoreProblem(
   const named = RESTORE_SIDES[choice] ?? [choice];
   const setters = scriptReadWords(reading.splat).filter((word) =>
     word.patterns.some((pattern) =>
-      named.some((name) => pattern.startsWith(`${lead} ${name} is `)),
+      named.some((name) =>
+        ["=", "is"].some((binding) =>
+          pattern.startsWith(`${lead} ${name} ${binding} `),
+        ),
+      ),
     ),
   );
   if (setters.length === 0) return undefined;
@@ -537,7 +541,7 @@ function readStep(
         variable: call.args.variable ?? "left",
         id: call.args.id,
       }),
-      `@${call.args.variable ?? "left"} is the remaining {${call.args.id}}`,
+      `@${call.args.variable ?? "left"} = the remaining {${call.args.id}}`,
     );
     return null;
   }

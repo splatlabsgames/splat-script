@@ -82,14 +82,20 @@ test("a line reads as the game's word, with its slots filled in", () => {
 });
 
 test("the language's own words read in any game", () => {
-  assert.deepEqual(reads("@count is 3", DEPOT_ROLLER), {
+  assert.deepEqual(reads("@count = 3", DEPOT_ROLLER), {
     word: "set_variable",
     args: { variable: "count", value: 3 },
   });
   const plain = createSplatScript({ name: "plain" });
   assert.deepEqual(
-    read("@count goes up by 2", { traits: {} }, BODY, plain).call,
-    { word: "goes_up_by", args: { variable: "count", value: 2 } },
+    read("@count = @count + 2", { traits: {} }, BODY, plain).call,
+    {
+      word: "set_variable",
+      args: {
+        variable: "count",
+        value: { math: "+", left: { variable: "count" }, right: 2 },
+      },
+    },
   );
 });
 
@@ -162,27 +168,27 @@ test("a thing from a catalog is read by its name, and a near miss is fixed", () 
 });
 
 test("a choice is one of the word's, and one of the owner's", () => {
-  assert.deepEqual(reads("my lamp is green", DEPOT_ROLLER)?.args, {
+  assert.deepEqual(reads("my lamp = green", DEPOT_ROLLER)?.args, {
     choice: "green",
   });
-  assert.equal(reads("my lamp is amber", YARD_ROLLER)?.args.choice, "amber");
-  assert.deepEqual(read("my lamp is amber", DEPOT_ROLLER).codes, [
+  assert.equal(reads("my lamp = amber", YARD_ROLLER)?.args.choice, "amber");
+  assert.deepEqual(read("my lamp = amber", DEPOT_ROLLER).codes, [
     "error word.choice-wrong-owner",
   ]);
-  const unknown = read("my lamp is blue", DEPOT_ROLLER).problems[0];
+  const unknown = read("my lamp = blue", DEPOT_ROLLER).problems[0];
   assert.equal(unknown.code, "look.choices");
-  assert.equal(unknown.suggestion, "my lamp is green");
+  assert.equal(unknown.suggestion, "my lamp = green");
   // Its choice can be a value, read when the line runs.
-  assert.deepEqual(reads("my lamp is @old", DEPOT_ROLLER)?.args, {
+  assert.deepEqual(reads("my lamp = @old", DEPOT_ROLLER)?.args, {
     value: { variable: "old" },
   });
 });
 
 test("one of the owner's own names is read, or the names it has are listed", () => {
-  assert.equal(reads("my tune is lullaby", DEPOT_LIFTER)?.args.tune, "lullaby");
+  assert.equal(reads("my tune = lullaby", DEPOT_LIFTER)?.args.tune, "lullaby");
   // A name every owner has.
-  assert.equal(reads("my tune is silence", DEPOT_ROLLER)?.args.tune, "silence");
-  const unknown = read("my tune is polka", DEPOT_LIFTER).problems[0];
+  assert.equal(reads("my tune = silence", DEPOT_ROLLER)?.args.tune, "silence");
+  const unknown = read("my tune = polka", DEPOT_LIFTER).problems[0];
   assert.equal(unknown.code, "robots/tune-unknown");
   assert.equal(
     unknown.message,
@@ -191,12 +197,12 @@ test("one of the owner's own names is read, or the names it has are listed", () 
 });
 
 test("a change can take time, and a move a timing", () => {
-  assert.deepEqual(reads("my glow is 50% slowly", DEPOT_ROLLER)?.args, {
+  assert.deepEqual(reads("my glow = 50% slowly", DEPOT_ROLLER)?.args, {
     percent: 50,
     overSeconds: 2,
   });
   assert.deepEqual(
-    reads("my glow is 50% over 2 to 4 seconds", DEPOT_ROLLER)?.args,
+    reads("my glow = 50% over 2 to 4 seconds", DEPOT_ROLLER)?.args,
     { percent: 50, overSeconds: 2, overSecondsTo: 4 },
   );
   assert.deepEqual(
@@ -217,12 +223,12 @@ test("an empty list can be written to hold the game's kinds of thing", () => {
     [...scriptListOfNames(robots).keys()],
     ["words", "numbers", "things", "robots", "shelves"],
   );
-  assert.deepEqual(reads("@crew is a list of shelves", DEPOT_ROLLER)?.args, {
+  assert.deepEqual(reads("@crew = a list of shelves", DEPOT_ROLLER)?.args, {
     variable: "crew",
     value: [],
     listOf: "shelf",
   });
-  assert.deepEqual(read("@crew is a list of apples", DEPOT_ROLLER).codes, [
+  assert.deepEqual(read("@crew = a list of apples", DEPOT_ROLLER).codes, [
     "error list.unknown-kind",
   ]);
 });

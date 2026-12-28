@@ -51,7 +51,7 @@ export const ROLE_LOOKS: Readonly<Record<ColoredRole, RoleLook>> = {
     highlightjs: "title.function.mode",
   },
   look: {
-    description: "A step that changes a setting: my size is.",
+    description: "A step that changes a setting: my size =.",
     scopes: ["entity.name.function.look"],
     highlightjs: "title.function.look",
   },
@@ -71,17 +71,17 @@ export const ROLE_LOOKS: Readonly<Record<ColoredRole, RoleLook>> = {
     highlightjs: "built_in",
   },
   set: {
-    description: "What sets a variable: is, goes up by.",
+    description: "What assigns or binds a value: =.",
     scopes: ["keyword.operator.assignment"],
     highlightjs: "operator.set",
   },
   compare: {
-    description: "The is of a check.",
+    description: "The words of a predicate or its negation: is, not.",
     scopes: ["keyword.operator.comparison"],
     highlightjs: "operator.compare",
   },
   comparison: {
-    description: "What a check compares by: under, at least.",
+    description: "What compares values: ==, !=, <, <=, >, >=.",
     scopes: ["keyword.operator.wordlike.comparison", "keyword.operator"],
     highlightjs: "operator.comparison",
   },

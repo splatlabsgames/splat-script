@@ -21,7 +21,6 @@ import {
   type Vocabulary,
 } from "./vocabulary";
 import { scriptWordsFor, type ScriptOwner, type WordDef } from "./words";
-import { strictSyntaxProblems } from "./strict-validation";
 
 /** Grammar generation carried by saved script containers and cache keys. */
 export const SCRIPT_SYNTAX_VERSION = 2 as const;
@@ -55,7 +54,7 @@ export type SplatScript<V extends Vocabulary = Vocabulary> = {
     source: string,
     reading: { owner: ScriptOwner } & ScriptReadContext,
   ): ParsedScript;
-  /** Parse only current symbolic syntax; retired phrase spellings are errors. */
+  /** Explicit alias of parse; both accept only the current grammar. */
   parseStrict(
     source: string,
     reading: { owner: ScriptOwner } & ScriptReadContext,
@@ -113,18 +112,8 @@ export function createSplatScript<const V extends Vocabulary>(
     lex: (source) => lexScript(splat, source),
     parse: (source, { owner, ...context }) =>
       parseScript(splat, source, owner, context),
-    parseStrict: (source, { owner, ...context }) => {
-      const strictProblems = strictSyntaxProblems(source);
-      if (strictProblems.length)
-        return {
-          setup: [],
-          rules: [],
-          problems: strictProblems,
-          words: [],
-          sharedWords: [],
-        };
-      return parseScript(splat, source, owner, context);
-    },
+    parseStrict: (source, { owner, ...context }) =>
+      parseScript(splat, source, owner, context),
     format: (source, owner) => formatScript(splat, source, owner),
     roles: (source, callable) => scriptRoles(splat, source, callable),
     blocks: {

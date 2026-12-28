@@ -350,6 +350,15 @@ export abstract class CallReader extends StatementReader {
     /** Tokens with each function in brackets run, and its result there. */
     const resolve = (tokens: readonly PhraseToken[]): PhraseToken[] =>
       tokens.map((token): PhraseToken => {
+        if (token.type === "group" && token.condition)
+          return {
+            ...token,
+            tokens: resolveCondition(
+              scopedVariables(
+                phraseTokens(this.splat, token.tokens as PhraseToken[]),
+              ),
+            ),
+          };
         if (token.type === "group")
           return {
             type: "result",
@@ -452,51 +461,15 @@ export abstract class CallReader extends StatementReader {
       return { ...token, value: out };
     };
 
-    let tokens = resolve(line.tokens).map(quotedCode);
-    const lead = wordOf(tokens[0]);
-    const second = wordOf(tokens[1]);
-    if (
-      // "@x is sum with 1, 2".
-      (tokens[0]?.type === "variable" && second === "is") ||
-      // "give back sum with 1, 2".
-      ((lead === "give" || lead === "gives") && second === "back")
-    ) {
-      // "@x is "hi" then upper case": a value and its filters.
-      const value = tokens.slice(2);
-      const listed = writtenList(line, value);
-      if (named(value) || value.some((token) => isWordToken(token, "then")))
-        tokens = bare(tokens, 2, tokens.length);
-      // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
-      else if (listed) {
-        const wrong = writtenListProblem(this.splat, listed);
-        if (wrong) fail(wrong);
-        else {
-          calls.push({
-            type: "call",
-            name: scriptBuiltinName("list"),
-            values: listed,
-            line: line.number,
-            result: calls.length,
-          });
-          tokens = [
-            ...tokens.slice(0, 2),
-            {
-              type: "result",
-              value: calls.length - 1,
-              line: value[0].line,
-              start: value[0].start,
-              end: value.at(-1)!.end,
-            },
-          ];
-        }
-      }
-    } else if (lead === "if" || (lead === "else" && second === "if")) {
+    /** Resolve each grouped condition's bare calls before reading its atoms. */
+    const resolveCondition = (input: readonly PhraseToken[]): PhraseToken[] => {
+      const tokens = resolve(input);
       // "if sum with 1, 2 is 3 and double with 2 is over 3": each check
       // may start with a function, up to its "is" or "equals".
       const joins = tokens.some((token) => isWordToken(token, "and"))
         ? "and"
         : "or";
-      const out: PhraseToken[] = tokens.slice(0, lead === "if" ? 1 : 2);
+      const out: PhraseToken[] = [];
       let part: PhraseToken[] = [];
       const flush = () => {
         const from = isWordToken(part[0], "not") ? 1 : 0;
@@ -505,7 +478,8 @@ export abstract class CallReader extends StatementReader {
         const to = part.findIndex(
           (token, index) =>
             index > from &&
-            (isWordToken(token, "is") ||
+            ((isWordToken(token, "is") &&
+              !(token.type === "word" && token.binding)) ||
               isWordToken(token, "equals") ||
               (isWordToken(token, "not") &&
                 isWordToken(part[index + 1], "equals"))),
@@ -548,56 +522,62 @@ export abstract class CallReader extends StatementReader {
         out.push(...part);
         part = [];
       };
-      /**
-       * Whether the "and" at `at` is a function's own, before its last
-       * value ("the bigger of 3, 9 and 4"), not one joining two checks.
-       * Before its "is" a function's values can't be a check yet; after
-       * it, "and" and one value that can't be a check on its own (a
-       * number, words, a sum) end the function's values.
-       */
-      const valuesGoOn = (rest: readonly PhraseToken[], at: number) => {
-        if (!isWordToken(rest[at], "and")) return false;
-        const from = isWordToken(part[0], "not") ? 1 : 0;
-        const compared = part.findIndex(
-          (token, index) =>
-            index > from &&
-            (isWordToken(token, "is") || isWordToken(token, "equals")),
-        );
-        if (compared < 0) return named(part.slice(from));
-        let right = compared + 1;
-        while (
-          ["not", "at", "least", "most", "under", "over"].some((word) =>
-            isWordToken(part[right], word),
-          )
-        )
-          right += 1;
-        const value = rest[at + 1];
-        const after = rest[at + 2];
-        return (
-          named(part.slice(right)) &&
-          (value?.type === "number" ||
-            value?.type === "text" ||
-            value?.type === "math" ||
-            value?.type === "group") &&
-          (after === undefined ||
-            isWordToken(after, "and") ||
-            isWordToken(after, "or"))
-        );
-      };
       const rest = tokens.slice(out.length);
-      rest.forEach((token, at) => {
-        if (
-          (isWordToken(token, "and") || isWordToken(token, "or")) &&
-          !valuesGoOn(rest, at)
-        ) {
+      rest.forEach((token) => {
+        if (isWordToken(token, "and") || isWordToken(token, "or")) {
           flush();
           out.push(token);
         } else part.push(token);
       });
       flush();
-      tokens = out;
+      return out;
+    };
+
+    let tokens = resolve(line.tokens).map(quotedCode);
+    const lead = wordOf(tokens[0]);
+    const second = wordOf(tokens[1]);
+    if (
+      // "@x is sum with 1, 2".
+      (tokens[0]?.type === "variable" && second === "is") ||
+      // "give back sum with 1, 2".
+      ((lead === "give" || lead === "gives") && second === "back")
+    ) {
+      // "@x is "hi" then upper case": a value and its filters.
+      const value = tokens.slice(2);
+      const listed = writtenList(line, value);
+      if (named(value) || value.some((token) => isWordToken(token, "then")))
+        tokens = bare(tokens, 2, tokens.length);
+      // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
+      else if (listed) {
+        const wrong = writtenListProblem(this.splat, listed);
+        if (wrong) fail(wrong);
+        else {
+          calls.push({
+            type: "call",
+            name: scriptBuiltinName("list"),
+            values: listed,
+            line: line.number,
+            result: calls.length,
+          });
+          tokens = [
+            ...tokens.slice(0, 2),
+            {
+              type: "result",
+              value: calls.length - 1,
+              line: value[0].line,
+              start: value[0].start,
+              end: value.at(-1)!.end,
+            },
+          ];
+        }
+      }
+    } else if (lead === "if" || (lead === "else" && second === "if")) {
+      const offset = lead === "if" ? 1 : 2;
+      tokens = [
+        ...tokens.slice(0, offset),
+        ...resolveCondition(tokens.slice(offset)),
+      ];
     }
-    if (calls.length === 0 && !failed) return { line, calls, failed };
     return { line: { ...line, tokens }, calls, failed };
   }
 
@@ -670,11 +650,11 @@ export abstract class CallReader extends StatementReader {
         word.params.length === 0
           ? `"${word.name}"`
           : `"${word.name} with ${word.params.map((param) => `@${param}`).join(", ")}"`;
-      // A function with one value can leave "with" out: "double 2".
-      const bare =
-        word.params.length === 1 && rest.length > 0 && rest[0].type !== "word";
-      if (rest.length > 0 && !bare && !isWordToken(rest[0], "with")) continue;
-      const given = bare ? rest : rest.slice(1);
+      if (rest.length > 0 && !isWordToken(rest[0], "with")) {
+        this.error(line, this.say("call.needs-with"));
+        return null;
+      }
+      const given = rest.slice(1);
       const read = callValues(given);
       if (!read) {
         this.error(

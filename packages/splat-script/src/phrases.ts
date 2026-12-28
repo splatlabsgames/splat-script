@@ -602,7 +602,7 @@ function compilePattern(
   pattern: string,
 ): CompiledPattern {
   const tokens: PatternToken[] = [];
-  const parts = pattern.split(/\s+/);
+  const parts = pattern.replaceAll(",", " , ").trim().split(/\s+/);
   for (const [index, part] of parts.entries()) {
     // "any {Heroes}": the lexer drops an "any" before an ID, as the name
     // says it already.
@@ -969,12 +969,9 @@ function matchPatternOnce(
         at += 1;
         const next = tokens[at];
         const after = tokens[at + 1];
-        if (
-          next?.type === "word" &&
-          (next.value === "or" || next.value === "and") &&
-          answerToken(after)
-        )
+        if (next?.type === "word" && next.value === "," && answerToken(after))
           at += 1;
+        else break;
       }
       if (from !== undefined) {
         args.answersFrom = from;
@@ -1729,8 +1726,8 @@ function wrongLookValue(
       const token = tokens[index];
       return (
         want.type === "word" &&
-        token?.type === "word" &&
-        token.value === want.value
+        token !== undefined &&
+        wordMatches(t, want, token)
       );
     });
     if (!fits) continue;
@@ -1776,7 +1773,10 @@ function wordMatches(
   want: Extract<PatternToken, { type: "word" }>,
   token: PhraseToken,
 ): boolean {
-  if (token.type === "word") return token.value === want.value;
+  if (token.type === "word")
+    return want.value === "="
+      ? token.binding === true
+      : token.value === want.value;
   // A value's name ("@letters" in "with @letters is 30").
   if (want.value.startsWith("@"))
     return token.type === "variable" && `@${token.value}` === want.value;
@@ -2232,7 +2232,7 @@ function readLine(
       );
     const own = t.hooks.unmatched?.("remember", hookLine);
     if (own) return hooked(own);
-    return report(whole, "remember.how", { shown }, `${shown} is 0`);
+    return report(whole, "remember.how", { shown }, `${shown} = 0`);
   }
   // A setting said the way other tools say it ("rotate 90").
   const hint = t.hooks.unmatched?.("look", hookLine);
@@ -2420,8 +2420,8 @@ function unquotedWords(
       const token = tokens[index];
       return (
         want.type === "word" &&
-        token.type === "word" &&
-        token.value === want.value
+        token !== undefined &&
+        wordMatches(t, want, token)
       );
     });
     if (!fits) continue;

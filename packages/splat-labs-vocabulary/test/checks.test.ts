@@ -325,17 +325,14 @@ test("what I am", () => {
 });
 
 test("my settings are values, checked as their steps set them", () => {
-  assert.equal(
-    atom("my health is under 50%", ADVENTURE_ENEMY)?.kind,
-    "variable",
-  );
-  assert.equal(atom("my look is dark", ADVENTURE_ENEMY)?.kind, "value");
+  assert.equal(atom("my health < 50%", ADVENTURE_ENEMY)?.kind, "variable");
+  assert.equal(atom("my look == dark", ADVENTURE_ENEMY)?.kind, "value");
   // A weapon only a Platformer has can't be checked in an Adventure.
   assert.equal(
-    atom("my weapon is lobbed shot", PLATFORMER_ENEMY)?.kind,
+    atom("my weapon == lobbed shot", PLATFORMER_ENEMY)?.kind,
     "value",
   );
-  const weapon = problem("my weapon is lobbed shot", ADVENTURE_ENEMY);
+  const weapon = problem("my weapon == lobbed shot", ADVENTURE_ENEMY);
   assert.equal(weapon.code, "splat-labs/check-weapon-choices");
   assert.match(
     weapon.message,
@@ -343,19 +340,19 @@ test("my settings are values, checked as their steps set them", () => {
   );
   assert.doesNotMatch(weapon.message, /lobbed shot/);
   // A character's speed is a word; a block's, a number.
-  assert.equal(atom("my speed is fast", ADVENTURE_ENEMY)?.kind, "value");
-  assert.equal(atom("my speed is over 2", BLOCK)?.kind, "variable");
+  assert.equal(atom("my speed == fast", ADVENTURE_ENEMY)?.kind, "value");
+  assert.equal(atom("my speed > 2", BLOCK)?.kind, "variable");
   assert.equal(
-    problem("my health is", ADVENTURE_ENEMY).message,
-    'Check "my health" against a number, like "my health is under 50".',
+    problem("my health ==", ADVENTURE_ENEMY).message,
+    'Check "my health" against a number, like "my health < 50".',
   );
   // A "my" that names nothing of mine is a slip.
   assert.equal(
-    problem("my rows is 2", ADVENTURE_ENEMY).message,
+    problem("my rows == 2", ADVENTURE_ENEMY).message,
     'I can\'t check "my rows". Did you mean "my row"?',
   );
   assert.equal(
-    problem("my mood is 2", ADVENTURE_GAME).message,
+    problem("my mood == 2", ADVENTURE_GAME).message,
     'In the game script, "my" is the game itself, and it has no "mood" to check.',
   );
 });
@@ -367,7 +364,7 @@ test("the games' examples are in Splat Script's own messages", () => {
   );
   assert.equal(
     problem("I am lost", ADVENTURE_ENEMY).message,
-    'I don\'t understand that check. Try one like "my health is under 50", "the {Hero} is near" or "a 1 in 3 chance".',
+    'I don\'t understand that check. Try one like "my health < 50", "the {Hero} is near" or "a 1 in 3 chance".',
   );
 });
 
@@ -402,8 +399,8 @@ test("the vocabulary's data alone reads the language's checks", () => {
     JSON.parse(JSON.stringify(vocabularyData(SPLAT_LABS))),
   );
   assert.deepEqual(
-    check("my health is under 50", ADVENTURE_ENEMY, data).condition?.atoms,
-    check("my health is under 50", ADVENTURE_ENEMY).condition?.atoms,
+    check("my health < 50", ADVENTURE_ENEMY, data).condition?.atoms,
+    check("my health < 50", ADVENTURE_ENEMY).condition?.atoms,
   );
   // The games' own checks are read by their code, so not without it.
   assert.equal(

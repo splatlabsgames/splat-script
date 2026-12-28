@@ -518,7 +518,7 @@ function callFunction(
 
 /** What a trigger or a telling is told apart by. */
 function tokenOf(turn: Turn, run: ScriptRun): string {
-  return `${turn.world.who ?? ""}|${turn.program.key}|${turn.mark()}|${turn.tick}|${run.rule}|${run.fn ?? ""}|${run.step}`;
+  return `${turn.world.who ?? ""}|${turn.state.programIdentity ?? turn.program.key}|${turn.mark()}|${turn.tick}|${run.rule}|${run.fn ?? ""}|${run.step}`;
 }
 
 /** Values a line gave another script, for the log: ", with 2, "Hi"". */

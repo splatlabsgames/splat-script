@@ -17,6 +17,16 @@ import type {
   ScriptVariables,
 } from "./types";
 
+/** Old continuation positions must be migrated before this player can resume them. */
+export class ScriptStateUpgradeError extends Error {
+  constructor(readonly version: number | undefined) {
+    super(
+      `This saved script uses compiler generation ${version ?? 1}; migrate the save before resuming it.`,
+    );
+    this.name = "ScriptStateUpgradeError";
+  }
+}
+
 /** A new game's shared @variables: none yet, and a new seed for its chances. */
 export function newScriptVariables(
   random = Math.random,

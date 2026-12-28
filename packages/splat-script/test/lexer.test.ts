@@ -344,3 +344,17 @@ test("strict lexer rejects unsupported operator runs instead of translating them
     ],
   );
 });
+
+test("strict tokens preserve possessive properties and signed comparison operands", () => {
+  const source = "if the {Hero}'s column>=-2";
+  const read = lexStrictScript(source);
+  assert.deepEqual(read.problems, []);
+  assert.ok(
+    read.tokens.some(
+      (token) => token.type === "operator" && token.value === ">=",
+    ),
+  );
+  assert.ok(
+    read.tokens.some((token) => token.type === "number" && token.value === -2),
+  );
+});

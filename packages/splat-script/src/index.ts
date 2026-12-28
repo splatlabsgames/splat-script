@@ -218,23 +218,6 @@ export type {
   StrictScriptToken,
 } from "./tokens";
 
-export { parseStrictCondition } from "./strict-conditions";
-export type {
-  StrictComparisonOperator,
-  StrictConditionNode,
-  StrictConditionProblem,
-  StrictConditionResult,
-  StrictValueNode,
-} from "./strict-conditions";
-
-export { convertScript } from "./migration/convert";
-export type {
-  MigrationEdit,
-  MigrationNote,
-  MigrationResult,
-  MigrationStatus,
-} from "./migration/convert";
-
 export {
   foldScriptMath,
   isScriptCallGroup,
@@ -335,6 +318,7 @@ export type { ScriptBuiltinId, ScriptBuiltinWord } from "./builtins";
 
 export {
   readScriptCondition,
+  scriptConditionValue,
   SCRIPT_COMPARES,
   scriptCheckNumberToEnd,
   scriptChecksFor,
@@ -349,6 +333,7 @@ export type {
   ScriptCheckMarks,
   ScriptCompare,
   ScriptCondition,
+  ScriptConditionExpression,
   ScriptConditionAtom,
   ScriptCoreCheck,
   ScriptGameCheck,

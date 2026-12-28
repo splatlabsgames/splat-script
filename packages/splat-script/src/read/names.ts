@@ -66,8 +66,19 @@ export function readLearnHeader(
       };
   }
   const params: string[] = [];
-  for (const token of tokens.slice(at + 1)) {
-    if (token.type === "word" && token.value === "and")
+  const given = tokens.slice(at + 1);
+  for (const [index, token] of given.entries()) {
+    if (
+      index % 2 === 1 &&
+      token.type === "word" &&
+      token.value === "," &&
+      index < given.length - 1
+    )
+      continue;
+    if (
+      index % 2 === 1 ||
+      (token.type === "word" && (token.value === "and" || token.value === ","))
+    )
       return {
         error: scriptSaid(splat, "learn.values-commas", {
           name: nameParts.join(" "),

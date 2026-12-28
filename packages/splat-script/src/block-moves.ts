@@ -405,6 +405,7 @@ export function wordsToBlocks(
       case "rule":
       case "repeat":
         fresh(block.head);
+        block.end ??= newLine("end");
         fresh(block.end);
         block.body.forEach(walk);
         return;
@@ -415,6 +416,7 @@ export function wordsToBlocks(
         }
         fresh(block.otherwise?.head);
         block.otherwise?.body.forEach(walk);
+        block.end ??= newLine("end");
         fresh(block.end);
         return;
       default:

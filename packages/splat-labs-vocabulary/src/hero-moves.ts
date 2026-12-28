@@ -105,13 +105,13 @@ const MOVED: readonly Moved[] = [
   },
   {
     old: /^(the )?hero'?s? health is\b/,
-    hero: "my health is 50%",
-    told: "{Hero} health is 50%",
+    hero: "my health = 50%",
+    told: "{Hero} health = 50%",
   },
   {
     old: /^(the )?hero'?s? lives (is|are)\b/,
-    hero: "my lives is 5",
-    told: "{Hero} lives is 5",
+    hero: "my lives = 5",
+    told: "{Hero} lives = 5",
   },
 ];
 

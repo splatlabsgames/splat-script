@@ -76,6 +76,7 @@ test("the README's code does what the README says", async () => {
       "  wait 2 seconds",
       "",
       "  jump left 30 blocks",
+      "end",
     ].join("\n"),
   );
   assert.deepEqual(made.forVillager, []);

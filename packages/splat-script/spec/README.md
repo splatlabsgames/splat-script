@@ -60,7 +60,7 @@ them depends on a real one. A person in the village can `say "Hello"`,
 `ask "Ready?" with yes or no`. People have a `color`, an `opacity` and a
 `health`. The village also has a script of its own, which belongs to no person and hears
 `when the game starts`. Only the village can have a rule that waits for a check,
-`when @coins is at least 3`. The most steps of one `walk` is 50.
+`when @coins >= 3`. The most steps of one `walk` is 50.
 
 Its people are the `{Baker}` and the `{Miller}`, and the `{Guards}` are a
 family. The player's own character is the `{Hero}`.

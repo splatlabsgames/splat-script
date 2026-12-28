@@ -38,7 +38,7 @@ const required = `
   const { createSplatScript } = require("@splatlabsgames/splat-script");
   const labs = require("@splatlabsgames/splat-labs-vocabulary");
   const splat = createSplatScript(labs.SPLAT_LABS);
-  const read = splat.parse('when I start\\n  patrol', {
+  const read = splat.parse('when I start\\n  patrol\\nend', {
     owner: labs.splatLabsOwner(labs.ADVENTURE_ENEMY),
   });
   if (read.problems.length || read.rules.length !== 1)

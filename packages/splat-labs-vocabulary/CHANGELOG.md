@@ -5,6 +5,14 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Use current named argument bindings in picture/pose help text.
+
+- Convert family-count comparisons in challenge tests while verifying their original execution tree.
+
+- Use symbolic comparisons in setting diagnostics and comma-separated two-part jump instructions.
+
+- Use symbolic assignment and comparison forms in word patterns, examples, and editor suggestions.
+
 ## 0.1.4 (2026-12-27)
 
 - Uses `@splatlabsgames/splat-script` 0.3.1.

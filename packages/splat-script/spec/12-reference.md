@@ -9,7 +9,7 @@ This is all of the grammar, gathered from the other chapters. A script is a
 
 ```ebnf
 script   = { rule | function | setting }
-rule     = [ note ] event NEWLINE { block } [ open-if | end ]
+rule     = [ note ] event NEWLINE { block } end
 note     = "log" | "debug"
 event    = "when" ( TEXT | check | duration passed | game-words )
          | "every" duration { "and" part }
@@ -21,31 +21,30 @@ learn    = [ "secret" ] "learn" ( [ "to" ] name [ "with" takes ]
          | "filter" name "with" VARIABLE )
 name     = ( plain - ( "to" | reserved ) ) { plain }
 plain    = WORD - "with"
-takes    = VARIABLE { [ "," ] VARIABLE } [ "," ]
+takes    = VARIABLE { "," VARIABLE }
 
 block    = if end | repeat | step NEWLINE
 if       = [ note ] "if" check NEWLINE { block }
            { [ note ] "else" "if" check NEWLINE { block } }
            [ [ note ] "else" NEWLINE { block } ]
-open-if  = if [ open-if ]
 repeat   = [ note ] "repeat" [ rounds ] NEWLINE { block } end
-end      = [ note ] "end" { "when" | "if" | "repeat" | "learn" } NEWLINE
+end      = [ note ] "end" NEWLINE
 
 setting  = [ note ] ( "my" game-words
          | "secret" ( piece - "learn" ) { piece }
-         | VARIABLE ( WORD - ( "is" | "goes" ) ) { piece }
+         | VARIABLE "=" ( value | list | empty-list )
          | "i" game-words
          | ID game-words ) NEWLINE
 
 step       = [ note ] ( own-step | tell | game-step | setting-step )
 game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
-           | VARIABLE "is" WORD { piece } ) - own-line
+           | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
 own-start  = "wait" | "trigger" | "test" | "log" | "debug"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
-           | VARIABLE "is" ( "whether" | "random" "number" )
+           | VARIABLE "=" ( "whether" | "random" "number" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
@@ -53,8 +52,7 @@ piece      = WORD | NUMBER | PERCENT | TEXT | VARIABLE | ID | SIGN
 reserved   = "when" | "every" | "after" | "if" | "else" | "end" | "repeat"
            | "stop" | "learn" | "secret" | "my" | "not" | "and" | "or"
 
-list       = ( value { "," value } [ "," ] "and" value
-           | value "," value { "," value } ) [ "," ]
+list       = value "," value { "," value }
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
 
 variable = [ "my" | "shared" ] VARIABLE | ID VARIABLE
@@ -70,7 +68,7 @@ number   = NUMBER | "-" number | variable | property | brought
          | "(" value ")"
 brought  = "trigger" ( VARIABLE | NUMBER "value" | WORD { WORD } )
 
-call     = built-in | name [ [ "with" ] given ]
+call     = built-in | name [ "with" given ]
 built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | "item" value "of" value
          | "replace" value "with" value "in" value
@@ -79,26 +77,23 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
-many     = value { [ "," ] value } [ [ "," ] "and" value ] [ "," ]
+many     = value { "," value }
 
 filter   = "upper" "case" | "lower" "case" | "capitalize" | "reverse"
          | "rounded" [ "up" | "down" ] | plain { plain }
 
-given    = argument { [ "," ] argument } [ "," ]
-argument = [ VARIABLE "is" ] value
+given    = argument { "," argument }
+argument = [ VARIABLE "=" ] value
 
-check    = part { "and" part } | part { "or" part }
-part     = [ "not" ] ( ( compare | in | empty | chance | game-check ) - joined
-         | compare-one-of )
+check    = disjunction
+disjunction = conjunction { "or" conjunction }
+conjunction = negation { "and" negation }
+negation = "not" negation | "(" check ")" | part
+part     = ( compare | in | empty | chance | game-check ) - joined
 joined   = { piece } ( "and" | "or" ) { piece }
-compare  = variable
-         | side "is" [ "not" ] [ than ] side
-         | side "equals" side
-         | property "is" [ "not" ] "within" side
-compare-one-of = side ( "is" [ "not" ] [ than ] | "equals" ) one-of
+compare  = variable | side operator side
+operator = "==" | "!=" | "<" | "<=" | ">" | ">="
 side     = value [ WORD ]
-than     = "under" | "below" | "over" | "above" | "at" "least" | "at" "most"
-         | "more" "than" | "less" "than"
 in       = [ "all" | "any" ] value ( "is" | "are" ) [ "not" ] "in"
            ( variable | ID )
 empty    = value "is" [ "not" ] "empty"
@@ -108,9 +103,8 @@ game-check = ( WORD | ID | ( "all" | "any" ) VARIABLE
            | VARIABLE ( "is" | "are" ) ) { piece }
 
 own-step = "wait" [ "for" ] duration
-         | variable "is" ( value | list | empty-list | "whether" check
+         | variable "=" ( value | list | empty-list | "whether" check
            | "random" "number" "from" sum "to" sum )
-         | variable "goes" ( "up" | "down" ) "by" value
          | "add" value "to" variable
          | "remove" value "from" variable
          | "set" "item" value "of" variable "to" value

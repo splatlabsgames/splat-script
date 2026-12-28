@@ -62,19 +62,19 @@ function code(text: string, owner: ScriptOwner = DEPOT_ROLLER) {
 }
 
 test("a @variable is checked against a value", () => {
-  assert.deepEqual(atom("@count is at least 3"), {
+  assert.deepEqual(atom("@count >= 3"), {
     kind: "variable",
     name: "count",
     op: "ge",
     value: 3,
   });
-  assert.deepEqual(atom('@name is "Rusty"'), {
+  assert.deepEqual(atom('@name == "Rusty"'), {
     kind: "variable",
     name: "name",
     op: "eq",
     value: "Rusty",
   });
-  assert.deepEqual(atom("@a is not @b"), {
+  assert.deepEqual(atom("@a != @b"), {
     kind: "variable",
     name: "a",
     op: "eq",
@@ -95,35 +95,47 @@ test("a @variable is checked against a value", () => {
     value: true,
     not: true,
   });
-  assert.deepEqual(atom("@key is nothing"), {
+  assert.deepEqual(atom("@key == nothing"), {
     kind: "nothing",
     left: { variable: "key" },
   });
 });
 
-test("every way of comparing reads", () => {
-  const ops = {
-    under: "lt",
-    below: "lt",
-    "less than": "lt",
-    over: "gt",
-    above: "gt",
-    "more than": "gt",
-    "at least": "ge",
-    "at most": "le",
-  };
-  for (const [words, op] of Object.entries(ops))
-    assert.equal(
-      (atom(`@count is ${words} 3`) as { op: string }).op,
-      op,
-      words,
-    );
+test("the six symbolic comparisons read; retired aliases are rejected", () => {
+  for (const [operator, op] of Object.entries({
+    "==": "eq",
+    "!=": "eq",
+    "<": "lt",
+    "<=": "le",
+    ">": "gt",
+    ">=": "ge",
+  })) {
+    const comparison = atom(`@count ${operator} 3`) as {
+      op: string;
+      not?: boolean;
+    };
+    assert.equal(comparison.op, op, operator);
+    assert.equal(Boolean(comparison.not), operator === "!=");
+  }
+  for (const retired of [
+    "is",
+    "equals",
+    "is under",
+    "is below",
+    "is less than",
+    "is over",
+    "is above",
+    "is more than",
+    "is at least",
+    "is at most",
+  ])
+    assert.equal(code(`@count ${retired} 3`), "check.comparison-operator");
 });
 
 test("math and things are checked as values", () => {
-  const sum = atom("@a + 1 equals @b * 2");
+  const sum = atom("@a + 1 == @b * 2");
   assert.equal(sum?.kind, "value");
-  assert.deepEqual(atom("@helper is {Rusty}"), {
+  assert.deepEqual(atom("@helper == {Rusty}"), {
     kind: "value",
     left: { variable: "helper" },
     op: "eq",
@@ -170,86 +182,93 @@ test("a chance is a part of 1", () => {
   assert.equal(code("a big chance"), "check.chance");
 });
 
-test("checks join with and or or, not both", () => {
-  const both = check("@count is 3 and a 1 in 2 chance");
+test("checks join with and and or with a precedence tree", () => {
+  const both = check("@count == 3 and a 1 in 2 chance");
   assert.deepEqual(both.problems, []);
   assert.equal(both.condition?.join, "and");
   assert.equal(both.condition?.atoms.length, 2);
-  assert.equal(check("@a is 1 or @b is 2").condition?.join, "or");
-  assert.equal(code("@a is 1 and @b is 2 or @c is 3"), "check.and-or");
-  assert.equal(code("@a is 1 and"), "check.missing-part");
+  assert.equal(check("@a == 1 or @b == 2").condition?.join, "or");
+  const mixed = check("@a == 1 and @b == 2 or @c == 3");
+  assert.deepEqual(mixed.problems, []);
+  assert.deepEqual(mixed.condition?.expression, {
+    kind: "or",
+    parts: [
+      {
+        kind: "and",
+        parts: [
+          { kind: "atom", index: 0 },
+          { kind: "atom", index: 1 },
+        ],
+      },
+      { kind: "atom", index: 2 },
+    ],
+  });
+  assert.equal(code("@a == 1 and"), "check.missing-part");
   assert.equal(code(""), "check.empty");
 });
 
 test("a property is a value a check reads", () => {
   assert.deepEqual(
-    (atom("my battery is under 20") as { op: string; value: unknown }).op,
+    (atom("my battery < 20") as { op: string; value: unknown }).op,
     "lt",
   );
   // A unit the game names can follow the number; a percent only where
   // the property takes one.
+  assert.equal((atom("my battery > 50%") as { value: unknown }).value, 50);
   assert.equal(
-    (atom("my battery is over 50%") as { value: unknown }).value,
-    50,
-  );
-  assert.equal(
-    (atom("my gap to the {Dock} is under 5 metres") as { value: unknown })
-      .value,
+    (atom("my gap to the {Dock} < 5 metres") as { value: unknown }).value,
     5,
   );
-  assert.equal(code("my shelf is over 50%"), "check.against-number");
-  // "within" is "at most", for a property measured to a second thing.
+  assert.equal(code("my shelf > 50%"), "check.against-number");
+  // Distance values use the same symbols as every other number.
   assert.equal(
-    (atom("my gap to the {Dock} is within 5 metres") as { op: string }).op,
+    (atom("my gap to the {Dock} <= 5 metres") as { op: string }).op,
     "le",
   );
-  assert.equal(code("my battery is within 5"), "check.within-not-distance");
+  assert.equal(code("my battery is within 5"), "check.comparison-operator");
 });
 
 test("a message about a property's check suggests the property's example", () => {
-  const { problems } = check("my battery is");
+  const { problems } = check("my battery ==");
   assert.equal(problems[0].code, "check.against-number");
-  assert.match(problems[0].message, /like "my battery is under 20"/);
-  assert.match(check("my shelf is").problems[0].message, /is over 1"/);
-  assert.match(
-    check("my gap to the {Dock} is").problems[0].message,
-    /is under 5"/,
-  );
+  assert.match(problems[0].message, /like "my battery < 20"/);
+  assert.match(check("my shelf ==").problems[0].message, /> 1"/);
+  assert.match(check("my gap to the {Dock} ==").problems[0].message, /< 5"/);
 });
 
 test("a property that holds a word's choices is checked with them", () => {
-  assert.deepEqual(atom("my lamp is green"), {
+  assert.deepEqual(atom("my lamp == green"), {
     kind: "value",
-    left: (atom("my lamp is red") as { left: unknown }).left,
+    left: (atom("my lamp == red") as { left: unknown }).left,
     op: "eq",
     value: "green",
   });
   // The choices are the owner's: amber lamps are the yard's.
   assert.equal(
-    (atom("my lamp is amber", YARD_ROLLER) as { value: unknown }).value,
+    (atom("my lamp == amber", YARD_ROLLER) as { value: unknown }).value,
     "amber",
   );
-  const wrong = check("my lamp is amber");
+  const wrong = check("my lamp == amber");
   assert.equal(wrong.problems[0].code, "robots/check-lamp");
   assert.equal(
     wrong.problems[0].message,
     'My lamp can be red or green. "my lamp" is one of them.',
   );
-  assert.equal(code("my gear is turbo"), "check.choices");
-  assert.equal(code("my gear is over low"), "check.words-need-is");
+  assert.equal(code("my gear == turbo"), "check.choices");
+  assert.equal(code("my gear > low"), "check.words-need-is");
   // For an owner whose gear is a number, it is checked as one.
   assert.deepEqual(
-    (atom("my gear is over 2", DEPOT_LIFTER) as { op: string }).op,
+    (atom("my gear > 2", DEPOT_LIFTER) as { op: string }).op,
     "gt",
   );
 });
 
 test("what a trigger brings is checked against its choices", () => {
   assert.equal(
-    (atom("trigger parcel size is big") as { value: unknown }).value,
+    (atom("trigger parcel size == big") as { value: unknown }).value,
     "big",
   );
-  assert.equal(code("trigger parcel size is huge"), "check.choices");
+  assert.equal(code("trigger parcel size == huge"), "check.choices");
 });
 
 test("a game's check is read from its patterns", () => {
@@ -337,7 +356,7 @@ test("a @variable that points at a thing is checked as the thing", () => {
   // A thing word that needs another word on the line is a value's check
   // without it: "@list is empty" asks about a list.
   assert.equal(atom("@shelf is empty")?.kind, "empty");
-  assert.equal(atom("@count is 3")?.kind, "variable");
+  assert.equal(atom("@count == 3")?.kind, "variable");
 });
 
 test("a game's code reads the checks its words can't say", () => {
@@ -371,13 +390,13 @@ test("an entity that can be they is, once a check has named it", () => {
 });
 
 test("a check that can't be read says why, by code", () => {
-  assert.equal(code("@count 3"), "check.is-after");
-  assert.equal(code("@count equals at least 3"), "check.equals-with-compare");
-  assert.equal(code("@count is"), "check.against-value");
-  assert.equal(code("@key is under nothing"), "check.nothing-needs-is");
-  assert.equal(code("@helper is over {Rusty}"), "check.things-need-is");
-  assert.equal(code("@ready is over yes"), "check.yes-no-needs-is");
-  assert.equal(code('@name is over "Rusty"'), "check.words-only-is");
+  assert.equal(code("@count 3"), "check.comparison-operator");
+  assert.equal(code("@count equals at least 3"), "check.comparison-operator");
+  assert.equal(code("@count =="), "check.against-value");
+  assert.equal(code("@key < nothing"), "check.nothing-needs-is");
+  assert.equal(code("@helper > {Rusty}"), "check.things-need-is");
+  assert.equal(code("@ready > yes"), "check.yes-no-needs-is");
+  assert.equal(code('@name > "Rusty"'), "check.words-only-is");
   assert.equal(code('"Feb" is in months'), "check.which-list");
   assert.equal(code("{Rusty} is in rollers"), "check.which-family");
   assert.equal(code("I equals docked"), "check.equals-elsewhere");
@@ -397,7 +416,7 @@ test("a vocabulary's data alone reads its patterns, without its code", () => {
   );
   const read = (text: string) => check(text, DEPOT_ROLLER, data);
   assert.deepEqual(read("I am docked").condition?.atoms, [{ kind: "docked" }]);
-  assert.deepEqual(read("my battery is under 20").problems, []);
+  assert.deepEqual(read("my battery < 20").problems, []);
   // What only the game's code reads isn't understood.
   assert.equal(
     read('I carry "small box"').problems[0].code,

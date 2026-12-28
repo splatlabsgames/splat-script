@@ -141,7 +141,7 @@ export abstract class StatementReader {
     ]);
     this.hooks = splat.vocabulary.hooks?.lines ?? {};
     this.examples = {
-      check: "@count is over 3",
+      check: "@count > 3",
       group: "{Ghosts}",
       rule: 'when "go"',
       ...splat.vocabulary.examples,

@@ -10,6 +10,7 @@ it to tell the characters in their games what to do:
 when I see the {Hero} within 5 blocks
   say "Stop right there!"
   chase the {Hero} for 2 seconds
+end
 ```
 
 ![A guard's script, colored in VS Code's dark theme](https://raw.githubusercontent.com/splatlabsgames/splat-script/main/packages/vscode/images/example.png)

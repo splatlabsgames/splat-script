@@ -187,7 +187,7 @@ class BlockMaker {
     kinds: readonly ScriptWordKind[],
   ): string | undefined {
     if (read.broken || !read.tokens.length) return undefined;
-    // `trigger "alarm" with @count is 5 and go`: values and "and go" are
+    // `trigger "alarm" with @count = 5 and go`: values and "and go" are
     // the trigger's own, past what its pattern says.
     if (
       kinds.includes("step") &&
@@ -554,7 +554,7 @@ function isLearnHead(line: BlockLine): boolean {
     !line.broken &&
     first?.type === "word" &&
     (first.value === "learn" ||
-      // "secret my @x is …" is a step: only "secret learn" wraps steps.
+      // "secret my @x = …" is a step: only "secret learn" wraps steps.
       (first.value === "secret" &&
         second?.type === "word" &&
         second.value === "learn"))

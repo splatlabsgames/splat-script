@@ -1,22 +1,25 @@
-my speed is 4 paces
+my speed = 4 paces
 
 when the night starts
   wait 1 to 8 seconds
 
   go for the gold
+end
 
 when I see the {Guard}
   say "Eek!"
   get out
-  if my gold is 0
+  if my gold == 0
     say "Phew. Once more, then."
     wait 8 to 16 seconds
 
     go for the gold
   end
+end
 
 when I am caught
   say "All right, all right. I give up."
+end
 
 learn to go for the gold
   walk to the {Gate}
@@ -25,7 +28,7 @@ learn to go for the gold
   end
   walk to the {Treasure}
   take the {Treasure}
-  @gold is my gold
+  @gold = my gold
   say "@gold coins, all mine!"
   get out
 end

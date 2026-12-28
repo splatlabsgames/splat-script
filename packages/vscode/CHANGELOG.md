@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Color symbolic comparison and binding operators consistently, use bare block endings, and remove retired phrase and multiline-setting grammar rules.
+
 - Color canonical `=` assignments and `==`, `!=`, `<`, `<=`, `>` and `>=`
   comparisons in `.splatscript` files and Markdown code blocks.
 - Scripts in Markdown are colored closer to how Splat Script reads them: a line

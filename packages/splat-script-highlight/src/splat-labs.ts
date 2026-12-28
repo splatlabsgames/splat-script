@@ -51,7 +51,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values"],
     },
     {
-      starts: [["end(?:[ \\t]+(?:repeat|when|if|learn))?\\b", "block"]],
+      starts: [["end\\b", "block"]],
       inside: ["values"],
     },
     {
@@ -61,7 +61,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
     {
       starts: [
         [
-          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
+          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
           "step",
         ],
       ],
@@ -73,7 +73,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
         ["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}", "id"],
         ["[ \\t]+"],
         [
-          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
+          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
           "step",
         ],
       ],
@@ -165,6 +165,8 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       [["#.*", "comment"]],
       [['"(?:\\\\.|[^"\\\\\\n])*"?', "text"]],
       [["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?", "id"]],
+      [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
+      [["(?<![!<>=])=(?![!<>=])", "set"]],
       [["\\bshared", "remember"], ["[ \\t]+"], ["@[a-z0-9_]+", "variable"]],
       [["@[a-z0-9_]+", "variable"]],
       [
@@ -210,51 +212,37 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       [["(?<=,[ \\t])(?:up|down)\\b", "option"]],
     ],
     checks: [
-      [["(?<![\\w'-])(?:equals|are|not|is)(?![\\w'-])", "compare"]],
-      [
-        [
-          "(?<![\\w'-])(?:greater[ \\t]+than|fewer[ \\t]+than|less[ \\t]+than|more[ \\t]+than|at[ \\t]+least|at[ \\t]+most|above|below|under|over)(?![\\w'-])",
-          "comparison",
-        ],
-      ],
-      [["[<>]=?|[≤≥]", "comparison"]],
+      [["(?<![\\w'-])(?:are|not|is)(?![\\w'-])", "compare"]],
       [["(?<![\\w'-])(?:and|or)(?![\\w'-])", "join"]],
     ],
     counting: [[["(?<![\\w'-])(?:from|for|by|in|to)(?![\\w'-])", "loop"]]],
     setting: [
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:sinks[ \\t]+when[ \\t]+stood[ \\t]+on|boss[ \\t]+music|win[ \\t]+music|leads[ \\t]+to|message|attack|health|lives|key)(?![\\w'-])(?=[ \\t]*=(?!=))",
           "step",
         ],
       ],
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|words|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:rest[ \\t]+between[ \\t]+presses|autoscroll[ \\t]+speed|walk[ \\t]+down[ \\t]+stairs|notice[ \\t]+distance|defeat[ \\t]+effect|walk[ \\t]+distance|launch[ \\t]+speed|notice[ \\t]+right|pass[ \\t]+through|swivel[ \\t]+angle|attack[ \\t]+time|body[ \\t]+motion|notice[ \\t]+left|passthrough|autoscroll|shot[ \\t]+speed|walk[ \\t]+right|direction|pass[ \\t]+thru|shot[ \\t]+size|shot[ \\t]+spin|thickness|walk[ \\t]+left|darkness|passthru|traction|gravity|opacity|weather|column|effect|length|memory|weapon|weight|angle|color|music|speed|grip|look|name|pose|rest|size|hue|row)(?![\\w'-])(?=[ \\t]*=(?!=))",
           "property",
         ],
       ],
       [
         [
-          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]+(?:is|are|=)\\b)",
+          "(?:(?<=\\bmy[ \\t])|(?<=\\blevel[ \\t])|(?<=\\}[ \\t]))(?:starting[ \\t]+lives)(?![\\w'-])(?=[ \\t]*=(?!=))",
           "look",
         ],
       ],
       [
-        ["(?<![\\w'-])(?:is|are|=)", "set"],
+        ["(?<![!<>=])=(?![!<>=])", "set"],
         ["[ \\t]+"],
         [
           "(?:ball-and-chain|run[ \\t]+and[ \\t]+leap|lobbed[ \\t]+shot|spluttering|extra[ \\t]+fast|fireballs|lightning|slimeball|crossbow|electric|fireball|slippery|sparkles|bobbing|bubbles|pecking|ray[ \\t]+gun|charge|hearts|leaves|normal|petals|shadow|spooky|sticky|dizzy|frost|heavy|light|music|right|small|splat|sword|beam|bomb|dark|down|fast|fire|left|none|poof|slow|big|off|pop|zap|on|up)(?![\\w'-])",
           "number",
         ],
       ],
-      [
-        [
-          "(?<![\\w'-])(?:goes[ \\t]+down[ \\t]+by|goes[ \\t]+up[ \\t]+by|starts[ \\t]+at|are|is|=)(?![\\w'-])",
-          "set",
-        ],
-      ],
-      [["(?<![\\w'-])(?:goes[ \\t]+down|goes[ \\t]+up)(?![\\w'-])", "number"]],
     ],
     properties: [
       [

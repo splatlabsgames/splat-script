@@ -43,8 +43,8 @@ When that happens is left to the game.
 | ----------------------------- | ------------------------------------------------- |
 | `after 3 seconds`             | Once, that long after the script started          |
 | `every 3 seconds`             | Again and again, the first time after 3 seconds   |
-| `every 3 seconds and @x is 1` | The same, but only when the check is true then    |
-| `when @coins is at least 3`   | When the check comes true                         |
+| `every 3 seconds and @x == 1` | The same, but only when the check is true then    |
+| `when @coins >= 3`            | When the check comes true                         |
 | `when "alarm"`                | When the script hears a [trigger](07-triggers.md) |
 | The game's own events         | When they happen, once for each time              |
 
@@ -70,13 +70,16 @@ logs:
 
 ```splatscript
 every 1 second
-  @count goes up by 1
+  @count = @count + 1
   log "tick @count"
   # Long enough for the check to come true in this tick or the next.
-when @count is at least 2
+end
+when @count >= 2
   log "two!"
+end
 after 2.5 seconds
   log "once"
+end
 ```
 
 <!-- gives -->
@@ -110,7 +113,7 @@ on, and when that step is done, so does this rule.
 - A mode, like `follow the {Hero}`, takes none: it goes on by itself, until another
   mode takes its place. `for 2 seconds` after it makes the rule wait that long.
   Then its owner goes back to the mode it was in before.
-- A setting that changes slowly, `my opacity is 50% over 2 seconds`, takes none.
+- A setting that changes slowly, `my opacity = 50% over 2 seconds`, takes none.
   The next line runs while it is changing.
 
 There is no line that stops a rule halfway. Its last step ends it.
@@ -136,8 +139,10 @@ when I start
   log "one"
   wait 1 second
   log "two"
+end
 after 0.5 seconds
   log "mine now"
+end
 ```
 
 <!-- gives -->
@@ -168,8 +173,10 @@ when the game starts
   log "one"
   wait 1 second
   log "two"
+end
 after 0.5 seconds
   log "me too"
+end
 ```
 
 <!-- gives -->
@@ -200,6 +207,7 @@ every 1 second
   log "start"
   wait 1.5 seconds
   log "never"
+end
 ```
 
 <!-- gives -->
@@ -240,6 +248,7 @@ when I start
   repeat for @n from 1 to 2
     log "b@n"
   end
+end
 ```
 
 <!-- gives -->
@@ -260,7 +269,7 @@ It logs:
 A script sees what it sets at once. Other scripts see it when the turn is over: a
 script that takes its turn later in the same tick already does.
 
-What a script sets of another's own, `{Baker}'s @loaves is 5`, it sees at once
+What a script sets of another's own, `{Baker}'s @loaves = 5`, it sees at once
 itself, and the Baker in the next tick at the latest. If the Baker has no
 `@loaves` of its own, or it is secret, nothing is set.
 
@@ -295,10 +304,12 @@ when I start
   log "working"
   trigger "bell"
   log "back to work"
+end
 when "bell"
   log "ding"
   wait 0.3 seconds
   log "dong"
+end
 ```
 
 <!-- gives -->
@@ -339,10 +350,12 @@ learn to bake with @count
   log "Baking @count"
   wait 1 second
 end
+
 # {Miller}'s script
 when I start
   {Baker} bake with 3
   log "Thanks, Baker"
+end
 ```
 
 <!-- gives -->
@@ -400,3 +413,18 @@ lost. It must allow at least these:
 | Triggers inside each other                              | 8        |
 
 The others are in [chapter 12](12-reference.md#limits).
+
+## Saved execution state
+
+A saved script includes its compiler generation and program identity. A player
+must not resume old instruction positions against a different compiler generation.
+An incompatible save reports an upgrade error and remains unchanged; setup and
+start rules do not run again as a side effect of that error.
+
+The explicit migration tool can update a saved state's identity when the old and
+new compiled instruction layouts match. It preserves variables, local values,
+waits, timers, queued effects and host state. It retains the original identity used
+for future random choices and trigger senders, separately from the new compiled
+program key. An active told function or command must match its captured instruction
+and the new program before it can resume. A changed layout or unverified embedded
+instruction list requires a reviewed continuation translation before play resumes.

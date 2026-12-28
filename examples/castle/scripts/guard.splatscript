@@ -1,7 +1,8 @@
-my speed is 3 paces
+my speed = 3 paces
 
 when the night starts
   keep watch
+end
 
 when I see the {Thief}
   say "Stop, thief!"
@@ -9,6 +10,7 @@ when I see the {Thief}
   say "Lost them. Dog, the gate!"
   trigger "alarm"
   keep watch
+end
 
 learn to keep watch
   repeat forever

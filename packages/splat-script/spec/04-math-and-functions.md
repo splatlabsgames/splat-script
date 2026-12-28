@@ -46,15 +46,16 @@ logs:
 
 ```splatscript
 when I start
-  @a is 1 + 2 * 3
-  @b is (1 + 2) * 3
-  @c is "cat"
-  @d is 5 / 0
-  @e is 10000 * 5 / 500
+  @a = 1 + 2 * 3
+  @b = (1 + 2) * 3
+  @c = "cat"
+  @d = 5 / 0
+  @e = 10000 * 5 / 500
   log "@a"
   log "@b"
   log "(@c * 2 + @d)"
   log "@e"
+end
 ```
 
 <!-- gives -->
@@ -79,7 +80,7 @@ A function in a sum needs brackets of its own: `1 + (double with 2)`.
 ## Built-in functions
 
 ```ebnf
-call     = built-in | name [ [ "with" ] given ]
+call     = built-in | name [ "with" given ]
 built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | "item" value "of" value
          | "replace" value "with" value "in" value
@@ -88,7 +89,7 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
-many     = value { [ "," ] value } [ [ "," ] "and" value ] [ "," ]
+many     = value { "," value }
 ```
 
 <!-- table: builtins -->
@@ -163,12 +164,13 @@ logs:
 
 ```splatscript
 when I start
-  @a is "hello" then reverse then upper case
-  @b is 7 / 2 then rounded
-  @c is "good morning" then capitalize
+  @a = "hello" then reverse then upper case
+  @b = 7 / 2 then rounded
+  @c = "good morning" then capitalize
   log "@a"
   log "@b"
   log "@c"
+end
 ```
 
 <!-- gives -->
@@ -207,8 +209,9 @@ end
 
 when I start
   greet with "Ann"
-  @x is double with 20 + 1
+  @x = double with 20 + 1
   log "@x"
+end
 ```
 
 <!-- gives -->
@@ -256,8 +259,9 @@ learn the filter shout with @words
 end
 
 when I start
-  @cry is "Fire" then shout
+  @cry = "Fire" then shout
   log "@cry"
+end
 ```
 
 <!-- gives -->
@@ -276,14 +280,14 @@ On a line of its own, a function is a step. As a value, it comes to what it give
 back.
 
 ```ebnf
-given    = argument { [ "," ] argument } [ "," ]
-argument = [ VARIABLE "is" ] value
+given    = argument { "," argument }
+argument = [ VARIABLE "=" ] value
 ```
 
 - The values are in the order the function names them, or each has its name:
-  `add with @b is 3, @a is 4`. It is all of them or none.
+  `add with @b = 3, @a = 4`. It is all of them or none.
 - It must get every value it takes, and no more.
-- `with` may be left out when it takes one value: `double 3`.
+- A call with arguments needs `with`, even for one value: `double with 3`.
 - Commas part the values. `and` can't: that is the error `call.values-commas`.
 - When two names fit, the longer one wins. When two functions have the same name,
   the script's own comes before its family's, and that before one shared by the
@@ -291,7 +295,7 @@ argument = [ VARIABLE "is" ] value
 
 ### Where functions go
 
-A function can be used with no brackets as the whole value after `is` or
+A function can be used with no brackets as the whole value after `=` or
 `give back`, as one side of a [check](05-checks.md), and as the number of rounds in
 brackets. In a sum or among other values it needs its brackets. In quotes it can only be part
 of [code](01-text.md#code-in-quotes) that starts with a variable or an ID:

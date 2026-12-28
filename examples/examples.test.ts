@@ -26,7 +26,7 @@ for (const [, name, source] of examples) {
     const known = OWNERS[name as keyof typeof OWNERS];
     assert.ok(known, `${name} is an owner this test knows`);
     const owner = labs.splatLabsOwner(known);
-    assert.deepEqual(splat.parse(source!, { owner }).problems, []);
+    assert.deepEqual(splat.parseStrict(source!, { owner }).problems, []);
     assert.equal(splat.format(source!, owner).trimEnd(), source!.trimEnd());
   });
 }
@@ -39,5 +39,5 @@ test("the front page's script reads without a problem", () => {
   const script = /```splatscript\n([\s\S]*?)```/.exec(front)?.[1];
   assert.ok(script);
   const owner = labs.splatLabsOwner(labs.PLATFORMER_ENEMY);
-  assert.deepEqual(splat.parse(script, { owner }).problems, []);
+  assert.deepEqual(splat.parseStrict(script, { owner }).problems, []);
 });

@@ -61,5 +61,6 @@ never how long it takes.
 when I start
   walk 3 steps over 2 seconds with ease-in
   walk 3 steps with cubic-bezier(0.55, 0, 1, 0.45)
-  my opacity is 50% over 1 second with steps(4, jump-none)
+  my opacity = 50% over 1 second with steps(4, jump-none)
+end
 ```

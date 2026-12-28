@@ -20,7 +20,7 @@ import { ROBOT_VOCABULARY } from "./fixtures/robot-vocabulary";
 
 const robots = createSplatScript(ROBOT_VOCABULARY);
 
-/** The words after "@x is" read as a built-in function. */
+/** The words after "@x =" read as a built-in function. */
 function builtin(text: string, say?: Parameters<typeof readScriptBuiltin>[1]) {
   const lexed = robots.lex(text);
   const [line] = groupLines(robots, lexed.tokens, lexed.lines);
@@ -31,7 +31,7 @@ const NOON = new Date("2026-03-04T12:30:00Z");
 
 test("a built-in function is read with its values", () => {
   assert.deepEqual(builtin("day of week"), { id: "day_of_week", values: [] });
-  assert.deepEqual(builtin("bigger of 3, 9 and 4"), {
+  assert.deepEqual(builtin("bigger of 3, 9, 4"), {
     id: "bigger",
     values: [3, 9, 4],
   });

@@ -6,6 +6,7 @@ Splat Script is a scripting language for games, written in short, plain lines:
 when I see {Hero} within 5 blocks
   say "Stop right there!"
   chase {Hero}
+end
 ```
 
 It was made for [Splat Labs](https://splatlabs.games), where kids use it to
@@ -128,11 +129,12 @@ const roller = { traits: { model: "roller" } };
 
 const script = `when I power on
 roll forward 3 metres
-if my battery is under 20
+if my battery < 20
 roll to the {Dock}
 end
 lift 2 metres
-rol back 1 metre`;
+rol back 1 metre
+end`;
 
 const read = robots.parse(script, { owner: roller });
 
@@ -174,7 +176,7 @@ const tidy = robots.format(script, roller);
 // when I power on
 //   roll forward 3 metres
 //
-//   if my battery is under 20
+//   if my battery < 20
 //     roll to the {Dock}
 //   end
 //   lift 2 metres
@@ -264,19 +266,21 @@ const cast = [
     owner: roller,
     source: `when I power on
   roll forward 3 metres
-  trigger "delivery" with @height is 2
-  roll back 3 metres`,
+  trigger "delivery" with @height = 2
+  roll back 3 metres
+end`,
   },
   {
     id: "Lou",
     owner: lifter,
     source: `when "delivery"
   lift trigger @height metres
-  if my battery is under 20
+  if my battery < 20
     log "Going to charge"
     roll to the {Dock}
     log "Charging"
-  end`,
+  end
+end`,
   },
 ];
 
@@ -390,10 +394,11 @@ yardPlayer
       id: "Rosie",
       owner: roller,
       source: `when I power on
-  @way is {back GATE}
+  @way = {back GATE}
   if @way is shut and the {gate} is open
     log "@way is shut, so I go by the other one"
-  end`,
+  end
+end`,
     },
   ])
   .step();
@@ -456,7 +461,7 @@ const again = player.stage(
     {
       id: "Rosie",
       owner: roller,
-      source: "every 1 second\n  roll back 1 metre",
+      source: "every 1 second\n  roll back 1 metre\nend",
     },
   ],
   { saved },
@@ -564,7 +569,7 @@ const polite = createSplatScript({
   },
 });
 
-const politeNote = polite.parse("when I power on\n  rol back 1 metre", {
+const politeNote = polite.parse("when I power on\n  rol back 1 metre\nend", {
   owner: roller,
 }).problems[0]?.message; // 'Did you mean "roll"? I read it that way.'
 const ceiling = polite.message("robots/ceiling", { metres: 3 });
@@ -600,7 +605,7 @@ const careful = createSplatScript({
   },
 });
 
-const carefulNote = careful.parse("when I power on\n  lift 9 metres", {
+const carefulNote = careful.parse("when I power on\n  lift 9 metres\nend", {
   owner: lifter,
 }).problems[0]?.message; // "The ceiling is 3 metres up. Lift less."
 ```
@@ -638,7 +643,7 @@ const ids = new Map(
 );
 const triggers = scriptTriggerIndex(cast.map(({ source }) => source));
 
-const lost = robots.parse("when I power on\n  {Lu} lift 2 metres", {
+const lost = robots.parse("when I power on\n  {Lu} lift 2 metres\nend", {
   owner: roller,
   self: "Rosie",
   ids,
@@ -660,32 +665,63 @@ writes them (`ease-in`, `cubic-bezier(…)`, `linear(…)`, `steps(…)`), so
 anything copied from a CSS generator works. `readTimingFunction` reads one,
 and `scriptTimingValue` says how far along a move is at a given time.
 
-## Strict syntax and migration
+## Convert an older script
 
-New content should use symbolic bindings and comparisons:
-
-```splatscript
-@score = @score + 1
-if @score >= 3 and @lives != 0
-  log "ready"
-end
-```
-
-`splat.parseStrict(source, reading)` rejects retired phrase spellings before
-the normal reader runs. To convert an existing script explicitly, import the
-optional migration entry so the converter stays out of the normal player
-bundle:
+The explicit migration entry reads the previous grammar and proposes current
+source. Normal parsing and playing do not invoke it. Keep the original until
+you have reviewed the result in its game.
 
 ```ts
 import { convertScript } from "@splatlabsgames/splat-script/migration";
 
-const oldSource = "if @score is at least 3\nend if";
-const result = convertScript(oldSource);
-// Review result.notes before using result.converted.
+const oldSource = "when I power on\n  roll forward 1 metre";
+const result = convertScript(oldSource, {
+  vocabulary: robots.vocabulary,
+  reading: { owner: roller },
+});
 ```
 
-The converter is deterministic and preserves ambiguous game predicates for
-manual review. It never executes the input or writes a saved game.
+Supply the same owner, IDs and shared functions as the host. `current` and
+`converted`, when a context is supplied, mean the candidate passed that context's parser without errors or warnings. `verified` also confirms that a changed script has the same execution
+tree as its original, apart from source locations and explicit increments.
+Without an owner context, `verified` is false and the output is only a candidate. `needs-review` and `invalid` require attention; inspect `notes` and
+`strictProblems`. Each note's `target` identifies which source its coordinates
+refer to; an omitted target means the original source. Conversion preserves
+quoted words and comments. Read every reported change before applying it.
+
+When a script depends on other source, use `prepareMigrationContext(context,
+{ shared, own, family })` before calling `convertScript`. Each shared or own
+entry has `{ source, owner }`; a family has `{ source, name? }`. It converts
+those dependencies first and returns separate old/current scope trees in
+`context`, their conversion `results`, and a `ready` flag. Review every related
+result and require `ready` before applying the dependent script. Hosts remain
+responsible for supplying the real ID directory, owner traits and catalogs.
+
+Saved execution state needs a separate migration. The player exports
+`SCRIPT_COMPILER_VERSION`; old states must not resume against a new program's
+instruction indexes. `migrateScriptState(state, oldProgram, newProgram)` from
+the migration entry preserves variables, waits and frames only when the
+captured old program matches and the instruction layouts are equivalent.
+It retains the original identity for random choices and trigger tokens. Active
+told functions and commands must match their captured instruction; changed
+layouts and unverified embedded instructions require review. The normal player
+reports an incompatible save and preserves it without replaying
+initializers. Capture the original source, owner, shared/family sources and
+program before upgrading; never substitute a fresh state for earned progress.
+
+The command-line tool uses the same converter:
+
+```sh
+splat-script-migrate old.splat --context ./migration-context.mjs --out converted.splat
+splat-script-migrate old.splat --context ./migration-context.mjs --json
+```
+
+The context file exports `{ vocabulary, reading }` as its default export. It is
+a local JavaScript module, so use one you trust. Without a context, only core
+language words are known. Input defaults to stdin; output defaults to stdout.
+`--out` refuses to overwrite a file and writes nothing when review is needed.
+Exit status 0 means a validated candidate, 2 means review is required, and 1
+means the command failed. `--json` includes both source texts and diagnostics.
 
 ## Working on it
 

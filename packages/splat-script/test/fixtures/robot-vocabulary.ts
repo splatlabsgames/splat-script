@@ -142,7 +142,7 @@ export const ROBOT_VOCABULARY = defineVocabulary({
       key: "battery",
       words: ["battery"],
       setByStep: true,
-      check: { example: "under 20", percent: true },
+      check: { example: "< 20", percent: true },
     },
     {
       key: "lamp",
@@ -272,7 +272,7 @@ export const ROBOT_VOCABULARY = defineVocabulary({
   checks: [
     {
       id: "battery",
-      example: "if my battery is under 20",
+      example: "if my battery < 20",
       help: "Check how full my battery is, in percent.",
     },
     {
@@ -429,8 +429,8 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     {
       id: "my_lamp",
       kind: "look",
-      patterns: ["my lamp is {choice}"],
-      example: "my lamp is green",
+      patterns: ["my lamp = {choice}"],
+      example: "my lamp = green",
       help: "The color of my lamp.",
       choices: ["red", "green", "amber"],
       choiceOwners: { amber: { site: ["yard"] } },
@@ -439,16 +439,16 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     {
       id: "my_glow",
       kind: "look",
-      patterns: ["my glow is {percent}"],
-      example: "my glow is 50%",
+      patterns: ["my glow = {percent}"],
+      example: "my glow = 50%",
       help: "How bright I am.",
       glides: true,
     },
     {
       id: "my_tune",
       kind: "look",
-      patterns: ["my tune is {tune}"],
-      example: "my tune is silence",
+      patterns: ["my tune = {tune}"],
+      example: "my tune = silence",
       help: "What I hum.",
       hiddenFrom: [{ withoutNames: ["tunes"] }],
     },

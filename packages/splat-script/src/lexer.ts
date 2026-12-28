@@ -908,6 +908,21 @@ function strictLexLine(
         continue;
       }
     }
+    if (
+      char === "'" &&
+      /^'s\b/i.test(text.slice(index)) &&
+      tokens.at(-1)?.type === "id"
+    ) {
+      tokens.push({
+        type: "word",
+        value: "'s",
+        line,
+        start: index,
+        end: index + 2,
+      });
+      index += 2;
+      continue;
+    }
     if (char === "(" || char === ")" || char === ",") {
       tokens.push({
         type: "punctuation",
@@ -919,9 +934,27 @@ function strictLexLine(
       index += 1;
       continue;
     }
+    if (char === "×" || char === "÷") {
+      tokens.push({
+        type: "operator",
+        value: char === "×" ? "*" : "/",
+        line,
+        start: index,
+        end: index + 1,
+      });
+      index += 1;
+      continue;
+    }
     if (STRICT_OPERATOR_CHARS.has(char)) {
       const start = index;
-      while (index < text.length && STRICT_OPERATOR_CHARS.has(text[index]!))
+      index += 1;
+      // A comparison followed by a signed value needs no whitespace (>=-2).
+      // Comparison characters still stay together, so === and => are errors.
+      while (
+        index < text.length &&
+        /[=<>!&|]/.test(text[index]!) &&
+        /[=<>!&|]/.test(char)
+      )
         index += 1;
       let value = text.slice(start, index);
       // `!@ready` is a common attempted negation in the retired syntax. Keep
@@ -1223,6 +1256,10 @@ function lexLine(
         tokens.push({
           type: "word",
           value,
+          ...(sign === "=" ? { binding: true as const } : {}),
+          ...(sign !== "=" && sign !== "≤" && sign !== "≥"
+            ? { comparison: sign as "==" | "!=" | "<" | "<=" | ">" | ">=" }
+            : {}),
           line,
           start: index,
           end: index + sign.length,

@@ -12,9 +12,12 @@ logs:
 # {Baker}'s script
 when I start
   trigger "bread ready" with 12
+end
+
 # {Miller}'s script
 when "bread ready"
   log "Bread is ready: trigger 1st value loaves"
+end
 ```
 
 <!-- gives -->
@@ -37,7 +40,7 @@ send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
 - The name is words in quotes. Capitals don't matter in it, nor do spaces at its
   ends, and several spaces count as one. A variable in it is not filled in.
 - The values after `with` are given in order, or each with a name:
-  `trigger "alarm" with @floor is 2, @who is {Baker}`. It is all or none of them.
+  `trigger "alarm" with @floor = 2, @who = {Baker}`. It is all or none of them.
 - `trigger my family` is not a trigger with a name. It is in
   [chapter 6](06-steps.md#families).
 
@@ -79,14 +82,17 @@ logs:
 ```splatscript
 # {Baker}'s script
 when I start
-  trigger "alarm" with @floor is 2, @what is "Fire"
+  trigger "alarm" with @floor = 2, @what = "Fire"
+end
+
 # {Miller}'s script
 when "alarm"
-  @from is {trigger id}
+  @from = {trigger id}
   log "trigger @what on floor trigger @floor, said @from"
-  @first is trigger 1st value
-  @third is trigger 3rd value
+  @first = trigger 1st value
+  @third = trigger 3rd value
   log "@first is the first value, and the third is [@third]"
+end
 ```
 
 <!-- gives -->
@@ -121,10 +127,13 @@ when I start
   log "Off you go"
   trigger "work"
   log "All back"
+end
+
 # {Miller}'s script
 when "work"
   wait 2 seconds
   log "Done"
+end
 ```
 
 <!-- gives -->
@@ -163,15 +172,21 @@ logs:
 # {Baker}'s script
 when I start
   trigger "alarm" and go
+end
 when "alarm"
   log "Baker heard it"
+end
+
 # {Miller}'s script
 when "alarm"
   stop triggering
   log "Miller heard it"
+end
+
 # {Guard}'s script
 when "alarm"
   log "never"
+end
 ```
 
 <!-- gives -->

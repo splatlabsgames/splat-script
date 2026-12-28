@@ -40,7 +40,12 @@ function raw(line: string): ScriptRawToken[] {
         value: Number.parseFloat(part),
         percent: part.endsWith("%"),
       };
-    return { ...place, type: "word", value: part };
+    return {
+      ...place,
+      type: "word",
+      value: part === "=" ? "is" : part,
+      ...(part === "=" ? { binding: true as const } : {}),
+    };
   });
 }
 
@@ -118,17 +123,17 @@ test("math that is one number is a number token", () => {
   ]);
 });
 
-test("tokens with no math come back as they were, without their commas", () => {
+test("tokens with no math come back as they were, with structural commas", () => {
   const { tokens, problems } = fold("say @name , 5");
   assert.deepEqual(problems, []);
   assert.deepEqual(
     tokens.map((token) => token.type),
-    ["word", "variable", "number"],
+    ["word", "variable", "word", "number"],
   );
 });
 
 test("a function in brackets is kept as a group, for the parser", () => {
-  const { tokens, problems } = fold("@x is ( double with 2 )");
+  const { tokens, problems } = fold("@x = ( double with 2 )");
   assert.deepEqual(problems, []);
   const group = tokens.at(-1);
   assert.equal(group?.type, "group");
@@ -149,18 +154,18 @@ test("a sum is shown as it would be written", () => {
 });
 
 test("the @variables in tokens are found in their math and brackets too", () => {
-  const { tokens } = fold("@a is @b + ( @c * 2 )");
+  const { tokens } = fold("@a = @b + ( @c * 2 )");
   assert.deepEqual(scriptTokenVariables(tokens), ["a", "b", "c"]);
 });
 
 test("math that can't be read is one problem, and breaks the line", () => {
   const cases: [string, RegExp][] = [
-    ["@x is 2 + )", /needs a number or a @variable after it/],
-    ["@x is 2 )", /has no "\(" before it/],
-    ["@x is ( 2 + 3", /can't find the "\)"/],
-    ['@x is "a" + 2', /Math is for numbers/],
-    ["@x is 2 * 50%", /A % can't go in math/],
-    ["@x is 2 + double", /put it in brackets/],
+    ["@x = 2 + )", /needs a number or a @variable after it/],
+    ["@x = 2 )", /has no "\(" before it/],
+    ["@x = ( 2 + 3", /can't find the "\)"/],
+    ['@x = "a" + 2', /Math is for numbers/],
+    ["@x = 2 * 50%", /A % can't go in math/],
+    ["@x = 2 + double", /put it in brackets/],
   ];
   for (const [line, message] of cases) {
     const { tokens, problems } = fold(line);

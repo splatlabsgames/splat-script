@@ -94,8 +94,8 @@ const CASTLE = defineVocabulary({
     {
       id: "my_speed",
       kind: "look",
-      patterns: ["my speed is {paces}"],
-      example: "my speed is 3 paces",
+      patterns: ["my speed = {paces}"],
+      example: "my speed = 3 paces",
       help: "How far I go in a second.",
     },
     {
@@ -301,7 +301,7 @@ export function castleProblems(cast = castleCast()): string[] {
   const triggers = scriptTriggerIndex(cast.map(({ source }) => source));
   return cast.flatMap(({ id, owner, source }) =>
     castleScript
-      .parse(source, { owner, self: id, ids, triggers })
+      .parseStrict(source, { owner, self: id, ids, triggers })
       .problems.map(({ line, message }) => `${id}, line ${line}: ${message}`),
   );
 }

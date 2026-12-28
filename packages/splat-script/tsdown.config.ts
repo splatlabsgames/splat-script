@@ -7,11 +7,17 @@ import { defineConfig } from "tsdown";
 export default defineConfig({
   entry: {
     index: "src/index.ts",
-    migration: "src/migration/index.ts",
     player: "src/player/index.ts",
+    "migration/index": "src/migration/index.ts",
+    "migration/cli": "cli/migrate.ts",
+  },
+  deps: {
+    alwaysBundle: ["@splatlabsgames/splat-script-legacy"],
+    onlyBundle: ["@splatlabsgames/splat-script"],
   },
   format: "esm",
   platform: "neutral",
+  external: [/^node:/],
   target: "es2022",
   dts: true,
   sourcemap: true,

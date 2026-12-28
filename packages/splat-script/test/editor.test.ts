@@ -69,21 +69,8 @@ function stepOf(text: string, owner?: ScriptOwner) {
   return block as Extract<ScriptBlock, { kind: "step" }>;
 }
 
-const SCRIPT = `# my robot
-my lamp is green
-when I power on
-  lift 1 metre
-  beep
-  my aisle is 3
-  my shelf is 2
-  beep 2 times
-  wait 2 seconds
-  if my battery is under 20%
-    lift 2 metres
-  end
-  I duck and go
-when "go"
-    fetch a "Small box"`;
+const SCRIPT =
+  '# my robot\nmy lamp = green\nwhen I power on\n  lift 1 metre\n  beep\n  my aisle = 3\n  my shelf = 2\n  beep 2 times\n  wait 2 seconds\n  if my battery < 20%\n    lift 2 metres\n  end\n  I duck and go\nend\nwhen "go"\n    fetch a "Small box"\nend';
 
 test("a line's colors follow the game's words", () => {
   assert.deepEqual(runs("lift 3 metres"), [
@@ -101,18 +88,17 @@ test("a line's colors follow the game's words", () => {
     "seconds=number",
   ]);
   assert.deepEqual(runs("when I bump a shelf").at(0), "when=event");
-  assert.deepEqual(runs("my lamp is green"), [
+  assert.deepEqual(runs("my lamp = green"), [
     "my=who",
     "lamp=property",
-    "is=set",
+    "==set",
     "green=number",
   ]);
-  assert.deepEqual(runs("if my battery is under 20%"), [
+  assert.deepEqual(runs("if my battery < 20%"), [
     "if=block",
     "my=who",
     "battery=property",
-    "is=compare",
-    "under=comparison",
+    "<=comparison",
     "20%=number",
   ]);
   // The language's own words are every game's.
@@ -166,15 +152,14 @@ test("the colors' own lists come from the vocabulary", () => {
   assert.deepEqual(runs("lift 3 metres deep").at(-1), "deep=number");
   assert.deepEqual(runs("lift 3 metres wide").at(-1), "wide=option");
   // What works a value out in a check: "the parcels on".
-  assert.deepEqual(runs("if the parcels on the {Shelf 3} is over 3"), [
+  assert.deepEqual(runs("if the parcels on the {Shelf 3} > 3"), [
     "if=block",
     "the=function",
     "parcels=function",
     "on=function",
     "the=id",
     "{Shelf 3}=id",
-    "is=compare",
-    "over=comparison",
+    ">=comparison",
     "3=number",
   ]);
   // A check written in passing starts with a word only a check has.
@@ -188,9 +173,9 @@ test("the colors' own lists come from the vocabulary", () => {
 });
 
 test("a property's words are colored in math, worked out from the properties", () => {
-  assert.deepEqual(runs("@x is my battery + my gap to the dock * 2"), [
+  assert.deepEqual(runs("@x = my battery + my gap to the dock * 2"), [
     "@x=variable",
-    "is=set",
+    "==set",
     "my=who",
     "battery=property",
     "my=who",
@@ -200,13 +185,13 @@ test("a property's words are colored in math, worked out from the properties", (
     "dock=function",
     "2=number",
   ]);
-  assert.ok(runs("@x is the dock's aisle + 1").includes("dock's=property"));
+  assert.ok(runs("@x = the dock's aisle + 1").includes("dock's=property"));
   // A vocabulary can list the words itself instead.
   const listed = createSplatScript({
     ...ROBOT_VOCABULARY,
     colors: { properties: ["battery"] },
   });
-  assert.deepEqual(runs("@x is my battery + my aisle", listed).slice(2), [
+  assert.deepEqual(runs("@x = my battery + my aisle", listed).slice(2), [
     "my=who",
     "battery=property",
     "my=who",
@@ -245,26 +230,7 @@ end`;
 test("Format lays a script out, with a blank line after a step that ends a beat", () => {
   assert.equal(
     formatScript(robots, SCRIPT, DEPOT_LIFTER),
-    `# my robot
-my lamp is green
-
-when I power on
-  lift 1 metre
-
-  beep
-  my aisle is 3
-  my shelf is 2
-
-  beep 2 times
-  wait 2 seconds
-
-  if my battery is under 20%
-    lift 2 metres
-  end
-  I duck and go
-
-when "go"
-  fetch a "Small box"`,
+    '# my robot\nmy lamp = green\n\nwhen I power on\n  lift 1 metre\n\n  beep\n  my aisle = 3\n  my shelf = 2\n\n  beep 2 times\n  wait 2 seconds\n\n  if my battery < 20%\n    lift 2 metres\n  end\n  I duck and go\nend\n\nwhen "go"\n  fetch a "Small box"\nend',
   );
   // A formatted script formats to itself.
   const formatted = formatScript(robots, SCRIPT, DEPOT_LIFTER);
@@ -328,8 +294,8 @@ test("a block shows its line's slots by what they are", () => {
   assert.deepEqual(slots('fetch a "Small box"'), [
     { type: "catalog", kind: "parcel", text: '"Small box"', start: 8, end: 19 },
   ]);
-  assert.deepEqual(slots("my lamp is green"), [
-    { type: "choice", text: "green", start: 11, end: 16 },
+  assert.deepEqual(slots("my lamp = green"), [
+    { type: "choice", text: "green", start: 10, end: 15 },
   ]);
   assert.deepEqual(slots("@n is my battery"), [
     { type: "variable", text: "@n", start: 0, end: 2 },
@@ -370,7 +336,7 @@ test("a number's limits come from its slot, its word and where it is written", (
   assert.deepEqual(slotsOf("swing 45"), [{ min: -90, max: 90, step: 1 }]);
   // The language's own: seconds, a share, how many times.
   assert.deepEqual(slotsOf("wait 2 seconds"), [{ min: 0, max: 30, step: 0.5 }]);
-  assert.deepEqual(slotsOf("my glow is 50%"), [{ min: 1, max: 99, step: 1 }]);
+  assert.deepEqual(slotsOf("my glow = 50%"), [{ min: 1, max: 99, step: 1 }]);
   assert.deepEqual(slotsOf("repeat 3 times"), [{ min: 1, max: 20, step: 1 }]);
   assert.equal(slotNumber(7, { min: 0, max: 3, step: 0.5 }), "3");
   assert.equal(slotNumber(1.5, { min: 0, max: 3, step: 0.5 }), "1.5");
@@ -414,11 +380,8 @@ test("a block offers the endings its line can take, and takes them off again", (
 });
 
 test("blocks move, copy and go, and only their own lines change", () => {
-  const source = `when I power on
-  beep
-  wait 2 seconds
-when "go"
-  lift 1 metre`;
+  const source =
+    'when I power on\n  beep\n  wait 2 seconds\nend\nwhen "go"\n  lift 1 metre\nend';
   const script = scriptToBlocks(robots, source, DEPOT_LIFTER);
   const beep = blockId(
     (script.blocks[0] as Extract<ScriptBlock, { kind: "rule" }>).body[0]!,
@@ -428,62 +391,54 @@ when "go"
   // A step can go in either rule, never at the top.
   assert.ok(places.list.every((place) => place.container !== TOP));
   assert.equal(
-    moveBlock(robots, source, DEPOT_LIFTER, beep, { container: "L4", index: 1 })
+    moveBlock(robots, source, DEPOT_LIFTER, beep, { container: "L5", index: 1 })
       ?.source,
-    `when I power on
-  wait 2 seconds
-when "go"
-  lift 1 metre
-  beep`,
+    'when I power on\n  wait 2 seconds\nend\nwhen "go"\n  lift 1 metre\n  beep\nend',
   );
   assert.equal(
     removeBlock(robots, source, DEPOT_LIFTER, beep),
-    `when I power on
-  wait 2 seconds
-when "go"
-  lift 1 metre`,
+    'when I power on\n  wait 2 seconds\nend\nwhen "go"\n  lift 1 metre\nend',
   );
   assert.equal(
     copyBlock(robots, source, DEPOT_LIFTER, beep)?.source,
-    `when I power on
-  beep
-  beep
-  wait 2 seconds
-when "go"
-  lift 1 metre`,
+    'when I power on\n  beep\n  beep\n  wait 2 seconds\nend\nwhen "go"\n  lift 1 metre\nend',
   );
 });
 
 test("a word dropped in goes where its kind can go", () => {
   assert.equal(wordsKind(robots, "beep", DEPOT_LIFTER), "step");
-  assert.equal(wordsKind(robots, "my lamp is red", DEPOT_LIFTER), "setup");
+  assert.equal(wordsKind(robots, "my lamp = red", DEPOT_LIFTER), "setup");
   assert.equal(wordsKind(robots, "when I power on", DEPOT_LIFTER), "rule");
   // A step with no rule to go in gets the vocabulary's example of one.
   assert.equal(
     addWords(robots, "", DEPOT_LIFTER, "beep")?.source,
-    "when I power on\n  beep\n",
+    "when I power on\n  beep\nend\n",
   );
   // A game that gives no example gets one every game can read.
   const bare = createSplatScript({ ...ROBOT_VOCABULARY, examples: {} });
   assert.equal(
     addWords(bare, "", DEPOT_LIFTER, "beep")?.source,
-    'when "go"\n  beep\n',
+    'when "go"\n  beep\nend\n',
   );
-  // A setting goes in before the rules.
+  // A setting can be a step; without a selection it joins the last rule.
   assert.equal(
-    addWords(robots, "when I power on\n  beep", DEPOT_LIFTER, "my lamp is red")
-      ?.source,
-    "when I power on\n  beep\n  my lamp is red",
+    addWords(
+      robots,
+      "when I power on\n  beep\nend",
+      DEPOT_LIFTER,
+      "my lamp = red",
+    )?.source,
+    "when I power on\n  beep\n  my lamp = red\nend",
   );
   assert.equal(
     addBranch(
       robots,
-      "when I power on\n  if I am docked\n    beep\n  end",
+      "when I power on\n  if I am docked\n    beep\n  end\nend",
       DEPOT_ROLLER,
       "L2",
       "else if",
     ),
-    "when I power on\n  if I am docked\n    beep\n  else if a 1 in 2 chance\n  end",
+    "when I power on\n  if I am docked\n    beep\n  else if a 1 in 2 chance\n  end\nend",
   );
 });
 
@@ -528,9 +483,9 @@ test("a tool that holds only the vocabulary's data colors, formats and reads blo
   );
   const scripts = [
     SCRIPT,
-    "@orders begins as 0\nwhen I bump a shelf\n  roll toward the {Dock}\n  beep",
+    "@orders begins as 0\nwhen I bump a shelf\n  roll toward the {Dock}\n  beep\nend",
     'when "go"\n  barter "Small box" for 3 credits\n  {Warehouse} lock up\n  swing 45',
-    "when I power on\n  if the parcels on the {Shelf 3} is over 3\n    lift 2 metres under 1 metre slowly\n  end",
+    "when I power on\n  if the parcels on the {Shelf 3} > 3\n    lift 2 metres under 1 metre slowly\n  end",
   ];
   for (const source of scripts)
     for (const owner of [DEPOT_LIFTER, DEPOT_ROLLER]) {
@@ -564,4 +519,21 @@ test("a vocabulary's colors and slot hints are checked", () => {
     'The colors\' units word "Deep" should be one word in small letters.',
     'The colors\' check function "Parcels On" should be in small letters.',
   ]);
+});
+
+test("symbolic operators keep their full role, including named argument bindings", () => {
+  for (const operator of ["==", "!=", "<", "<=", ">", ">="]) {
+    const source = `if @count ${operator} 3`;
+    const roles = robots.roles(source)[0]!;
+    const start = source.indexOf(operator);
+    assert.deepEqual(
+      roles.slice(start, start + operator.length),
+      Array(operator.length).fill("comparison"),
+    );
+  }
+  const source = 'trigger "alarm" with @count = 3, @name = "is under 5"';
+  const roles = robots.roles(source)[0]!;
+  for (const match of source.matchAll(/=/g))
+    assert.equal(roles[match.index], "set");
+  assert.equal(roles[source.indexOf("is under")], "text");
 });

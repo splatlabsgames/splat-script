@@ -18,34 +18,37 @@ const chapters = fs
 /** One script that shows most of what a script can say. */
 export const TOUR = `# The guard by the gate
 when I start
-  @count is 0
+  @count = 0
   @score = 0
-  my size is 2 blocks slowly
+  my size = 2 blocks slowly
   patrol
   log "ready"
+end
 
 when I see the {Hero} within 5 blocks
-  if my health is under 50 and @count is at least 3
+  if my health < 50 and @count >= 3
     say "Stop, @name! # not a note" # a note
-  else if @seen is yes
+  else if @seen == yes
     jump right 3 blocks, up 2 blocks
   end
   if @score >= 3 and @count != 0
     log "canonical"
   end
   chase the {Hero} for 2 seconds
-  @count goes up by 1
-  shared @alarm is yes
+  @count = @count + 1
+  shared @alarm = yes
   repeat 3 times
     dance with @count
     stop repeating
   end
   add 3 to @list
+end
 
 learn to dance with @n
-  @x is the number of {Heroes}
+  @x = the number of {Heroes}
   {Guard} attack and go
   give back @x
+end
 `;
 
 /**

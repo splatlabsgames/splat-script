@@ -1,37 +1,55 @@
 # 5. Checks
 
-## Strict condition grammar
+A check is what an `if` asks. It also follows `repeat until`, `whether`
+and `test if`, and can start a rule after `when`.
 
-The migration grammar uses symbols for value comparisons. A strict condition
-has one of `==`, `!=`, `<`, `<=`, `>` or `>=` between its two values. Boolean
-conditions use `not`, `and` and `or`; `not` binds first, then `and`, then `or`.
-Parentheses group a condition.
+## Comparing two values
 
-```text
-if (@score >= 3 and @lives != 0) or @debug == yes
-```
+Use one operator between two values:
 
-`is under`, `is over`, `more than`, `greater than`, and the other English
-comparison aliases belong to the migration input grammar. They are not strict
-comparison operators. `=` is assignment and is not valid between values in an
-`if` condition; use `==` for equality.
+| Written         | Asks                                       |
+| --------------- | ------------------------------------------ |
+| `@x == 3`       | Whether the values are equal               |
+| `@x != 3`       | Whether the values are different           |
+| `@x < 3`        | Whether the left value is smaller          |
+| `@x <= 3`       | Whether the left value is smaller or equal |
+| `@x > 3`        | Whether the left value is larger           |
+| `@x >= 3`       | Whether the left value is larger or equal  |
+| `@x == nothing` | Whether the value is nothing               |
+| `@x`            | Whether the variable holds yes             |
 
-A check is what an `if` asks. It is also what comes after `repeat until`,
-`whether` and `test if`, and what can start a rule after `when`.
+`=` assigns a value. `==` checks equality. Assignment is not a condition.
+Use the complete operator: `<=`, not `=<` or `< =`.
+
+[Chapter 3](03-values.md#comparing) defines equality, including numeric text,
+case handling, and the difference between nothing, zero, no and empty text.
+Words, yes, no, nothing and things use `==` or `!=`; ordering compares numbers.
+A game may allow a unit after a value, as in `my health < 50%`.
+
+Game predicates keep their registered words: `{Mill door} is open`,
+`the {Hero} is near`, and `"Feb" is in @months` are predicates, not value
+assignments. A numeric distance comparison uses its value, for example
+`my distance to the {Hero} <= 5`.
+
+### Migration input
+
+Older scripts used `is`, `is not`, `equals`, `is under`, `is over`,
+`is at least`, `is at most`, and similar phrases for value comparisons.
+Those spellings are input to the migration tool. Current examples use the
+operators above.
+
+## Grammar
 
 ```ebnf
-check    = part { "and" part } | part { "or" part }
-part     = [ "not" ] ( ( compare | in | empty | chance | game-check ) - joined
-         | compare-one-of )
+check    = disjunction
+disjunction = conjunction { "or" conjunction }
+conjunction = negation { "and" negation }
+negation = "not" negation | "(" check ")" | part
+part     = ( compare | in | empty | chance | game-check ) - joined
 joined   = { piece } ( "and" | "or" ) { piece }
-compare  = variable
-         | side "is" [ "not" ] [ than ] side
-         | side "equals" side
-         | property "is" [ "not" ] "within" side
-compare-one-of = side ( "is" [ "not" ] [ than ] | "equals" ) one-of
+compare  = variable | side operator side
+operator = "==" | "!=" | "<" | "<=" | ">" | ">="
 side     = value [ WORD ]
-than     = "under" | "below" | "over" | "above" | "at" "least" | "at" "most"
-         | "more" "than" | "less" "than"
 in       = [ "all" | "any" ] value ( "is" | "are" ) [ "not" ] "in"
            ( variable | ID )
 empty    = value "is" [ "not" ] "empty"
@@ -41,60 +59,23 @@ game-check = ( WORD | ID | ( "all" | "any" ) VARIABLE
            | VARIABLE ( "is" | "are" ) ) { piece }
 ```
 
-In words: a check is parts with `and` between, or with `or` between. The two rules
-with long names are only there to keep apart the two jobs of `and`. In `the bigger of
-@a and @b` it joins values, and everywhere else it starts the next part.
-
-## Comparing two values
-
-The left side is a variable, a property, a sum, or what a function gives back. A
-check can't start with words, a plain number or an ID, except to ask
-[what is in a list](#lists-and-families).
-
-| Written                       | Asks                           |
-| ----------------------------- | ------------------------------ |
-| `@x is 3`, `@x equals 3`      | Whether they are the same      |
-| `@x is under 3`, `below`, `<` | Whether it is less             |
-| `@x is less than 3`           | The same                       |
-| `@x is over 3`, `above`, `>`  | Whether it is more             |
-| `@x is more than 3`           | The same                       |
-| `@x is at least 3`, `>=`      | Whether it is the same or more |
-| `@x is at most 3`, `<=`       | Whether it is the same or less |
-| `@x is nothing`               | Whether it holds nothing       |
-| `@x`                          | The same as `@x is yes`        |
-
-- [Chapter 3](03-values.md#comparing) says when two values are the same.
-- Only `is` can take the words that compare. `@x equals at least 3` is an error.
-- Words in quotes, `yes`, `no`, `nothing` and things can only be checked with
-  `is`: `@name is over "Ann"` is an error. A variable that holds words can stand
-  there, and is compared as
-  [chapter 3](03-values.md#comparing) says.
-- `@x is nothing` is true only for nothing, never for `0`, `""` or `no`.
-- `within` is for properties that measure how far apart two things are:
-  `my distance to the {Hero} is within 5` is at most 5.
-- A game may let a unit follow the number: `my health is under 50%`.
-
 ## `not`
 
-`not` can stand in front of a check, or after its `is`. Both turn it round:
-`not @x is 3` is `@x is not 3`. Two of them turn it round twice.
+`not` reverses the following check. `not @x == 3` and `@x != 3` have the
+same result. Use parentheses to reverse a group: `not (@x == 1 or @x == 2)`.
+A game's negative predicate, such as `{Mill door} is not open`, keeps its
+registered wording.
 
-`not` is about its own part only. In `not @x is 1 and @y is 2`, the `@y is 2` is
-as written.
-
-A check about a thing that isn't there is false, so with `not` it is **true**. If
-there is no `{Mill door}`, then `the {Mill door} is not open` holds.
+A check about a thing that isn't there is false, so negating it is true.
 
 ## `and` and `or`
 
-With `and`, every part must be true. With `or`, one is enough. A line can't have
-both: that is the error `check.and-or`. Put one `if` inside another instead.
+`and` requires both checks. `or` requires either check. Comparisons bind
+before `not`, then `and`, then `or`; parentheses group checks explicitly.
+Write a complete comparison on each side: `@x == 1 or @x == 2`.
 
-Every part is a whole check: `@x is 1 or 2` is an error, and `@x is 1 or @x is 2`
-is right.
-
-The parts are looked at from left to right, and only as far as is needed. A
-function in a part runs only when that part is reached.
+Parts are evaluated from left to right, stopping as soon as the result is
+known. A function in a skipped part does not run or wait.
 
 <!-- script
 logs:
@@ -105,17 +86,18 @@ logs:
 
 ```splatscript
 when I start
-  @x is 1
-  @y is 2
-  if @x is 1 and @y is over 1
+  @x = 1
+  @y = 2
+  if @x == 1 and @y > 1
     log "both"
   end
-  if @x is 9 or @y is 2
+  if @x == 9 or @y == 2
     log "one"
   end
-  if not @x is 9
+  if not @x == 9
     log "not"
   end
+end
 ```
 
 <!-- gives -->
@@ -158,14 +140,15 @@ logs:
 
 ```splatscript
 when I start
-  @months is "Jan", "Feb"
+  @months = "Jan", "Feb"
   if "FEB" is in @months
     log "a month"
   end
-  @months is empty list
+  @months = empty list
   if @months is empty
     log "no months"
   end
+end
 ```
 
 <!-- gives -->

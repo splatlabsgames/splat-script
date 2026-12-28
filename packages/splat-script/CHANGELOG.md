@@ -5,6 +5,27 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Breaking: every normal parser and player entry now requires the canonical grammar and explicit block endings. `parseStrict` is an alias, and legacy reading remains confined to the migration entry.
+
+- Correct the function-placement diagnostic to suggest a current assignment.
+
+- Convert family-count comparisons in challenge tests while verifying their original execution tree.
+
+- Preserve saved random choices and trigger identity during explicit state migration; validate active told continuations before resuming. Convert grouped-call comparisons and preserve unnamed test labels.
+
+- Preserve existing symbolic comparison operators when conversion lacks context or encounters another invalid line.
+
+- Read own-variable types from canonical assignments and keep setting colors and retired-syntax suggestions consistent with the new grammar.
+
+- Version compiled continuations and preserve incompatible saves until explicit migration; verify instruction layouts before upgrading saved frames.
+
+- Use the vocabulary-aware condition reader and player for all checks; remove the separate experimental `parseStrictCondition` parser.
+
+- Add the optional migration entry and `splat-script-migrate` CLI with owner-aware validation, explicit review states, and non-overwriting file output.
+
+- Correct migration of logged checks and text comparisons, preserving game direction predicates and quoted text.
+- Align the specification examples and operator reference with canonical bindings and comparisons.
+
 ## 0.3.1 (2026-12-27)
 
 - Added `SCRIPT_SYNTAX_VERSION` and `SplatScript.syntaxVersion` so saved

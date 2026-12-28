@@ -127,7 +127,32 @@ export type ScriptCondition<
 > = {
   join: "and" | "or";
   atoms: Atom[];
+  /** Boolean grouping refers to the flat atoms by source-order index. */
+  expression?: ScriptConditionExpression;
 };
+
+export type ScriptConditionExpression =
+  | { kind: "atom"; index: number }
+  | { kind: "not"; child: ScriptConditionExpression }
+  | { kind: "and" | "or"; parts: ScriptConditionExpression[] };
+
+/** Evaluate grouping lazily; a skipped atom is never passed to holds. */
+export function scriptConditionValue<Atom extends ScriptCheckMarks>(
+  condition: ScriptCondition<Atom>,
+  holds: (atom: Atom, index: number) => boolean,
+): boolean {
+  const read = (node: ScriptConditionExpression): boolean => {
+    if (node.kind === "atom")
+      return holds(condition.atoms[node.index]!, node.index);
+    if (node.kind === "not") return !read(node.child);
+    return node.kind === "and" ? node.parts.every(read) : node.parts.some(read);
+  };
+  return condition.expression
+    ? read(condition.expression)
+    : condition.join === "and"
+      ? condition.atoms.every(holds)
+      : condition.atoms.some(holds);
+}
 
 /** The words after "is" that compare, longest first. */
 export const SCRIPT_COMPARES: readonly {
@@ -428,15 +453,21 @@ type WrittenValue = Exclude<ScriptValueArg, ScriptPointer | ScriptList>;
 
 /** A token as a value a check compares against, or undefined. */
 function tokenValue(token: PhraseToken): WrittenValue | undefined {
-  return token.type === "text"
+  return token.type === "number"
     ? token.value
-    : token.type === "variable"
-      ? { variable: token.value }
-      : token.type === "math"
-        ? token.value
-        : token.type === "result"
-          ? { result: token.value }
-          : undefined;
+    : token.type === "id"
+      ? { id: token.value }
+      : token.type === "word"
+        ? SCRIPT_VALUE_WORDS.get(token.value)
+        : token.type === "text"
+          ? token.value
+          : token.type === "variable"
+            ? { variable: token.value }
+            : token.type === "math"
+              ? token.value
+              : token.type === "result"
+                ? { result: token.value }
+                : undefined;
 }
 
 /**
@@ -448,7 +479,7 @@ function readValueCheck(
   splat: SplatScript,
   t: CheckTables,
   rest: readonly PhraseToken[],
-  lead: Extract<PhraseToken, { type: "variable" | "math" | "result" }>,
+  lead: PhraseToken,
   owner: ScriptOwner,
 ): { atom: ScriptConditionAtom; flip: boolean } | { error: CheckHookProblem } {
   const variableShown = (name: string) => scriptVariableShown(splat, name);
@@ -471,36 +502,29 @@ function readValueCheck(
   // "if @door_open" alone: "if @door_open is yes".
   if (rest.length === 1 && lead.type === "variable" && !read)
     return done({ kind: "variable", name: lead.value, op: "eq", value: true });
+  const operator = rest[1];
+  if (operator?.type !== "word" || !operator.comparison)
+    return wrong("check.comparison-operator");
+  // The legacy-shaped word tokens share the original symbol's full span.
+  // Consume that span only: "== over" cannot become a greater-than check.
   let at = 1;
-  const is = wordAt(rest, at);
-  if (is !== "is" && is !== "equals")
-    return wrong("check.is-after", { shown, example });
-  at += 1;
-  if (is === "is" && wordAt(rest, at) === "not") {
-    flip = true;
+  while (
+    at < rest.length &&
+    rest[at]!.start === operator.start &&
+    rest[at]!.end === operator.end
+  )
     at += 1;
-  }
-  let op: ScriptCompare = "eq";
-  // "my distance to the {Door} is within 5 blocks": at most 5.
-  if (wordAt(rest, at) === "within") {
-    if (!read || property?.to === undefined)
-      return wrong("check.within-not-distance");
-    if (is !== "is") return wrong("check.is-before-within", { shown });
-    op = "le";
-    at += 1;
-  } else {
-    const compare = scriptCompareAt(rest, at);
-    if (compare) {
-      // "equals" is "is the same as": it takes no "at least" or "under".
-      if (is !== "is")
-        return wrong("check.equals-with-compare", {
-          compare: compare.words.join(" "),
-          example,
-        });
-      op = compare.op;
-      at += compare.words.length;
-    }
-  }
+  const op: ScriptCompare = (
+    {
+      "==": "eq",
+      "!=": "eq",
+      "<": "lt",
+      "<=": "le",
+      ">": "gt",
+      ">=": "ge",
+    } as const
+  )[operator.comparison];
+  flip = operator.comparison === "!=";
   const token = rest[at];
   // What a rule the game starts brings: "trigger power-up is speed boost"
   // or "is a speed boost", without quotes, like a setting's words. Words
@@ -573,8 +597,7 @@ function readValueCheck(
     ? wrong("check.against-number", {
         shown,
         example:
-          checked?.example ??
-          (property?.to === undefined ? "over 1" : "under 5"),
+          checked?.example ?? (property?.to === undefined ? "> 1" : "< 5"),
       })
     : wrong("check.against-value", { shown, example });
   // A property's number can say its unit: "is under 5 blocks", "is over
@@ -586,12 +609,26 @@ function readValueCheck(
       ? 1
       : 0;
   if (!token || rest.length !== at + 1 + unit) return against;
-  const left: ScriptValueArg =
-    lead.type === "variable"
-      ? { variable: lead.value }
-      : lead.type === "math"
-        ? lead.value
-        : { result: lead.value };
+  const rightRead =
+    token.type === "variable" ? readPropertyVariable(token.value) : undefined;
+  if (token.type === "number" && token.percent && !checked?.percent)
+    return against;
+  if (
+    lead.type === "number" &&
+    lead.percent &&
+    !(rightRead && t.properties.get(rightRead.property)?.check?.percent)
+  )
+    return against;
+  const left = tokenValue(lead);
+  if (left === undefined) return against;
+  if (
+    op !== "eq" &&
+    (typeof left === "string" ||
+      typeof left === "boolean" ||
+      left === null ||
+      (!isScriptValueAsIs(left) && "id" in left))
+  )
+    return wrong("check.against-number", { shown, example: "==" });
   // "@key is nothing": never set, or cleared.
   if (wordAt(rest, at) === "nothing" && rest.length === at + 1 && !read) {
     if (op !== "eq") return wrong("check.nothing-needs-is", { example });
@@ -720,6 +757,17 @@ function readAtom(
   owner: ScriptOwner,
 ): Read {
   const t = tablesOf(splat);
+  // A symbolic comparison treats both sides as values, including entity IDs.
+  // Predicate matching below may give an entity its vocabulary word instead.
+  const operator = tokens[1];
+  if (tokens[0] && operator?.type === "word" && operator.comparison) {
+    const read = readValueCheck(splat, t, tokens, tokens[0], owner);
+    return "error" in read
+      ? read
+      : {
+          atom: { ...read.atom, ...(read.flip ? { not: true as const } : {}) },
+        };
+  }
   // An entity's ID reads as its plain word: "the {Hero} is near" as "the
   // hero is near" did.
   let rest: readonly PhraseToken[] = tokens.map((token) => {
@@ -847,44 +895,31 @@ export function readScriptCondition(
     return null;
   };
   if (tokens.length === 0) return report({ code: "check.empty" });
-  const joins = new Set(
-    tokens.flatMap((token) =>
-      token.type === "word" && (token.value === "and" || token.value === "or")
-        ? [token.value]
-        : [],
-    ),
-  );
-  if (joins.size > 1) return report({ code: "check.and-or" });
-  const join = joins.has("or") ? "or" : "and";
-  const parts: PhraseToken[][] = [[]];
-  for (const token of tokens) {
-    if (token.type === "word" && token.value === join) parts.push([]);
-    else parts.at(-1)?.push(token);
-  }
-  if (parts.some((part) => part.length === 0))
-    return report({ code: "check.missing-part", data: { join } });
   const t = tablesOf(splat);
-  // Once a check has named an entity that can be "they" (the hero), a
-  // later check on the line can say so: "the {Hero} is near the {Well}
-  // and they have 5 coins". "They have" and "they are" are read as "the
-  // hero has" and "the hero is".
   let named: string | undefined;
   const atoms: ScriptConditionAtom[] = [];
-  for (const part of parts) {
+  let failed: CheckHookProblem | undefined;
+  const atom = (
+    part: readonly PhraseToken[],
+  ): Extract<ScriptConditionExpression, { kind: "atom" }> => {
     const subject = named;
     const they =
-      subject !== undefined &&
-      part[0]?.type === "word" &&
-      part[0].value === "they"
-        ? part.map((token, index) => {
-            if (token.type !== "word") return token;
-            if (index === 0) return { ...token, value: subject };
-            if (index === 1 && token.value === "have")
-              return { ...token, value: "has" };
-            if (index === 1 && token.value === "are")
-              return { ...token, value: "is" };
-            return token;
-          })
+      subject !== undefined && wordAt(part, 0) === "they"
+        ? part.map((token, index) =>
+            token.type !== "word"
+              ? token
+              : {
+                  ...token,
+                  value:
+                    index === 0
+                      ? subject
+                      : index === 1 && token.value === "have"
+                        ? "has"
+                        : index === 1 && token.value === "are"
+                          ? "is"
+                          : token.value,
+                },
+          )
         : part;
     for (const token of part) {
       const word =
@@ -897,10 +932,66 @@ export function readScriptCondition(
         named = word;
     }
     const read = readAtom(splat, they, owner);
-    if ("error" in read) return report(read.error);
+    if ("error" in read) {
+      failed ??= read.error;
+      return { kind: "atom", index: 0 };
+    }
+    const index = atoms.length;
     atoms.push(read.atom);
-  }
-  return { join, atoms };
+    return { kind: "atom", index };
+  };
+  const split = (input: readonly PhraseToken[], join: "and" | "or") => {
+    const parts: PhraseToken[][] = [[]];
+    for (const token of input) {
+      if (wordAt([token], 0) === join) parts.push([]);
+      else parts.at(-1)!.push(token);
+    }
+    if (parts.some((part) => part.length === 0))
+      failed ??= { code: "check.missing-part", data: { join } };
+    return parts;
+  };
+  let grouped = false;
+  const readNot = (
+    input: readonly PhraseToken[],
+  ): ScriptConditionExpression => {
+    let from = 0;
+    while (wordAt(input, from) === "not") from += 1;
+    const rest = input.slice(from);
+    const first = rest[0];
+    if (rest.length === 1 && first?.type === "group" && first.condition) {
+      grouped = true;
+      const inside = readOr(first.tokens as PhraseToken[]);
+      return from % 2 ? { kind: "not", child: inside } : inside;
+    }
+    const result = atom(rest);
+    if (from % 2 && !failed) {
+      const item = atoms[result.index]!;
+      if (item.not) delete item.not;
+      else item.not = true;
+    }
+    return result;
+  };
+  const readAnd = (
+    input: readonly PhraseToken[],
+  ): ScriptConditionExpression => {
+    const parts = split(input, "and").map(readNot);
+    return parts.length === 1 ? parts[0]! : { kind: "and", parts };
+  };
+  const readOr = (input: readonly PhraseToken[]): ScriptConditionExpression => {
+    const parts = split(input, "or").map(readAnd);
+    return parts.length === 1 ? parts[0]! : { kind: "or", parts };
+  };
+  const expression = readOr(tokens);
+  if (failed) return report(failed);
+  const joins = new Set(
+    tokens.flatMap((token) =>
+      token.type === "word" && (token.value === "and" || token.value === "or")
+        ? [token.value]
+        : [],
+    ),
+  );
+  const join = joins.has("or") ? "or" : "and";
+  return { join, atoms, ...(grouped || joins.size > 1 ? { expression } : {}) };
 }
 
 /** The checks of the vocabulary's an owner is offered, in the order given. */

@@ -8,8 +8,10 @@ use from other places. A setting says how the script's owner starts out.
 
 New scripts use symbols for binding and value comparison. Write `=` for an
 assignment and one of `==`, `!=`, `<`, `<=`, `>` or `>=` for a comparison. The
-strict reader rejects the older `is`, `equals`, `under`, `over`, `more than`,
+reader rejects the older `is`, `equals`, `under`, `over`, `more than`,
 and similar spellings; the migration tool converts unambiguous old source.
+All normal parsing and execution use this grammar. `parseStrict` is an explicit
+alias of `parse`, not a separate language mode. Incomplete blocks never run.
 
 ```text
 my @visits = 0
@@ -28,7 +30,7 @@ logs:
 -->
 
 ```splatscript
-my color is red
+my color = red
 
 learn to call out with @what
   log "Fresh @what!"
@@ -72,7 +74,7 @@ and empty lines are already gone.
 | `a \| b`   | One or the other                       |
 | `a - b`    | `a`, but not when it is also `b`       |
 
-A comma that stands where the grammar has none is skipped.
+Commas separate values and arguments only where the grammar permits them.
 
 The grammar says which scripts have the right shape. It can't say which words a
 game has, so a line it allows can still be one no game understands. The rules in
@@ -81,12 +83,11 @@ words around it are part of this specification too.
 ## Rules
 
 A rule starts with an **event**: a line that begins with `when`, `every` or
-`after`. The lines under it are its steps, down to its `end`, the next rule or
-function, or the end of the script. A rule's `end` may be left out.
+`after`. The lines under it are its steps, down to its own bare `end`. Close it before starting the next rule or function.
 
 ```ebnf
 script   = { rule | function | setting }
-rule     = [ note ] event NEWLINE { block } [ open-if | end ]
+rule     = [ note ] event NEWLINE { block } end
 note     = "log" | "debug"
 event    = "when" ( TEXT | check | duration passed | game-words )
          | "every" duration { "and" part }
@@ -96,7 +97,7 @@ passed   = "pass" | "passes" | "have" "passed" | "elapse" | "elapses"
 
 `every` and `after` keep time. `when 3 seconds pass` is another way to write
 `after 3 seconds`. `when "alarm"` hears a [trigger](07-triggers.md), and
-`when @coins is at least 3` starts when a [check](05-checks.md) comes true. Every
+`when @coins >= 3` starts when a [check](05-checks.md) comes true. Every
 other event is the game's.
 
 A script can have each event line once. A second rule with the same line is left
@@ -104,7 +105,7 @@ out, with the warning `rule.twice`. In some games' scripts every one counts:
 see [owners](10-vocabulary.md#owners).
 
 <!-- script
-problems: warning rule.twice on 3
+problems: warning rule.twice on 4
 logs:
   first
 -->
@@ -112,15 +113,17 @@ logs:
 ```splatscript
 when I start
   log "first"
+end
 when I start
   log "second"
+end
 ```
 
 <!-- gives -->
 
 A reader gives this problem:
 
-- warning `rule.twice` on line 3
+- warning `rule.twice` on line 4
 
 It logs:
 
@@ -144,7 +147,7 @@ learn    = [ "secret" ] "learn" ( [ "to" ] name [ "with" takes ]
          | "filter" name "with" VARIABLE )
 name     = ( plain - ( "to" | reserved ) ) { plain }
 plain    = WORD - "with"
-takes    = VARIABLE { [ "," ] VARIABLE } [ "," ]
+takes    = VARIABLE { "," VARIABLE }
 ```
 
 ## Blocks
@@ -156,17 +159,15 @@ block    = if end | repeat | step NEWLINE
 if       = [ note ] "if" check NEWLINE { block }
            { [ note ] "else" "if" check NEWLINE { block } }
            [ [ note ] "else" NEWLINE { block } ]
-open-if  = if [ open-if ]
 repeat   = [ note ] "repeat" [ rounds ] NEWLINE { block } end
-end      = [ note ] "end" { "when" | "if" | "repeat" | "learn" } NEWLINE
+end      = [ note ] "end" NEWLINE
 ```
 
 - An `else` belongs to the nearest `if` above it that is still open. An `if` can
   have any number of `else if` lines, then one `else`, which comes last.
-- A `repeat` needs its `end`. Without one it is the error `repeat.needs-end`, and
-  the whole repeat is left out.
-- An `if` needs its `end` too, except when nothing but the end of the rule comes
-  after it.
+- Every open block needs its own `end`. A missing one is
+  `strict.block.end`; a structurally incomplete script has no executable rules.
+- An `if` needs its own `end`, including when it is the last block in a rule.
 
 <!-- script
 logs:
@@ -175,14 +176,16 @@ logs:
 
 ```splatscript
 when I start
-  @oven is 50
+  @oven = 50
   wait 1 second
-  if @oven is over 90
+  if @oven > 90
     log "Hot"
-  else if @oven is over 40
+  else if @oven > 40
     log "Warm"
   else
     log "Cold"
+  end
+end
 ```
 
 <!-- gives -->
@@ -202,14 +205,12 @@ An `end` closes the nearest thing above it that is still open: a `repeat`, an
 line in an `if` or a `repeat` is written less far in than the first one there, it may
 not be where its writer thinks. The first such line gets the tip
 `block.still-inside`. An
-`end` with nothing to close is the error `end.nothing-to-close`.
+`end` with nothing to close is the error `strict.end.stray`.
 
-An `end` may name what it closes: `end repeat`, `end if`, `end when` or
-`end learn`. The name is only for the one reading. A wrong name, or more than
-one, gets a warning, and the `end` still closes what is nearest.
+Use one bare `end` for each block. A label such as `end if` belongs to old
+source and is removed during migration.
 
 <!-- script
-problems: warning end.closes-other on 4
 logs:
   Hello
   Hello
@@ -220,16 +221,12 @@ logs:
 when I start
   repeat 2 times
     log "Hello"
-  end if
+  end
   log "Bye"
-end when
+end
 ```
 
 <!-- gives -->
-
-A reader gives this problem:
-
-- warning `end.closes-other` on line 4
 
 It logs:
 
@@ -242,26 +239,27 @@ Bye
 <!-- /gives -->
 
 Because an `end` closes the nearest thing, one that is missing shows up later.
-Here the only `end` closes the `if`, so the `repeat` has none, and it is left
-out:
+Here the only `end` closes the `if`. Both the `repeat` and the rule remain
+open, so neither can run:
 
 <!-- script
-problems: error repeat.needs-end on 2
+problems: error strict.block.end on 1, error strict.block.end on 2
 -->
 
 ```splatscript
 when I start
   repeat 2 times
-    if @x is 3
+    if @x == 3
       log "Three"
     end
 ```
 
 <!-- gives -->
 
-A reader gives this problem:
+A reader gives these problems:
 
-- error `repeat.needs-end` on line 2
+- error `strict.block.end` on line 1
+- error `strict.block.end` on line 2
 
 <!-- /gives -->
 
@@ -275,40 +273,55 @@ A line outside any rule sets the script's owner up, before anything runs.
 ```ebnf
 setting  = [ note ] ( "my" game-words
          | "secret" ( piece - "learn" ) { piece }
-         | VARIABLE ( WORD - ( "is" | "goes" ) ) { piece }
+         | VARIABLE "=" ( value | list | empty-list )
          | "i" game-words
          | ID game-words ) NEWLINE
 ```
 
 Which settings there are is up to the game. What the grammar allows is how they
-can start: `my color is red`, `secret my @plan is "run"`, `@coins starts at 10`,
+can start: `my color = red`, `secret my @plan = "run"`, `@coins = 10`,
 `I am asleep`.
 
 - Settings may stand anywhere outside a rule: before the first one, or after a
   rule or function that has its `end`. Under a rule with no `end`, the same line
   is one of its steps.
-- A `my` line can set several things, with commas between, and leave out the
-  words they share: `my color is red, opacity is 50%` is `my color is red` and
-  `my opacity is 50%`. `and` can't part them: that is the error `my-line.and`.
+- Write one setting per line, including its full name: `my color = red`
+  followed on the next line by `my opacity = 50%`. Commas separate values,
+  not settings. The migration tool expands old compact settings.
 - A setting is worked out before anything has run, so it can't use a function, a
   filter or [code in quotes](01-text.md#code-in-quotes) that has one.
 
 <!-- script
-problems: error my-line.and on 2, error top.no-functions on 3
+problems: error strict.setting.compact on 1
 -->
 
 ```splatscript
-my color is red, opacity is 50%
-my color is red and opacity is 50%
-my @half is 7 / 2 then rounded
+my color = red, opacity = 50%
 ```
 
 <!-- gives -->
 
-A reader gives these problems:
+A reader gives this problem:
 
-- error `my-line.and` on line 2
-- error `top.no-functions` on line 3
+- error `strict.setting.compact` on line 1
+
+<!-- /gives -->
+
+A separate setting with a filter is also invalid during setup:
+
+<!-- script
+problems: error top.no-functions on 1
+-->
+
+```splatscript
+my @half = 7 / 2 then rounded
+```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `top.no-functions` on line 1
 
 <!-- /gives -->
 
@@ -320,12 +333,12 @@ Every other line in a rule or a function is a **step**.
 step       = [ note ] ( own-step | tell | game-step | setting-step )
 game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
-           | VARIABLE "is" WORD { piece } ) - own-line
+           | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
 own-start  = "wait" | "trigger" | "test" | "log" | "debug"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
-           | VARIABLE "is" ( "whether" | "random" "number" )
+           | VARIABLE "=" ( "whether" | "random" "number" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
@@ -341,7 +354,7 @@ game's, or a function of the script's own.
 [Chapter 10](10-vocabulary.md#matching-a-line) says how a line is matched to one.
 It can't start as one of the language's own does (`own-start`).
 A game's word may start with a variable it sets, as in
-`@reply is the answer to "Ready?"`.
+`@reply = the answer to "Ready?"`.
 
 A step outside any rule or function is the error `step.outside-rule`, or
 `if.outside-rule` for an `if`.

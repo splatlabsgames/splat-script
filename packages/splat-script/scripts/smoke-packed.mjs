@@ -43,7 +43,7 @@ const playing = `
   {
     const toy = api.createSplatScript({ name: "toy" });
     const stage = playerApi.createScriptPlayer(toy).stage([
-      { id: "Top", owner: { traits: {} }, source: "every 1 second\\n  @n goes up by 1" },
+      { id: "Top", owner: { traits: {} }, source: "every 1 second\\n  @n = @n + 1\\nend" },
     ]);
     while (stage.tick <= 60) stage.step();
     if (stage.variables.n !== 3) throw new Error("the player counted " + stage.variables.n);
@@ -57,14 +57,38 @@ const mathAndTiming = `
   const eased = api.scriptTimingValue(api.SCRIPT_TIMING_KEYWORDS["ease-in"], 0.5);
   if (Math.abs(eased - 0.3154) > 0.001) throw new Error("ease-in gave " + eased);
   const toy = api.createSplatScript({ name: "toy" });
-  const made = toy.parse('when "go"\\n  wait 1 second', { owner: { traits: {} } });
+  const made = toy.parse('when "go"\\n  wait 1 second\\nend', { owner: { traits: {} } });
   if (made.problems.length || made.rules.length !== 1)
     throw new Error("a script of the language's own words didn't read");
+  for (const retired of [
+    'when "go"\\n  @count is 1\\nend',
+    'when "go"\\n  @count = 1',
+    'when "go"\\n  if @count is 1\\n    wait 1 second\\n  end\\nend',
+  ]) {
+    if (!toy.parse(retired, { owner: { traits: {} } }).problems.length)
+      throw new Error("the default packed parser accepted retired syntax");
+  }
+`;
+
+const migration = `
+  import { spawnSync } from "node:child_process";
+  import { fileURLToPath } from "node:url";
+  import { readFileSync } from "node:fs";
+  const manifestUrl = import.meta.resolve("@splatlabsgames/splat-script/package.json");
+  const manifest = JSON.parse(readFileSync(fileURLToPath(manifestUrl), "utf8"));
+  const executable = fileURLToPath(new URL(manifest.bin["splat-script-migrate"], manifestUrl));
+  const migrationRun = spawnSync(process.execPath, [executable, "--json"], {
+    input: 'when "go"\\n  @count is 1', encoding: "utf8", timeout: 10000,
+  });
+  assert.equal(migrationRun.status, 0, migrationRun.stderr);
+  const migrationReport = JSON.parse(migrationRun.stdout);
+  assert.equal(migrationReport.verified, true);
+  assert.equal(migrationReport.converted, 'when "go"\\n  @count = 1\\nend');
 `;
 
 smokePacked({
   packageDir,
-  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\nimport * as playerApi from ${PLAYER};\n${mathAndTiming}${playing}`,
+  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\nimport * as playerApi from ${PLAYER};\n${mathAndTiming}${playing}${migration}`,
   cjs: `const api = require(${NAME});\nconst playerApi = require(${PLAYER});\n${mathAndTiming}${playing}`,
   types: [
     readme,

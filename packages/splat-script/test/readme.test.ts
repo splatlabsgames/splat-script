@@ -95,11 +95,12 @@ test("the README's code does what the README says", async () => {
       "when I power on",
       "  roll forward 3 metres",
       "",
-      "  if my battery is under 20",
+      "  if my battery < 20",
       "    roll to the {Dock}",
       "  end",
       "  lift 2 metres",
       "  rol back 1 metre",
+      "end",
     ].join("\n"),
   );
   assert.deepEqual(made.colors[1]?.slice(2, 6), [

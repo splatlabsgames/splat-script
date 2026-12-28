@@ -245,9 +245,15 @@ export abstract class ControlReader extends TellReader {
    */
   protected readForIn(header: ScriptLine): ScriptRepeat["each"] | null {
     const example = "repeat for @month in @months";
-    const tokens = header.tokens.filter((token) => !isWordToken(token, ","));
+    const tokens = header.tokens;
     const inAt = tokens.findIndex((token) => isWordToken(token, "in"));
-    const names = tokens.slice(2, inAt);
+    const writtenNames = tokens.slice(2, inAt);
+    const names =
+      writtenNames.length === 3 && isWordToken(writtenNames[1], ",")
+        ? [writtenNames[0], writtenNames[2]]
+        : writtenNames.length === 1
+          ? writtenNames
+          : [];
     const list = tokens.slice(inAt + 1);
     if (
       names.length < 1 ||
@@ -310,7 +316,7 @@ export abstract class ControlReader extends TellReader {
   protected readSetupList(
     line: ScriptLine,
   ): { line: ScriptLine; values: ScriptList } | null | undefined {
-    const tokens = line.tokens.filter((token) => !isWordToken(token, ","));
+    const tokens = line.tokens;
     const at = tokens.findIndex(
       (token, index) =>
         token.type === "variable" &&

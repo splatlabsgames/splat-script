@@ -70,7 +70,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "event",
     // "when" and a check: the parser reads the check itself.
     patterns: [],
-    example: "when @apples is at least 3",
+    example: "when @apples >= 3",
     help: "When a check comes true. It has to stop being true before it can set the rule off again.",
   },
   wait: {
@@ -116,7 +116,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "step",
     // "test if" and a check: the parser reads the check itself.
     patterns: [],
-    example: "test if @count is over 3",
+    example: "test if @count > 3",
     help: "Write whether a check is true right now, in a note only the one making the game sees.",
   },
   set_variable: {
@@ -124,8 +124,8 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "remember",
     sets: true,
     variableType: "value",
-    patterns: ["{variable} is {value}"],
-    example: "@count is 0",
+    patterns: ["{variable} = {value}"],
+    example: "@count = 0",
     help: "Remember a number, words, yes or no, or a thing, under a name of your own.",
   },
   add_to_list: {
@@ -161,7 +161,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     variableType: "yes_no",
     // "@x is whether" and a check: the parser reads the check itself.
     patterns: [],
-    example: "@big is whether @count is over 3",
+    example: "@big = whether @count > 3",
     help: "Remember whether a check is true right now, as yes or no.",
   },
   set_random: {
@@ -169,8 +169,8 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "remember",
     sets: true,
     variableType: "number",
-    patterns: ["{variable} is a random number from {range}"],
-    example: "@roll is a random number from 1 to 100",
+    patterns: ["{variable} = a random number from {range}"],
+    example: "@roll = a random number from 1 to 100",
     help: "Remember a whole number picked by chance, from the first to the second.",
   },
   goes_up_by: {
@@ -178,8 +178,9 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "remember",
     sets: true,
     variableType: "number",
-    patterns: ["{variable} goes up by {value}"],
-    example: "@count goes up by 1",
+    patterns: [],
+    unlisted: true,
+    example: "@count = @count + (1)",
     help: "Add to the number a variable holds.",
   },
   goes_down_by: {
@@ -187,8 +188,9 @@ export const SCRIPT_CORE_WORDS: Readonly<
     kind: "remember",
     sets: true,
     variableType: "number",
-    patterns: ["{variable} goes down by {value}"],
-    example: "@count goes down by 1",
+    patterns: [],
+    unlisted: true,
+    example: "@count = @count - (1)",
     help: "Take away from the number a variable holds.",
   },
   give_back: {

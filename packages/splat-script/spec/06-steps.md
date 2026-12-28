@@ -5,27 +5,25 @@ this, and they do the same thing in each.
 
 <!-- table: words -->
 
-| Name               | Written                                                                                                                                            | Kind          | Example                                  |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | ---------------------------------------- |
-| `heard`            | `when {text}`                                                                                                                                      | starts a rule | `when "alarm"`                           |
-| `every`            | `every {seconds}`                                                                                                                                  | starts a rule | `every 3 seconds`                        |
-| `after`            | `after {seconds}`, `when {seconds} pass`, `when {seconds} passes`, `when {seconds} have passed`, `when {seconds} elapse`, `when {seconds} elapses` | starts a rule | `after 3 seconds`                        |
-| `becomes_true`     | `when check`                                                                                                                                       | starts a rule | `when @apples is at least 3`             |
-| `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                          |
-| `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                        |
-| `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                        |
-| `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                       |
-| `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                             |
-| `test`             | `test if check`, `test {text} if check`                                                                                                            | step          | `test if @count is over 3`               |
-| `set_variable`     | `{variable} is {value}`                                                                                                                            | step          | `@count is 0`                            |
-| `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                   |
-| `remove_from_list` | `remove {value} from {variable}`                                                                                                                   | step          | `remove "Jan" from @months`              |
-| `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`         |
-| `set_whether`      | `{variable} is whether check`                                                                                                                      | step          | `@big is whether @count is over 3`       |
-| `set_random`       | `{variable} is a random number from {range}`                                                                                                       | step          | `@roll is a random number from 1 to 100` |
-| `goes_up_by`       | `{variable} goes up by {value}`                                                                                                                    | step          | `@count goes up by 1`                    |
-| `goes_down_by`     | `{variable} goes down by {value}`                                                                                                                  | step          | `@count goes down by 1`                  |
-| `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                      |
+| Name               | Written                                                                                                                                            | Kind          | Example                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------- |
+| `heard`            | `when {text}`                                                                                                                                      | starts a rule | `when "alarm"`                          |
+| `every`            | `every {seconds}`                                                                                                                                  | starts a rule | `every 3 seconds`                       |
+| `after`            | `after {seconds}`, `when {seconds} pass`, `when {seconds} passes`, `when {seconds} have passed`, `when {seconds} elapse`, `when {seconds} elapses` | starts a rule | `after 3 seconds`                       |
+| `becomes_true`     | `when check`                                                                                                                                       | starts a rule | `when @apples >= 3`                     |
+| `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                         |
+| `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                       |
+| `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                       |
+| `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                      |
+| `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                            |
+| `test`             | `test if check`, `test {text} if check`                                                                                                            | step          | `test if @count > 3`                    |
+| `set_variable`     | `{variable} = {value}`                                                                                                                             | step          | `@count = 0`                            |
+| `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                  |
+| `remove_from_list` | `remove {value} from {variable}`                                                                                                                   | step          | `remove "Jan" from @months`             |
+| `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`        |
+| `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`             |
+| `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100` |
+| `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                     |
 
 <!-- /table -->
 
@@ -34,9 +32,8 @@ in [chapter 2](02-shape.md#rules) and [chapter 9](09-running.md#what-starts-a-ru
 
 ```ebnf
 own-step = "wait" [ "for" ] duration
-         | variable "is" ( value | list | empty-list | "whether" check
+         | variable "=" ( value | list | empty-list | "whether" check
            | "random" "number" "from" sum "to" sum )
-         | variable "goes" ( "up" | "down" ) "by" value
          | "add" value "to" variable
          | "remove" value "from" variable
          | "set" "item" value "of" variable "to" value
@@ -61,17 +58,17 @@ The two ends of a range may be written either way round.
 
 ## Setting a variable
 
-`@count is 3` gives a variable a [value](04-math-and-functions.md#a-value).
-`{Baker}'s @loaves is 3` sets another script's. A property can only be set where
+`@count = 3` gives a variable a [value](04-math-and-functions.md#a-value).
+`{Baker}'s @loaves = 3` sets another script's. A property can only be set where
 the game has a step for it, and what a trigger brought can never be:
 `trigger.read-only`.
 
-- `@count goes up by 1` and `goes down by` add to the number the variable holds,
-  and take away from it. What isn't a number counts as 0, so the first
-  `goes up by 1` makes a new variable 1.
-- `@big is whether @count is over 3` keeps whether a check is true, as `yes` or
+- `@count = @count + 1` adds one; `@count = @count - 1` subtracts one.
+  The right side is evaluated before assignment. In math, nothing counts as
+  zero, so the first increment of an unset variable gives one.
+- `@big = whether @count > 3` keeps whether a check is true, as `yes` or
   `no`.
-- `@roll is a random number from 1 to 6` picks a whole number, and either end can
+- `@roll = a random number from 1 to 6` picks a whole number, and either end can
   be picked. Ends that aren't whole are rounded, and they may be written either
   way round.
 
@@ -82,10 +79,11 @@ logs:
 
 ```splatscript
 when I start
-  @count goes up by 5
-  @count goes down by 2
-  @big is whether @count is over 3
+  @count = @count + 5
+  @count = @count - 2
+  @big = whether @count > 3
   log "@count @big"
+end
 ```
 
 <!-- gives -->
@@ -119,7 +117,7 @@ logs:
 
 ```splatscript
 when I start
-  @l is empty list
+  @l = empty list
   add 1 to @l
   add 2 to @l
   add 2 to @l
@@ -129,6 +127,7 @@ when I start
   set item 1 of @l to 9
   set item 7 of @l to 9
   log "@l"
+end
 ```
 
 <!-- gives -->
@@ -157,7 +156,7 @@ rounds   = "forever"
 | ---------------------------------- | -------------------------------- |
 | `repeat 3 times`                   | That many times                  |
 | `repeat`, `repeat forever`         | Until the rule ends              |
-| `repeat until @x is 3`             | Until a check is true            |
+| `repeat until @x == 3`             | Until a check is true            |
 | `repeat for @n from 1 to 5`        | Counting, with the count in `@n` |
 | `repeat for @month in @months`     | Once for each value of a list    |
 | `repeat for @n, @month in @months` | The same, with its place in `@n` |
@@ -200,14 +199,15 @@ when I start
   repeat for @n from 5 to 1 by 2
     log "@n"
   end
-  @months is "Jan", "Feb", "Mar"
+  @months = "Jan", "Feb", "Mar"
   repeat for @n, @month in @months
     log "@n @month"
-    if @month is "Feb"
+    if @month == "Feb"
       stop repeating
     end
   end
   log "found it"
+end
 ```
 
 <!-- gives -->
@@ -241,8 +241,8 @@ These are for the one making the game. A player's screen never shows them.
   Words that come to nothing still write a line, an empty one.
 - `log @coins` writes what a variable or property holds. How that looks is left to
   the game.
-- `test if @coins is 3` writes whether a check is true. It can have a name:
-  `test "starts with 3" if @coins is 3`.
+- `test if @coins == 3` writes whether a check is true. It can have a name:
+  `test "starts with 3" if @coins == 3`.
 
 `debug` is another way to write `log`. A game may leave these notes out when
 nobody is there to read them. They must never change what a script does.
@@ -285,6 +285,7 @@ when I start
   {Baker} bake with 3 and go
   {Baker} say "Fresh bread!"
   {Baker} hide key
+end
 ```
 
 <!-- gives -->

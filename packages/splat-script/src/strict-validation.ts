@@ -1,102 +1,197 @@
+import { commentStart, lexStrictScript, scriptQuotedParts } from "./lexer";
 import type { ScriptProblem } from "./problems";
 
-export type StrictSyntaxProblem = ScriptProblem & {
-  code: string;
-};
+export type StrictSyntaxProblem = ScriptProblem & { code: string };
 
-const COMPARISON_WORDS =
-  /\b(?:is\s+)?(?:less\s+than|fewer\s+than|more\s+than|greater\s+than|at\s+least|at\s+most|under|below|over|above|equals)\b/i;
-const ASSIGNMENT =
-  /^\s*(?:(?:shared|my)\s+)?(?:@[_a-z\d]+|[a-z][a-z\d]*(?:\s+[a-z][a-z\d]*)*)\s+is\b/i;
-const LABELED_END = /^\s*end\s+(?:if|repeat|when|every|after|learn)\b/i;
-
+/** Mask data, keeping offsets and quote delimiters for value recognition. */
 function codeOnly(line: string): string {
-  let quote = false;
-  for (let index = 0; index < line.length; index += 1) {
-    if (line[index] === "\\") {
-      index += 1;
-      continue;
-    }
-    if (line[index] === '"') quote = !quote;
-    else if (line[index] === "#" && !quote) return line.slice(0, index);
-  }
-  return line;
+  const comment = commentStart(line);
+  return scriptQuotedParts(comment < 0 ? line : line.slice(0, comment))
+    .map((part) =>
+      part.quoted
+        ? `"${" ".repeat(Math.max(0, part.text.length - 2))}"`
+        : part.text.replace(
+            /\{[^}]*\}/g,
+            (id) => `{${" ".repeat(id.length - 2)}}`,
+          ),
+    )
+    .join("");
 }
 
-function problem(
-  line: number,
-  start: number,
-  end: number,
-  code: string,
-  message: string,
-): StrictSyntaxProblem {
-  return { line, start, end, severity: "error", code, message };
-}
-
-/** Find retired spellings without attempting to infer game-specific predicates. */
+/** Retired syntax is an error; registered game predicates keep their words. */
 export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
+  const lexed = lexStrictScript(source);
   const problems: StrictSyntaxProblem[] = [];
-  for (const [index, raw] of source
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .entries()) {
+  const blocks: { line: number; start: number; word: string }[] = [];
+  const add = (
+    line: number,
+    start: number,
+    end: number,
+    code: string,
+    message: string,
+  ) => {
+    problems.push({ line, start, end, severity: "error", code, message });
+  };
+  const missing = (block: (typeof blocks)[number]) =>
+    add(
+      block.line,
+      block.start,
+      block.start + block.word.length,
+      "strict.block.end",
+      `Close this ${block.word} block with its own end.`,
+    );
+  for (const [index, raw] of lexed.lines.entries()) {
     const line = index + 1;
-    const code = codeOnly(raw);
+    const code = codeOnly(raw).replace(
+      /^(\s*)(?:log|debug)\s+(?=[^"\s])/i,
+      (lead) => " ".repeat(lead.length),
+    );
     const trimmed = code.trim();
     if (!trimmed) continue;
-    if (/^(?:if|else\s+if)\b.*\bthen\s*$/i.test(trimmed))
-      problems.push(
-        problem(
+    const start = code.length - code.trimStart().length;
+    const header =
+      /^(when|whenever|every|after|(?:secret\s+)?learn|if|repeat)\b/i
+        .exec(trimmed)?.[1]
+        ?.toLowerCase();
+    if (header) {
+      if (
+        /^(?:when|whenever|every|after|(?:secret\s+)?learn)$/.test(header) &&
+        blocks.length
+      ) {
+        for (const block of blocks) missing(block);
+        blocks.length = 0;
+      }
+      blocks.push({ line, start, word: header });
+    }
+    if (/^end\b/i.test(trimmed)) {
+      if (trimmed.toLowerCase() !== "end")
+        add(
           line,
-          raw.toLowerCase().indexOf("then"),
-          raw.length,
-          "strict.header.then",
-          "Strict Splat Script ends an if header at the condition; remove `then`.",
-        ),
-      );
-    if (LABELED_END.test(code))
-      problems.push(
-        problem(
-          line,
-          raw.search(/end\s+/i),
+          start,
           raw.length,
           "strict.end.label",
-          "Strict Splat Script uses one bare `end` for every block.",
-        ),
-      );
-    if (/\b(?:goes\s+up|goes\s+down)\b/i.test(code))
-      problems.push(
-        problem(
-          line,
-          0,
-          raw.length,
-          "strict.assignment.increment",
-          "Write the new value explicitly, for example `@count = @count + 1`.",
-        ),
-      );
-    if (ASSIGNMENT.test(code))
-      problems.push(
-        problem(
-          line,
-          Math.max(0, code.search(/\bis\b/i)),
-          raw.length,
-          "strict.assignment.is",
-          "Strict assignments use `=` instead of `is`.",
-        ),
-      );
-    if (/^(?:if|else\s+if|repeat\s+until|when)\b/i.test(trimmed)) {
-      const match = COMPARISON_WORDS.exec(code);
-      if (match)
-        problems.push(
-          problem(
-            line,
-            match.index,
-            match.index + match[0].length,
-            "strict.condition.operator",
-            "Strict conditions use `==`, `!=`, `<`, `<=`, `>`, or `>=` between values.",
-          ),
+          "Use one bare end for each block.",
         );
+      if (!blocks.pop())
+        add(
+          line,
+          start,
+          raw.length,
+          "strict.end.stray",
+          "This end has no open block.",
+        );
+      continue;
     }
+    if (/^else\b/i.test(trimmed) && blocks.at(-1)?.word !== "if")
+      add(
+        line,
+        start,
+        raw.length,
+        "strict.else.stray",
+        "Else belongs inside an if block.",
+      );
+    if (/^(?:if|else\s+if)\b.*\bthen\s*$/i.test(trimmed))
+      add(
+        line,
+        code.toLowerCase().lastIndexOf("then"),
+        raw.length,
+        "strict.header.then",
+        "An if header ends at its condition; remove then.",
+      );
+    if (/^(?:(?:shared|my)\s+)?@\w+\s+goes\s+(?:up|down)\b/i.test(trimmed))
+      add(
+        line,
+        start,
+        raw.length,
+        "strict.assignment.increment",
+        "Write the new value explicitly, for example @count = @count + 1.",
+      );
+    if (/^(?:(?:shared|my)\s+)?@\w+\s+starts\s+at\b/i.test(trimmed))
+      add(
+        line,
+        start,
+        raw.length,
+        "strict.assignment.start",
+        "Initial values use =, for example @count = 0.",
+      );
+    const assignment =
+      /^(?:(?:secret\s+)?(?:(?:shared|my)\s+)?@\w+|(?:my|level|game)\s+[a-z][\w -]*)\s+is\b/i.exec(
+        trimmed,
+      );
+    if (assignment)
+      add(
+        line,
+        start + assignment[0].toLowerCase().lastIndexOf("is"),
+        raw.length,
+        "strict.assignment.is",
+        "Assignments use = instead of is.",
+      );
+    if (
+      /^my\s+[a-z][\w ]*\s*(?:=|is\b).*,\s*(?:my\s+)?[a-z][\w ]*\s*(?:=|is\b)/i.test(
+        trimmed,
+      )
+    )
+      add(
+        line,
+        start,
+        raw.length,
+        "strict.setting.compact",
+        "Put each setting on its own line, using =.",
+      );
+    const condition =
+      /^(?:if|else\s+if|repeat\s+until|when|whenever|every|test)\b/i.test(
+        trimmed,
+      ) || /\bwhether\b/i.test(trimmed);
+    if (condition) {
+      const from = /\bwhether\b/i.exec(code)?.index ?? 0;
+      const text = code.slice(from);
+      const retired =
+        /\bis\s+(?:not\s+)?(?:less\s+than|fewer\s+than|more\s+than|greater\s+than|at\s+least|at\s+most|under|below|over|above)\b|\bequals\b|\bis\s+(?:not\s+)?(?=(?:@|[\d"{]|-\d|yes\b|no\b|nothing\b))/i.exec(
+          text,
+        );
+      if (retired)
+        add(
+          line,
+          from + retired.index,
+          from + retired.index + retired[0].length,
+          "strict.condition.operator",
+          "Compare values with ==, !=, <, <=, >, or >=.",
+        );
+      for (const token of lexed.tokens)
+        if (
+          token.line === line &&
+          token.start >= from &&
+          token.type === "operator" &&
+          token.value === "="
+        ) {
+          // A named call argument uses = even inside a condition operand.
+          const before = lexed.tokens.filter(
+            (part) => part.line === line && part.end <= token.start,
+          );
+          const last = before.at(-1);
+          let withAt = -1;
+          let separatorAt = -1;
+          before.forEach((part, index) => {
+            if (part.type === "word" && part.value === "with") withAt = index;
+            if (
+              (part.type === "operator" && part.value !== "=") ||
+              (part.type === "word" && ["and", "or"].includes(part.value))
+            )
+              separatorAt = index;
+          });
+          if (last?.type === "variable" && withAt > separatorAt) continue;
+          add(
+            line,
+            token.start,
+            token.end,
+            "strict.condition.assignment",
+            "Use == to compare values; = assigns a value.",
+          );
+        }
+    }
+    for (const issue of lexed.problems.filter((issue) => issue.line === line))
+      problems.push({ ...issue, severity: "error" });
   }
+  for (const block of blocks) missing(block);
   return problems;
 }

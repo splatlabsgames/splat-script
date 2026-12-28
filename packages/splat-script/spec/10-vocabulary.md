@@ -19,7 +19,7 @@ A word is one of these kinds:
 | Event   | Something that happens: `when I start`               | At the start of a rule        |
 | Step    | Something done once: `wave`                          | In a rule or function         |
 | Mode    | Something its owner keeps doing: `follow the {Hero}` | In a rule or function         |
-| Setting | Something about its owner: `my color is {choice}`    | In one, or outside every rule |
+| Setting | Something about its owner: `my color = {choice}`     | In one, or outside every rule |
 
 A game can't change how the language's own words are written, or give a pattern of
 its own to one. It can say who has them, and leave out those that only make sense
@@ -149,6 +149,7 @@ when I start
   wavee
   walk 100 steps
   juggle
+end
 ```
 
 <!-- gives -->

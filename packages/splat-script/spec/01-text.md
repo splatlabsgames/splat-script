@@ -16,8 +16,9 @@ two together.
 - Curly quotes (`“ ” „`) are read as `"`, and curly apostrophes (`‘ ’`) as `'`,
   so text pasted from a letter or a chat still works.
 
-A script that is too long is read up to the limit and stops there, with
-`lex.too-many-lines` or `lex.too-many-letters`. See the
+A script that exceeds the line or character limit cannot run. The reader
+reports `lex.too-many-lines` or `lex.too-many-letters` and preserves the
+original source for editing; it does not execute a truncated prefix. See the
 [limits](12-reference.md#limits).
 
 ## Comments
@@ -33,6 +34,7 @@ logs:
 # The first thing I do.
 when I start
   log "Hello #1"  # The quoted "#" is part of the words.
+end
 ```
 
 <!-- gives -->
@@ -58,23 +60,21 @@ the same line. `any` in front of an ID is left out too. The rest of this
 specification writes them where they sound right, and the grammar leaves them
 out.
 
-Some words are read as another:
+Two word spellings normalize: `whenever` to `when`, and `towards` to
+`toward`. Math may use `×` and `÷` for `*` and `/`.
 
-| Written        | Read as       |
-| -------------- | ------------- |
-| `whenever`     | `when`        |
-| `towards`      | `toward`      |
-| `greater than` | `more than`   |
-| `fewer than`   | `less than`   |
-| `<`            | `is under`    |
-| `>`            | `is over`     |
-| `<=`, `≤`      | `is at most`  |
-| `>=`, `≥`      | `is at least` |
-| `×`            | `*`           |
-| `÷`            | `/`           |
+Binding and comparison operators are punctuation tokens:
 
-The `is` in the four signs is left out when `is` or `not` already stands before
-the sign, so `@x < 3`, `@x is < 3` and `@x is under 3` are the same.
+| Operator   | Job                          |
+| ---------- | ---------------------------- |
+| `=`        | Bind or assign a value       |
+| `==`, `!=` | Equal or different           |
+| `<`, `<=`  | Smaller, or smaller or equal |
+| `>`, `>=`  | Larger, or larger or equal   |
+
+An operator's characters must be adjacent. English comparisons and the
+Unicode comparison signs belong to migration input, not current source.
+Do not put `is` before a comparison operator.
 
 ## Numbers
 
@@ -94,13 +94,14 @@ logs:
 
 ```splatscript
 when I start
-  @a is -3
-  @b is 5
-  @c is @b - 3
-  @d is @b -3
+  @a = -3
+  @b = 5
+  @c = @b - 3
+  @d = @b -3
   log "@a"
   log "@c"
   log "@d"
+end
 ```
 
 <!-- gives -->
@@ -137,31 +138,25 @@ A backslash keeps the next letter as it is:
 
 `\shared` is the word "shared" in front of a variable, shown as a word.
 
-A quote that isn't closed on its line is an error, and the line is left out.
+A quote that is not closed is a structural error. The strict reader reports
+`strict.open-quote` and returns no executable rules for that script.
 
 <!-- script
-problems: error lex.open-quote on 2
-logs:
-  Still here
+problems: error strict.open-quote on 2
 -->
 
 ```splatscript
 when I start
   log "Hello
   log "Still here"
+end
 ```
 
 <!-- gives -->
 
 A reader gives this problem:
 
-- error `lex.open-quote` on line 2
-
-It logs:
-
-```text
-Still here
-```
+- error `strict.open-quote` on line 2
 
 <!-- /gives -->
 
@@ -191,8 +186,9 @@ learn double with @n
 end
 when I start
   log "Twice 2 is (double with 2)"
-  @answer is double with 2
+  @answer = double with 2
   log "Twice 2 is (@answer) (really)"
+end
 ```
 
 <!-- gives -->
@@ -230,13 +226,14 @@ logs:
 
 ```splatscript
 when I start
-  @coins is 3
+  @coins = 3
   log "I have @coins coins"
   log "Soon I have (@coins + 1) coins"
-  @note is "Kept: (@coins)"
-  @coins is 100
+  @note = "Kept: (@coins)"
+  @coins = 100
   log "@note"
   log "My name is \@coins (really)"
+end
 ```
 
 <!-- gives -->
@@ -269,9 +266,9 @@ is left out.
 
 ## Signs
 
-The signs `+`, `-`, `*`, `/`, `(`, `)` and `,` are pieces of their own. Any
-other sign (`:`, `!`, `;`, `.` and so on) is skipped, so `when I start:` is
-`when I start`.
+Arithmetic signs, binding and comparison operators, parentheses, and commas
+are pieces of their own. Other punctuation outside quoted text is an error:
+`when I start:` has an unexpected `:`, and `!` cannot replace `not`.
 
 A `(` right after a word, with no space, is only for
 [timings](08-timing.md), like `steps(4)`. Anywhere else it is the error
@@ -283,8 +280,9 @@ problems: error lex.brackets on 2
 -->
 
 ```splatscript
-when I start:
+when I start
   say("Hello")
+end
 ```
 
 <!-- gives -->
@@ -295,8 +293,8 @@ A reader gives this problem:
 
 <!-- /gives -->
 
-Commas part things in a list. Where a line has nothing to part, a comma means
-nothing.
+Commas separate list items, function parameters, call arguments, trigger values,
+and answer choices. They are not decorative punctuation.
 
 ## A line that carries on
 
@@ -311,10 +309,11 @@ logs:
 
 ```splatscript
 when I start
-  @letters is "A",
+  @letters = "A",
     "B",
     "C"
   log "@letters"
+end
 ```
 
 <!-- gives -->
@@ -351,6 +350,7 @@ when I start
   wait half a second
   wait a second
   log "Go"
+end
 ```
 
 <!-- gives -->

@@ -27,7 +27,7 @@ import {
   type ScriptValueArg,
 } from "../phrases";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "../problems";
-import { type ScriptOwner, scriptWordOf, type ScriptWordKind } from "../words";
+import { type ScriptOwner, type ScriptWordKind } from "../words";
 
 /**
  * What makes two rules the same rule: the same event, with the same words.
@@ -93,36 +93,15 @@ export function isBreakLine(line: ScriptLine): boolean {
   );
 }
 
-/**
- * A list written out after "@x is" or "starts at": two or more values with
- * commas between, and "and" before the last one if the kid likes ("Jan",
- * "Feb" and "Mar"). Undefined when the tokens aren't one. The lexer drops
- * commas, so the line's own text says where they were: "@a @b" is no list.
- */
+/** Two or more positional values separated by exactly one comma. */
 export function writtenList(
-  line: ScriptLine,
+  _line: ScriptLine,
   tokens: readonly PhraseToken[],
 ): ScriptValueArg[] | undefined {
-  const items = tokens.filter((token) => !isWordToken(token, ","));
-  const anded = items.length >= 3 && isWordToken(items.at(-2), "and");
-  const values = anded ? [...items.slice(0, -2), items.at(-1)!] : items;
-  if (values.length < 2) return undefined;
-  const read: ScriptValueArg[] = [];
-  for (const [index, token] of values.entries()) {
-    const value = callValue(token);
-    if (value === undefined) return undefined;
-    read.push(value);
-    if (index === 0 || (anded && index === values.length - 1)) continue;
-    const before = values[index - 1];
-    if (before.line !== token.line) continue;
-    const written = writtenLineOf(line, token);
-    const between = written.text.slice(
-      before.end - written.start,
-      token.start - written.start,
-    );
-    if (!between.includes(",")) return undefined;
-  }
-  return read;
+  const read = callValues(tokens);
+  return read && !read.names && read.values.length >= 2
+    ? read.values
+    : undefined;
 }
 
 /** Why a written list can't be one: yes, no or nothing in it. */
@@ -159,32 +138,34 @@ export function callValue(
 export function callValues(
   tokens: readonly PhraseToken[],
 ): { values: ScriptValueArg[]; names?: string[] } | null {
-  const separated = tokens.filter((token) => !isWordToken(token, ","));
-  const byName =
-    separated[0]?.type === "variable" && isWordToken(separated[1], "is");
-  const values: ScriptValueArg[] = [];
-  if (!byName) {
-    for (const token of separated) {
-      const value = callValue(token);
-      if (value === undefined) return null;
-      values.push(value);
-    }
-    return { values };
+  if (tokens.length === 0) return { values: [] };
+  const parts: PhraseToken[][] = [[]];
+  for (const token of tokens) {
+    if (isWordToken(token, ",")) parts.push([]);
+    else parts.at(-1)!.push(token);
   }
+  const byName =
+    parts[0]![0]?.type === "variable" && isWordToken(parts[0]![1], "is");
   const names: string[] = [];
-  for (let index = 0; index < separated.length; index += 3) {
-    const name = separated[index];
-    const value = callValue(separated[index + 2]);
-    if (
-      name?.type !== "variable" ||
-      !isWordToken(separated[index + 1], "is") ||
-      value === undefined
-    )
-      return null;
-    names.push(name.value);
+  const values: ScriptValueArg[] = [];
+  for (const part of parts) {
+    const value = callValue(part[byName ? 2 : 0]);
+    if (value === undefined || part.length !== (byName ? 3 : 1)) return null;
+    if (byName) {
+      const name = part[0]!;
+      const binding = part[1];
+      if (
+        name.type !== "variable" ||
+        binding?.type !== "word" ||
+        binding.value !== "is" ||
+        !binding.binding
+      )
+        return null;
+      names.push(name.value);
+    }
     values.push(value);
   }
-  return { values, names };
+  return { values, ...(byName ? { names } : {}) };
 }
 
 /**
@@ -249,178 +230,23 @@ export function writtenLineOf(
   return (token && line.continued?.[token.line]) ?? line.text;
 }
 
-/**
- * A "my" line's settings, one call each: the line split at commas, each
- * later clause read as written when it starts with "my", else with its own
- * "my" dropped and the longest lead of the first clause that makes it read
- * ("my shot speed is fast, size is small, spin is on" → "my shot speed is
- * fast" / "my shot size is small" / "my shot spin is on"). A line with
- * one clause reads as before. The parts are one change: a timing at the
- * end is every part's. With several clauses, each call says where its
- * clause is (`part`).
- */
+/** Read one complete setting; compact legacy settings belong to migration. */
 export function readLookLineCalls(
   splat: SplatScript,
   line: ScriptLine,
   owner: ScriptOwner,
   problems: ScriptProblem[],
   kinds: readonly ScriptWordKind[] = ["look"],
-): (ScriptCall & { part?: ScriptLinePart })[] {
-  const parts: PhraseToken[][] = [[]];
-  for (const token of line.tokens) {
-    if (token.type === "word" && token.value === ",") parts.push([]);
-    else parts.at(-1)!.push(token);
-  }
-  const clauses = parts.filter((part) => part.length > 0);
-  // A comma joins the parts, not "and". A game says when the "and" is
-  // part of a name instead ("my weather is wind and snow").
-  const and = splat.vocabulary.hooks?.lines?.andInName?.(line)
-    ? undefined
-    : line.tokens.find(
-        (token) => token.type === "word" && token.value === "and",
-      );
-  if (and && clauses.length > 0 && line.tokens[0]?.type === "word") {
-    const written = writtenLineOf(line, and);
-    const alone = !line.continued;
-    problems.push({
-      line: and.line,
-      start: and.start,
-      end: and.end,
-      severity: "error",
-      ...scriptSaid(splat, "my-line.and"),
-      ...(alone
-        ? {
-            suggestion: written.text.replace(/\s*,?\s+and\s+/gi, ", ").trim(),
-          }
-        : {}),
-    });
-    return [];
-  }
-  const writtenLine = (token: PhraseToken | undefined): LineText =>
-    writtenLineOf(line, token);
-  const read = (
-    tokens: readonly PhraseToken[],
-    into: ScriptProblem[],
-    shown: readonly PhraseToken[] = tokens,
-    lead = "",
-  ): ScriptCall | null => {
-    const first = shown[0];
-    const last = shown.at(-1);
-    const written = writtenLine(first);
-    const text = {
-      text:
-        first && last
-          ? written.text.slice(
-              first.start - written.start,
-              last.end - written.start,
-            )
-          : written.text,
-      start: first?.start ?? written.start,
-      end: last?.end ?? written.end,
-      number: first?.line ?? line.number,
-      ...(lead ? { lead } : {}),
-    };
-    return readScriptPhrase(splat, tokens, text, kinds, owner, into);
-  };
-  if (clauses.length <= 1) {
-    const call = read(line.tokens, problems);
-    return call ? [call] : [];
-  }
-  const [head, ...rest] = clauses;
-  const calls: (ScriptCall & { part?: ScriptLinePart })[] = [];
-  const headCall = read(head, problems);
-  if (headCall) calls.push({ ...headCall, part: clausePart(head) });
-  // The leads a later clause may borrow: the first clause's opening words,
-  // longest first, down to "my" alone.
-  const leadWords: PhraseToken[] = [];
-  for (const token of head) {
-    if (token.type !== "word") break;
-    leadWords.push(token);
-  }
-  const leads = leadWords
-    .map((_, index) => leadWords.slice(0, leadWords.length - index))
-    .filter((lead) => lead.length >= 1);
-  for (const clause of rest) {
-    const own = clause[0]?.type === "word" && clause[0].value === "my";
-    const tries: { tokens: PhraseToken[]; shown: PhraseToken[] }[] = [];
-    if (own) tries.push({ tokens: clause, shown: clause });
-    const bare = own ? clause.slice(1) : clause;
-    for (const lead of leads)
-      tries.push({ tokens: [...lead, ...bare], shown: clause });
-    let call: ScriptCall | null = null;
-    let found: ScriptProblem[] = [];
-    for (const attempt of tries) {
-      const scratch: ScriptProblem[] = [];
-      const borrowed = attempt.tokens
-        .slice(0, attempt.tokens.length - bare.length)
-        .map((token) => (token.type === "word" ? token.value : "?"))
-        .join(" ");
-      const read1 = read(attempt.tokens, scratch, attempt.shown, borrowed);
-      if (read1 && !scratch.some((problem) => problem.severity === "error")) {
-        call = read1;
-        found = scratch;
-        break;
-      }
-    }
-    if (call) {
-      problems.push(...found);
-      calls.push({ ...call, part: clausePart(clause) });
-      continue;
-    }
-    const first = clause[0]!;
-    const last = clause.at(-1)!;
-    const lead = (leads.find((each) => each.length === 2) ?? leads.at(-1) ?? [])
-      .map((token) => (token.type === "word" ? token.value : ""))
-      .join(" ");
-    const written = writtenLine(first);
-    problems.push({
-      line: first.line,
-      start: first.start,
-      end: last.end,
-      severity: "error",
-      ...scriptSaid(splat, "my-line.part-unread", {
-        part: written.text.slice(
-          first.start - written.start,
-          last.end - written.start,
-        ),
-        lead,
-      }),
-    });
-  }
-  // A timing at the end is the whole line's: every part that can change
-  // slowly, and has no timing of its own, takes it ("my opacity is 0, hue
-  // is 50 over 2 seconds" changes both over 2 seconds).
-  const ending = calls.at(-1)?.args;
-  if (ending && (ending.overSeconds !== undefined || ending.timing))
-    for (const call of calls.slice(0, -1)) {
-      const word = scriptWordOf(splat, call.word);
-      if (!word.glides && !word.timed) continue;
-      if (call.args.overSeconds !== undefined || call.args.timing) continue;
-      call.args = {
-        ...call.args,
-        ...(ending.overSeconds !== undefined
-          ? { overSeconds: ending.overSeconds }
-          : {}),
-        ...(ending.overSecondsTo !== undefined
-          ? { overSecondsTo: ending.overSecondsTo }
-          : {}),
-        ...(ending.refs?.overSeconds || ending.refs?.overSecondsTo
-          ? {
-              refs: {
-                ...call.args.refs,
-                ...(ending.refs.overSeconds
-                  ? { overSeconds: ending.refs.overSeconds }
-                  : {}),
-                ...(ending.refs.overSecondsTo
-                  ? { overSecondsTo: ending.refs.overSecondsTo }
-                  : {}),
-              },
-            }
-          : {}),
-        ...(ending.timing ? { timing: ending.timing } : {}),
-      };
-    }
-  return calls;
+): ScriptCall[] {
+  const call = readScriptPhrase(
+    splat,
+    line.tokens,
+    { ...line.text, number: line.number },
+    kinds,
+    owner,
+    problems,
+  );
+  return call ? [call] : [];
 }
 
 /** `{trigger id}`, or `{trigger id} @x`, among a line's tokens. */

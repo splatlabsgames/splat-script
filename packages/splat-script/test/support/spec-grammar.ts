@@ -25,16 +25,8 @@ const SAME_WORDS: Readonly<Record<string, string>> = {
   whenever: "when",
   towards: "toward",
 };
-const COMPARES: Readonly<Record<string, readonly string[]>> = {
-  "<": ["under"],
-  ">": ["over"],
-  "<=": ["at", "most"],
-  "≤": ["at", "most"],
-  ">=": ["at", "least"],
-  "≥": ["at", "least"],
-};
 const PIECE =
-  /(?<space>[^\S\n]+)|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare><=|>=|[<>≤≥])|(?<sign>[-+*/×÷(),])|(?<other>.)/gu;
+  /(?<space>[^\S\n]+)|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare>==|!=|<=|>=|[=<>])|(?<sign>[-+*/×÷(),])|(?<other>.)/gu;
 
 /** A script as the grammar's tokens, one `NEWLINE` after each line. */
 export function specTokens(source: string): SpecToken[] {
@@ -60,7 +52,7 @@ function joinedLines(source: string): string[] {
     }
     const indent = line.length - line.trimStart().length;
     const last = lines.at(-1);
-    if (last !== undefined && indent > depth && carriesOn(last, line))
+    if (last !== undefined && indent > depth && carriesOn(last))
       lines[lines.length - 1] = `${last} ${line.trim()}`;
     else {
       lines.push(line);
@@ -70,11 +62,11 @@ function joinedLines(source: string): string[] {
   return lines;
 }
 
-function carriesOn(last: string, line: string): boolean {
+function carriesOn(last: string): boolean {
   const first = /^\s*([a-z]+)/i.exec(last)?.[1]?.toLowerCase() ?? "";
   if (/^(when|whenever|every|after|if|else|repeat|learn|secret)$/.test(first))
     return false;
-  return last.endsWith(",") || (first === "my" && /^\s*and\b/i.test(line));
+  return last.endsWith(",");
 }
 
 function withoutComment(line: string): string {
@@ -113,9 +105,7 @@ function lineTokens(line: string): SpecToken[] {
       const value = piece.word.toLowerCase().replace(/'+$/, "");
       if (!LEFT_OUT.has(value)) word(SAME_WORDS[value] ?? value);
     } else if (piece.compare !== undefined) {
-      const said = last?.type === "WORD" ? last.value : "";
-      if (said !== "is" && said !== "not") word("is");
-      for (const each of COMPARES[piece.compare]!) word(each);
+      sign(piece.compare);
     } else if (piece.sign !== undefined) {
       // "1-in-3": between a letter or digit and a letter, only a gap.
       const gap =
@@ -231,16 +221,11 @@ export function specGrammarAllows(
 ): { allowed: true } | { allowed: false; line: number } {
   const known = new Map<string, readonly number[]>();
   let furthest = 0;
-  /** The next token but commas: one the grammar has no place for is skipped. */
-  const pastCommas = (from: number): number =>
-    tokens[from]?.type === "SIGN" && tokens[from].value === ","
-      ? pastCommas(from + 1)
-      : from;
   const ends = (part: Part, from: number): readonly number[] => {
     furthest = Math.max(furthest, from);
     switch (part.kind) {
       case "word": {
-        const at = part.value === "," ? from : pastCommas(from);
+        const at = from;
         const token = tokens[at];
         return (token?.type === "WORD" || token?.type === "SIGN") &&
           token.value === part.value
@@ -249,8 +234,7 @@ export function specGrammarAllows(
       }
       case "token": {
         if (tokens[from]?.type === part.type) return [from + 1];
-        const at = pastCommas(from);
-        return tokens[at]?.type === part.type ? [at + 1] : [];
+        return [];
       }
       case "rule": {
         const key = `${part.name} ${from}`;

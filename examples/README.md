@@ -47,10 +47,12 @@ when I start
   patrol
 
   attack
+end
 
 when I see the {Hero}
   say "Stop right there!"
   chase the {Hero}
+end
 ```
 
 ### A guard with an alarm
@@ -65,11 +67,13 @@ when I see the {Hero}
   say "Intruder!"
   trigger "alarm"
   say "All clear."
+end
 
 when "alarm"
   jump
 
   wait 1 second
+end
 ```
 
 ### A villager who counts
@@ -81,13 +85,15 @@ say.
 
 ```splatscript
 when I start
-  @visits is 0
+  @visits = 0
+end
 
 when the {Hero} talks to me
-  @visits is @visits + 1
-  if @visits is 1
+  @visits = @visits + 1
+  if @visits == 1
     say "Hello! I'm new here too."
   else
     say "Back again?"
   end
+end
 ```
