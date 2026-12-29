@@ -300,6 +300,8 @@ export const SCRIPT_MESSAGES = {
     'The code in brackets in these words can\'t be read: "(${code})". It can be a value, math or a function, like "(@name then upper case)".',
   "words.function-plain":
     '"(${code})" shows just as it\'s written. To show its answer, keep it in a @variable first, like "@answer = ${code}", and write "(@answer)" here. For a plain "(", write \\(.',
+  "words.path-plain":
+    '"${path}" shows all of ${variable}, and then "${rest}". To show what is inside it, put round brackets around it: "(${path})".',
   "call.check-needs-is":
     'Compare what a function gives back with ==, !=, <, <=, >, or >=, like "if sum with 1, 2 == 3". Its values are parted by commas: "${joins}" joins two checks.',
   "call.values-commas":

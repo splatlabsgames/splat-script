@@ -309,6 +309,7 @@ const TIPS: ReadonlySet<ScriptMessageCode> = new Set([
   "property.own-script",
   "their.own-script",
   "words.function-plain",
+  "words.path-plain",
 ]);
 
 /** An error for a thing or a list, a warning for words. */

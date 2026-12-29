@@ -636,6 +636,7 @@ the same name.
 | `words.open-bracket`   | error | I can't find the ")" that closes the "(" in these words. For a plain "(", write \\(.                                                                                      |
 | `words.code-unread`    | error | The code in brackets in these words can't be read: "(‹code›)". It can be a value, math or a function, like "(@name then upper case)".                                     |
 | `words.function-plain` | tip   | "(‹code›)" shows just as it's written. To show its answer, keep it in a @variable first, like "@answer = ‹code›", and write "(@answer)" here. For a plain "(", write \\(. |
+| `words.path-plain`     | tip   | "‹path›" shows all of ‹variable›, and then "‹rest›". To show what is inside it, put round brackets around it: "(‹path›)".                                                 |
 
 ### Triggers
 

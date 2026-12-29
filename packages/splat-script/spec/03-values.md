@@ -144,7 +144,9 @@ After each dot comes where to look next:
 - **In quotes a path needs round brackets**, `"(@baker.hello)"`, as a sum does. The dot
   in `"I met @name."` only ends the sentence. One with `shared` in front has to be kept
   in a variable first, since [code](01-text.md#code-in-quotes) starts with a variable
-  or an ID.
+  or an ID. A path with no brackets, `"@baker.hello"`, shows all of `@baker` and then
+  `.hello`. It gets the tip `words.path-plain`, unless `@baker` is known to hold
+  something with no names or places in it, like a number.
 
 `@x = empty record` makes a record with nothing in it. It goes wherever `empty list`
 can.

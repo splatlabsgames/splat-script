@@ -86,6 +86,50 @@ test("a path said by itself is what is inside, as in brackets in quotes", () => 
   }
 });
 
+test("a path in quotes with no brackets gets a tip, and the line put right", () => {
+  const tips = (body: string, before = "") =>
+    village
+      .parse(starting(body, before), { owner: SPEC_OWNERS.person })
+      .problems.filter(({ code }) => code === "words.path-plain")
+      .map(({ suggestion }) => suggestion);
+
+  const record = '@baker.hello = "Hi"\n@who = "hello"\n';
+  assert.deepEqual(tips(`${record}log "Baker: @baker.hello."`), [
+    'log "Baker: (@baker.hello)."',
+  ]);
+  assert.deepEqual(tips(`${record}log "@baker.@who and @baker.hello"`), [
+    'log "(@baker.@who) and @baker.hello"',
+    'log "@baker.@who and (@baker.hello)"',
+  ]);
+  assert.deepEqual(tips('log "It is {Baker}\'s @loaves.rye"'), [
+    'log "It is ({Baker}\'s @loaves.rye)"',
+  ]);
+  // What it holds isn't known: a function's own value.
+  assert.deepEqual(
+    tips("greet with 1", 'learn to greet with @one\n  log "@one.name"\nend\n'),
+    ['log "(@one.name)"'],
+  );
+  const list = '@months = "Jan", "Feb"\n';
+  assert.deepEqual(tips(`${list}log "@months.2"`), ['log "(@months.2)"']);
+
+  for (const body of [
+    `${record}log "(@baker.hello)"`,
+    `${record}log "((@baker.hello))"`,
+    `${record}log "I met @baker. Hello."`,
+    `${record}log "\\@baker.hello"`,
+    `${record}log "Hi" # "@baker.hello"`,
+    `${record}@x = @baker.hello`,
+    `${list}log "I like @months.And you?"`,
+    '@name = "Ann"\nlog "Hi @name.Welcome!"',
+    '@pounds = 3\nlog "It costs @pounds.50"',
+    'log "Write to bob@splatlabs.games"',
+    'log "It is in @file.json"',
+    'log "shared @people.Baker"',
+  ])
+    assert.deepEqual(tips(body), [], body);
+  assert.deepEqual(tips('log "@coins.Well"', "my @coins = 3\n"), []);
+});
+
 test("a path goes wherever a variable can", () => {
   assert.deepEqual(
     logs(`@b.count = @b.count + 2

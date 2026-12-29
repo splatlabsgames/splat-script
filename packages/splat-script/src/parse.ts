@@ -61,11 +61,18 @@ import type {
   ScriptTriggerIndex,
 } from "./reading";
 import { pathProblems } from "./check/paths";
+import { quotedPathTips } from "./check/quoted-paths";
 import { redLines, runsDespiteRed, withoutRedLines } from "./red-lines";
 import { retiredWordProblems } from "./retired";
 import { strictSyntaxProblems } from "./strict-validation";
 import { readScriptTree } from "./tree";
-import { scriptOwnVariableTypes, scriptTypeProblems } from "./type-check";
+import {
+  scriptOwnVariableTypes,
+  scriptTypeProblems,
+  scriptVariableSets,
+  settleScriptTypes,
+} from "./type-check";
+import type { ScriptType } from "./types";
 import type { ScriptOwner } from "./words";
 
 /**
@@ -469,6 +476,32 @@ function readScript(
     ...(context.review ?? []),
   ];
   const named = [...lexed.tokens, ...lexed.placeIds];
+  const typed = {
+    setup,
+    rules,
+    words,
+    sharedWords: [...sharedLeft, ...imported],
+  };
+  /** What a @variable holds, as far as this script and the game's others say. */
+  const typeOfVariable = () => {
+    let types: Map<string, ScriptType | undefined> | undefined;
+    return (name: string) => {
+      types ??= new Map([
+        ...[
+          ...settleScriptTypes(
+            splat,
+            context.variableTypes ?? [],
+            scriptVariableSets(splat, typed, owner, context.ids, familyNames),
+            context.editing,
+          ),
+        ].map(([one, { type }]) => [one, type] as const),
+        ...scriptOwnVariableTypes(splat, source).map(
+          (own) => [own.name, own.type] as const,
+        ),
+      ]);
+      return types.get(name);
+    };
+  };
   const checks: Record<ScriptCheckName, () => ScriptProblem[]> = {
     math: () => [
       ...lexed.problems.map((problem) => ({
@@ -493,6 +526,7 @@ function readScript(
         familyNames,
       ),
       ...pathProblems(splat, setup, rules, words, lexed.lines),
+      ...quotedPathTips(splat, lexed.lines, typeOfVariable()),
     ],
     callers: () =>
       callerProblems(
@@ -526,7 +560,7 @@ function readScript(
     types: () =>
       scriptTypeProblems(
         splat,
-        { setup, rules, words, sharedWords: [...sharedLeft, ...imported] },
+        typed,
         lexed.lines,
         owner,
         {
