@@ -1,0 +1,37 @@
+{
+  "name": "splatscript",
+  "version": "0.0.1",
+  "description": "The splatscript command, for games written in Splat Script. On its way: this version can't run scripts yet.",
+  "keywords": [
+    "splat-script",
+    "splatscript",
+    "cli",
+    "programming-language",
+    "text-adventure"
+  ],
+  "license": "MIT",
+  "homepage": "https://splatscript.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/splatlabsgames/splat-script.git",
+    "directory": "packages/splatscript"
+  },
+  "bugs": "https://github.com/splatlabsgames/splat-script/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "splatscript": "bin/splatscript.js"
+  },
+  "files": [
+    "bin",
+    "CHANGELOG.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

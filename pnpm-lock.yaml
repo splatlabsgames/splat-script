@@ -119,6 +119,8 @@ importers:
         specifier: ^5
         version: 5.9.3
 
+  packages/splatscript: {}
+
   packages/vscode:
     devDependencies:
       '@splatlabsgames/splat-labs-vocabulary':
