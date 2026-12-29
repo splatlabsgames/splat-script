@@ -551,6 +551,10 @@ here. Shared `@variables` stay.
   sets one.
 - `stage.add(…)` and `stage.remove(id)` are for scripts that come and go. Adding one
   with an ID that is there changes its script.
+- `stage.rest(id)` stops a script where it is, like the ones in a level the player has
+  left, and `stage.wake(id)` lets it go on from there. Its waits stand still meanwhile.
+- `stage.idle` is true when nothing more will happen by itself. `stage.settled` is true
+  when only a timer is still to come: in a game that goes by turns, it's the player's go.
 - `families: ["Guards"]` on a script lets others say `all {Guards} attack`.
 - `player.stage(cast, { ticksPerSecond: 60 })` is for a faster loop, and
   `random: () => 0.5` plays the same chances each time, for a test.

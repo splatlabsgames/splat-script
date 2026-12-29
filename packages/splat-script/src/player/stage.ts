@@ -14,7 +14,7 @@ import type { ScriptPointer } from "../values";
 import { type ScriptOwner, scriptOwnerThing } from "../words";
 import type { ScriptPlayer } from "./player";
 import type { ScriptProgram, ScriptProgramWith } from "./program";
-import { scriptAllToldStatus, scriptIsIdle } from "./run";
+import { scriptAllToldStatus, scriptIsBusy, scriptIsIdle } from "./run";
 import {
   newScriptVariables,
   scriptHearing,
@@ -65,6 +65,10 @@ export type ScriptStageSave<Game extends ScriptGame = ScriptGame> = {
   states: Record<string, ScriptState<Game>>;
   /** JSON files that couldn't be read, so nothing is written over them. */
   broken?: string[];
+  /** Who is resting (ScriptStage.rest), by ID. */
+  resting?: string[];
+  /** How many ticks each has rested in all, by ID: its own clock is behind by these. */
+  rested?: Record<string, number>;
 };
 
 export type ScriptStageOptions<Game extends ScriptGame = ScriptGame> = {
@@ -109,6 +113,12 @@ export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
    * is over then.
    */
   readonly idle: boolean;
+  /**
+   * Nothing is under way: only a timer, or your game, can start something
+   * now. False before the first `step`. In a game that goes by turns it is
+   * the player's go then.
+   */
+  readonly settled: boolean;
   /** The shared @variables now, by name without the "@". */
   readonly variables: Readonly<ScriptVariables<Game>>;
   /** Gives a shared @variable a value, for every script to read. */
@@ -130,6 +140,15 @@ export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
   add(member: ScriptCastMember<Game>): void;
   /** Takes a script off the stage, and forgets it. */
   remove(id: string): void;
+  /**
+   * Stops a script where it is, for a part of the game the player has left.
+   * It gets no turns, its waits and timers stand still, and it hears no
+   * triggers and nothing it is told. Its state and its place in the order
+   * are kept, and other scripts can still read and set its @variables.
+   */
+  rest(id: string): void;
+  /** A script that rests goes on from where it was. */
+  wake(id: string): void;
   /** All there is to keep, for `saved`. */
   save(): ScriptStageSave<Game>;
 };
@@ -169,6 +188,9 @@ type OnStage = {
   program: ScriptProgram;
   pointer: ScriptPointer;
   state: ScriptState | undefined;
+  resting: boolean;
+  /** The ticks it has rested: its own clock is the stage's without them. */
+  rested: number;
 };
 
 export function createScriptStage(
@@ -185,6 +207,12 @@ export function createScriptStage(
     saved?.variables ?? newScriptVariables(random);
   let tick = saved?.tick ?? 0;
   let idle = false;
+  let settled = false;
+  /** Something may start next tick that hadn't. */
+  const stir = () => {
+    idle = false;
+    settled = false;
+  };
   for (const name of saved?.broken ?? []) parts.broken.add(name);
   const before = new Map(
     Object.entries(saved?.states ?? {}).map(([id, state]) => [
@@ -192,6 +220,17 @@ export function createScriptStage(
       state,
     ]),
   );
+  const restBefore = new Map(
+    Object.entries(saved?.rested ?? {}).map(([id, ticks]) => [
+      scriptIdKey(id),
+      { rested: ticks, resting: false },
+    ]),
+  );
+  for (const id of saved?.resting ?? [])
+    restBefore.set(scriptIdKey(id), {
+      rested: restBefore.get(scriptIdKey(id))?.rested ?? 0,
+      resting: true,
+    });
 
   /** Throws when some of a cast's scripts stop the game, naming them all. */
   const checked = (members: readonly ScriptCastMember[]) => {
@@ -204,6 +243,7 @@ export function createScriptStage(
   const add = (member: ScriptCastMember) => {
     const { id, owner } = member;
     const key = scriptIdKey(id);
+    const was = on.get(key) ?? restBefore.get(key);
     on.set(key, {
       member,
       program: player.program(member.source, owner, member.given),
@@ -213,8 +253,11 @@ export function createScriptStage(
         name: id,
       },
       state: on.get(key)?.state ?? before.get(key),
+      resting: was?.resting ?? false,
+      rested: was?.rested ?? 0,
     });
     before.delete(key);
+    restBefore.delete(key);
   };
   checked(cast);
   for (const member of cast) {
@@ -223,6 +266,7 @@ export function createScriptStage(
     add(member);
   }
 
+  const awake = () => [...on.values()].filter(({ resting }) => !resting);
   /** The members of a family, by its name (scriptIdKey). */
   const membersOf = (name: string) =>
     [...on.values()].filter(({ member }) =>
@@ -240,22 +284,22 @@ export function createScriptStage(
   // What a turn asks about the other scripts.
   const told = (id: string, token?: string): ScriptToldStatus | undefined => {
     const one = on.get(id);
+    // One that rests isn't waited for.
+    const status = ({ resting, state }: OnStage) =>
+      resting ? undefined : scriptToldStatus(state);
     return one
-      ? scriptToldStatus(one.state)
-      : scriptAllToldStatus(
-          membersOf(id).map(({ state }) => scriptToldStatus(state)),
-          token,
-        );
+      ? status(one)
+      : scriptAllToldStatus(membersOf(id).map(status), token);
   };
   const theirs = (id: string, name: string) =>
     scriptVariableForOthers(on.get(id)?.state, name);
   const triggerGoing = (token: string) =>
-    [...on.values()].some(({ state }) => scriptHearing(state, token));
+    awake().some(({ state }) => scriptHearing(state, token));
 
   /** What one script did to others, handed on. */
   const handOn = (effect: ScriptCoreEffect) => {
     if (effect.kind === "trigger") {
-      for (const one of on.values())
+      for (const one of awake())
         if (one.state && one.program.heard.has(effect.event.key))
           one.state = {
             ...one.state,
@@ -267,7 +311,8 @@ export function createScriptStage(
     const one = on.get(key);
     if (effect.kind === "tell") {
       for (const each of one ? [one] : membersOf(key))
-        if (each.state) each.state = tellScript(each.state, effect);
+        if (each.state && !each.resting)
+          each.state = tellScript(each.state, effect);
     } else if (one)
       one.state =
         setScriptVariableFromOthers(one.state, effect.name, effect.value) ??
@@ -290,12 +335,15 @@ export function createScriptStage(
     get idle() {
       return idle;
     },
+    get settled() {
+      return settled;
+    },
     get variables() {
       return variables;
     },
     setVariable(name, value) {
       variables = { ...variables, [name]: value };
-      idle = false;
+      stir();
     },
     step(...[world]: [world?: (id: string) => object]) {
       const turns: ScriptStageTurn[] = [];
@@ -312,11 +360,11 @@ export function createScriptStage(
       parts.cast = lookup;
       try {
         player.together(() => {
-          for (const one of on.values()) {
+          for (const one of awake()) {
             const { id } = one.member;
             const { state, notes } = player.step(one.program, one.state, {
               ...world?.(id),
-              tick,
+              tick: tick - one.rested,
               ticksPerSecond,
               who: `{${id}}`,
               id,
@@ -343,14 +391,17 @@ export function createScriptStage(
         parts.cast = outside;
       }
       for (const effect of others) handOn(effect);
+      const now = awake();
       // A @variable that changed may start a "when @count == 3" next.
-      idle =
+      settled =
         others.length === 0 &&
         variables === variablesBefore &&
         !changed &&
-        [...on.values()].every(
-          ({ program, state }) => state && scriptIsIdle(program, state),
-        );
+        now.every(({ state }) => state && !scriptIsBusy(state));
+      idle =
+        settled &&
+        now.every(({ program, state }) => scriptIsIdle(program, state!));
+      for (const one of on.values()) if (one.resting) one.rested += 1;
       tick += 1;
       return turns;
     },
@@ -358,21 +409,52 @@ export function createScriptStage(
     add(member) {
       checked([member]);
       add(member);
-      idle = false;
+      stir();
     },
     remove(id) {
       on.delete(scriptIdKey(id));
+    },
+    rest(id) {
+      const one = on.get(scriptIdKey(id));
+      if (one) one.resting = true;
+    },
+    wake(id) {
+      const one = on.get(scriptIdKey(id));
+      if (!one?.resting) return;
+      one.resting = false;
+      stir();
     },
     save: () => ({
       tick,
       variables,
       ...(parts.broken.size ? { broken: [...parts.broken] } : {}),
+      ...restSave([...on.values()]),
       states: Object.fromEntries(
         [...on.values()].flatMap(({ member, state }) =>
           state ? [[member.id, state]] : [],
         ),
       ),
     }),
+  };
+}
+
+/** What a save has about resting: nothing for a stage where nobody has. */
+function restSave(
+  all: readonly OnStage[],
+): Pick<ScriptStageSave, "resting" | "rested"> {
+  const resting = all.filter((one) => one.resting);
+  const rested = all.filter((one) => one.rested > 0);
+  return {
+    ...(resting.length
+      ? { resting: resting.map(({ member }) => member.id) }
+      : {}),
+    ...(rested.length
+      ? {
+          rested: Object.fromEntries(
+            rested.map((one) => [one.member.id, one.rested]),
+          ),
+        }
+      : {}),
   };
 }
 

@@ -17,6 +17,10 @@ version starts with `0.`, any release may change the API.
 
 - A stage's save has `broken`, the JSON files that couldn't be read, when there are any.
 
+- Add `stage.rest(id)` and `stage.wake(id)`, for a level the player leaves and comes back to. A script that rests stops where it is: its waits and timers stand still, and it hears no triggers and nothing it is told. A stage's save has `resting` and `rested` when any has.
+
+- Add `stage.settled`, which is true when nothing is under way and only a timer, or your game, can start something. In a game that goes by turns it is the player's go then.
+
 - `ScriptValue` has one more kind, `{ record: [["met", true]] }`, and so does `ScriptListItem`: code that takes any object in a list for a thing should ask `isScriptPointer`. A script that uses none of this compiles and plays as it did, and saved games go on.
 
 - `scriptRoles` and the rest that say what each letter is give a @variable in quotes the role it has outside them: `variable` in `"Hi @name"`, and `id` for the `{Guard}'s` of `"{Guard}'s @coins"`. Before, they were `text`. One written `\@name` still is.

@@ -168,7 +168,7 @@ function isQuiet(
   if (
     !parts.game.quiet ||
     program.tracks ||
-    isBusy(state) ||
+    scriptIsBusy(state) ||
     program.listens.has("becomes_true")
   )
     return false;
@@ -179,7 +179,7 @@ function isQuiet(
 }
 
 /** Whether a rule is running or waiting, or has something to start for. */
-function isBusy(state: ScriptState): boolean {
+export function scriptIsBusy(state: ScriptState): boolean {
   return Boolean(
     state.run ||
     state.tracks ||
@@ -214,7 +214,7 @@ export function scriptIsIdle(
   state: ScriptState,
 ): boolean {
   return (
-    !isBusy(state) &&
+    !scriptIsBusy(state) &&
     state.every.length === 0 &&
     !hasAfterToCome(program, state)
   );
