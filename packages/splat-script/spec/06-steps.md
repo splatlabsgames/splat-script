@@ -49,7 +49,7 @@ own-step = "wait" [ "for" ] duration
          | "write" "json" "of" value "to" TEXT
          | exit
          | send
-exit     = "exit" [ TEXT [ "," sum ] | sum ]
+exit     = "exit" [ TEXT | [ ( TEXT | variable ) "," ] sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
 unit     = "second" | "seconds" | "sec" | "secs" | "s"
@@ -421,6 +421,7 @@ Ends the whole game.
 | `exit`               | Ends the game, with the code 0            |
 | `exit "Goodbye!"`    | Says the words, then ends with the code 0 |
 | `exit "It broke", 1` | Says the words, then ends with the code 1 |
+| `exit @why, 1`       | Says what `@why` holds, then ends with 1  |
 | `exit 1`             | Ends with the code 1, and says nothing    |
 
 <!-- script
@@ -453,6 +454,7 @@ before
 - **It ends at once.** No line after it runs, and no other script has another turn.
   What the script did before it in the same turn still happens.
 - Variables in the words are filled in.
+- A variable on its own, `exit @code`, is the code. With a code after it, it is the words.
 - **The code** says how the game went, for whatever started it: 0 is well, and any
   other number isn't. It is a whole number from -1 to 255. Another is brought back
   to those. A game with no use for a code can leave it out.

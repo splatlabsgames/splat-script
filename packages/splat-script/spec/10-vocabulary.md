@@ -40,6 +40,11 @@ for some owners, like a rule that waits for a check.
 | `{id}`       | A thing's ID, or a variable that holds a thing                        |
 | `{range}`    | Two numbers: `1 to 6`                                                 |
 
+A line can have several values, with commas between them, as in `exit "It broke", 1`. A
+variable needs no quotes for `{text}` at the end of a line or before a comma: `exit @why, 1`.
+A pattern has each slot once at most, so a second text is a `{value}`:
+`say {text}, {value}` reads `say "Stop!", "red"`.
+
 A game can add slots of its own: a number with units (`3 steps`), the name of
 something from a list (`"Ninja star"`), or one of the owner's own names. A slot
 can also be the ID of an [entity](#things), like `{Hero}`.

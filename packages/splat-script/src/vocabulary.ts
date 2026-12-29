@@ -579,6 +579,18 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
           say(
             `${what} has {${name}} in "${pattern}", which is no slot or entity.`,
           );
+      // A step gets each slot by its name, so a second one would take the
+      // first one's place. {Hero} and the like are only words.
+      const names = [...pattern.matchAll(/\{([^}]*)\}/g)].map(
+        ([, name]) => name,
+      );
+      for (const name of new Set(names))
+        if (slots.has(name) && names.indexOf(name) !== names.lastIndexOf(name))
+          say(
+            `${what} has {${name}} twice in "${pattern}", and a step can only get one.${
+              name === "text" ? " Use {value} for the second." : ""
+            }`,
+          );
       // The reader takes "for 5 seconds" off the end of a line first.
       if (
         word.kind !== "event" &&

@@ -40,6 +40,69 @@ test("a pattern can't end in the seconds the language reads itself", () => {
   assert.deepEqual(rest("step", "swap it for {text}"), []);
 });
 
+test("a pattern can have each slot once", () => {
+  const shout = (pattern: string) =>
+    vocabularyProblems({
+      name: "shouts",
+      entities: [{ id: "Hero" }],
+      words: [
+        {
+          id: "shout",
+          kind: "step",
+          patterns: [pattern],
+          example: "",
+          help: "Shout.",
+        },
+      ],
+    });
+  assert.deepEqual(shout("shout {text}, {text}"), [
+    'The word "shout" has {text} twice in "shout {text}, {text}", and a step can only get one. Use {value} for the second.',
+  ]);
+  assert.deepEqual(shout("shout {count} of {count}"), [
+    'The word "shout" has {count} twice in "shout {count} of {count}", and a step can only get one.',
+  ]);
+  assert.deepEqual(shout("shout {text}, {value}"), []);
+  assert.deepEqual(shout("shout for the {Hero} at the {Hero}"), []);
+});
+
+test("a step can take words and a value, both in quotes or in variables", () => {
+  const shouts = createSplatScript({
+    name: "shouts",
+    words: [
+      {
+        id: "shout",
+        kind: "step",
+        patterns: ["shout {text}", "shout {text}, {value}"],
+        example: 'shout "Hello!"',
+        help: "Shout.",
+      },
+    ],
+  });
+  const shouted = (line: string) => {
+    const { problems, rules } = shouts.parse(
+      `when "go"\n  @hue.sky = "blue"\n  ${line}\nend`,
+      { owner: { traits: {} } },
+    );
+    assert.deepEqual(problems, [], line);
+    const last = rules[0]!.body.at(-1)!;
+    assert.equal(last.type, "command");
+    return "args" in last ? last.args : undefined;
+  };
+  assert.deepEqual(shouted('shout "Hi", "red"'), { text: "Hi", value: "red" });
+  assert.deepEqual(shouted('shout "Hi, you", "red"'), {
+    text: "Hi, you",
+    value: "red",
+  });
+  assert.deepEqual(shouted('shout @a, "red"'), { text: "@a", value: "red" });
+  assert.deepEqual(shouted("shout @a, @b"), {
+    text: "@a",
+    value: { variable: "b" },
+  });
+  // What is inside a record is looked up first.
+  assert.equal(shouted('shout @hue.sky, "red"')?.value, "red");
+  assert.notEqual(shouted('shout @hue.sky, "red"')?.text, "@hue.sky");
+});
+
 test("every slip in a vocabulary is named at once", () => {
   const broken: Vocabulary = {
     name: "My Game",

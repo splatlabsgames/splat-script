@@ -843,7 +843,7 @@ function matchPatternOnce(
   const notes: Note[] = [];
   let index = 0;
   let last: Omit<ScriptPatternPart, "to"> | undefined;
-  for (const want of pattern.tokens) {
+  for (const [place, want] of pattern.tokens.entries()) {
     if (trace && last) trace.push({ ...last, to: index });
     last = { want, from: index };
     const token = tokens[index];
@@ -855,8 +855,15 @@ function matchPatternOnce(
     }
     const own = t.kinds.get(want.kind);
     if (want.kind === "text") {
-      if (token.type !== "text") return null;
-      args.text = token.value;
+      // "exit @why, 1": a @variable is its value, with no quotes. At the end
+      // of a line, "say @words", it is read later (see unquotedWords).
+      const named =
+        token.type === "variable" &&
+        pattern.word.kind === "step" &&
+        isComma(pattern.tokens[place + 1]) &&
+        isComma(tokens[index + 1]);
+      if (token.type !== "text" && !named) return null;
+      args.text = token.type === "text" ? token.value : tokenText(splat, token);
       spans.text = { start: token.start, end: token.end };
       index += 1;
       continue;
@@ -2490,32 +2497,43 @@ function unquotedWords(
   return undefined;
 }
 
+const isComma = (part: PatternToken | PhraseToken | undefined): boolean =>
+  part?.type === "word" && part.value === ",";
+
 /**
- * Whether a line is a step that takes words in quotes, with only a @variable
- * where they go: "say @words". One that also takes a value there, like "log",
- * isn't.
+ * Where a step that takes words in quotes has only a @variable for them, or
+ * -1: at the end of the line, "say @words", or before a comma and what
+ * follows it, "exit @why, 1". A step that also takes a value there, like
+ * "log", isn't one.
  */
-export function saysLoneVariable(
+export function wordsVariableAt(
   splat: SplatScript,
   tokens: readonly PhraseToken[],
-): boolean {
-  if (tokens.at(-1)?.type !== "variable") return false;
+): number {
+  const at = tokens.findIndex((token) => token.type === "variable");
+  if (at < 0) return -1;
+  const ends = at === tokens.length - 1;
+  if (!ends && !isComma(tokens[at + 1])) return -1;
   const t = tablesOf(splat);
   const slots = t.patterns
     .filter(
       (pattern) =>
         pattern.word.kind === "step" &&
-        pattern.tokens.length === tokens.length &&
+        (ends
+          ? pattern.tokens.length === tokens.length
+          : isComma(pattern.tokens[at + 1])) &&
         pattern.tokens
-          .slice(0, -1)
+          .slice(0, at)
           .every(
             (want, index) =>
               want.type === "word" && wordMatches(t, want, tokens[index]!),
           ),
     )
-    .map((pattern) => pattern.tokens.at(-1)!)
-    .filter((last) => last.type === "slot");
-  return slots.length > 0 && slots.every(({ kind }) => kind === "text");
+    .map((pattern) => pattern.tokens[at]!)
+    .filter((slot) => slot.type === "slot");
+  return slots.length > 0 && slots.every(({ kind }) => kind === "text")
+    ? at
+    : -1;
 }
 
 /** An example in a message: "say" ones already have quotes in them. */

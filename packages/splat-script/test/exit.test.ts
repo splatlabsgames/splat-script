@@ -53,6 +53,25 @@ test("every way to write it reads, and ends the game with its words and code", (
   assert.deepEqual(ends('exit "Bye (@n)", @n'), [{ words: "Bye 3", code: 3 }]);
 });
 
+test("its words can be a variable, before the code", () => {
+  const ends = (line: string) => {
+    const source = start(
+      '@why = "It broke"',
+      "@n = 3",
+      '@to.say = "Bye"',
+      line,
+    );
+    assert.deepEqual(problems(source), [], line);
+    return play(source).endings;
+  };
+  assert.deepEqual(ends("exit @why, 1"), [{ words: "It broke", code: 1 }]);
+  assert.deepEqual(ends("exit @why, @n"), [{ words: "It broke", code: 3 }]);
+  assert.deepEqual(ends("exit @to.say, @n"), [{ words: "Bye", code: 3 }]);
+  // Without a code after it, a variable is the code.
+  assert.deepEqual(ends("exit @n"), [{ code: 3 }]);
+  assert.deepEqual(problems(start("exit @why 1")), ["error text.needs-quotes"]);
+});
+
 test("a code past the limits is brought back to them", () => {
   assert.deepEqual(problems(start("exit 300")), ["warning amount.a-lot"]);
   assert.deepEqual(play(start("@n = 999", "exit @n")).endings, [{ code: 255 }]);

@@ -615,6 +615,9 @@ your `argKinds`, and the IDs of your `entities`, there are:
 | `{range}`    | Two numbers: `1 to 6`.                  | `value` and `valueTo`         |
 | `{answers}`  | Answers to pick from: `yes or no`.      | `answers`                     |
 
+A pattern can have each slot once. For a second value, use `{value}`: `say {text},
+{value}` reads `say "Stop!", "red"`, and a step gets `text` and `value`.
+
 A word's `limits` change how big a number can be in it: `limits: { seconds: { min:
 0, max: 120 } }`. A step can't end its pattern with `for {seconds}`, because the
 language reads `for 5 seconds` itself, for modes. Leave it out, and give the word

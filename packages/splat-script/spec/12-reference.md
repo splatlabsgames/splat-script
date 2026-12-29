@@ -123,7 +123,7 @@ own-step = "wait" [ "for" ] duration
          | "write" "json" "of" value "to" TEXT
          | exit
          | send
-exit     = "exit" [ TEXT [ "," sum ] | sum ]
+exit     = "exit" [ TEXT | [ ( TEXT | variable ) "," ] sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
 unit     = "second" | "seconds" | "sec" | "secs" | "s"

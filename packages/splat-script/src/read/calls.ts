@@ -20,7 +20,12 @@ import {
   scriptFileNameProblem,
   type ScriptFileRead,
 } from "../files";
-import { lexScript, SCRIPT_RESULT_MARK, scriptVariableShown } from "../lexer";
+import {
+  lexScript,
+  readPropertyVariable,
+  SCRIPT_RESULT_MARK,
+  scriptVariableShown,
+} from "../lexer";
 import { isWordToken, scopedVariables, type ScriptLine } from "../lines";
 import { isScriptCallGroup, isScriptMath, type ScriptMathSide } from "../math";
 import {
@@ -29,7 +34,7 @@ import {
   readScriptPhrase,
   type ScriptCall,
   type ScriptValueArg,
-  saysLoneVariable,
+  wordsVariableAt,
 } from "../phrases";
 import { readPathVariable } from "../paths";
 import type { ScriptProblem, ScriptSaid } from "../problems";
@@ -725,32 +730,41 @@ export abstract class CallReader extends StatementReader {
         ...resolveCondition(tokens.slice(offset)),
       ];
     } else {
-      // "say @baker.hello", as "say "(@baker.hello)"". The words may be
-      // another's: "{Baker} say …", "all {Guards} say …".
-      const last = tokens.at(-1);
+      // "say @baker.hello", as "say "(@baker.hello)"", also with more after
+      // it: "exit @baker.hello, 1". The words may be another's: "{Baker} say
+      // …", "all {Guards} say …".
+      const from = [0, 1, 2].find(
+        (lead) => wordsVariableAt(this.splat, tokens.slice(lead)) >= 0,
+      );
+      const at =
+        from === undefined
+          ? -1
+          : from + wordsVariableAt(this.splat, tokens.slice(from));
+      const said = tokens[at];
+      // "say my health" on its own has always said just those words.
+      const alone = at === tokens.length - 1;
       if (
-        last?.type === "variable" &&
-        readPathVariable(last.value) &&
-        [0, 1, 2].some((from) =>
-          saysLoneVariable(this.splat, tokens.slice(from)),
-        )
+        said?.type === "variable" &&
+        (readPathVariable(said.value) ||
+          (!alone && readPropertyVariable(said.value)))
       ) {
         calls.push({
           type: "call",
           name: scriptBuiltinName("value"),
-          values: [callValue(last)!],
+          values: [callValue(said)!],
           line: line.number,
           result: calls.length,
         });
         tokens = [
-          ...tokens.slice(0, -1),
+          ...tokens.slice(0, at),
           {
             type: "text",
             value: `${SCRIPT_RESULT_MARK}${calls.length - 1}${SCRIPT_RESULT_MARK}`,
-            line: last.line,
-            start: last.start,
-            end: last.end,
+            line: said.line,
+            start: said.start,
+            end: said.end,
           },
+          ...tokens.slice(at + 1),
         ];
       }
     }
