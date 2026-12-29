@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-29)
+
 - Add `the names in @prices` and `the values in @prices`, which give a record's names and its values as lists. Only a `@variable` or a path goes after them. A function of a script's own can no longer have a name that starts with `names in` or `values in`.
 
 - Add the error `record.says-names` for `the keys in @prices`. Its suggestion says `the names in @prices`.
