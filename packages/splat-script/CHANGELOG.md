@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.8.0 (2026-12-29)
+
 - Add thirteen built-in functions for words: `split`, `join`, `slice`, `letter`, `find`, `trim`, `pad left`, `pad right`, `format`, `copies`, `contains`, `starts with` and `ends with`. They get their values as a function of a script's own does, with commas, by place or by name, and with no `with` before them: `split @line, ","` and `split @line = "a,b", @char = ","`. `contains`, `find` and `slice` work on a list too. A function of a script's own can no longer be named exactly as one of them: `find the key` is fine, and `find` is the new error `learn.name-is-builtin`.
 
 - A function that gives back yes or no can be a check on its own: `if contains @answer, "lamp"`. `call.check-needs-is` is gone. A function in a check needs no brackets after `repeat until`, `whether` and `test … if` either, as it already didn't after `if`.

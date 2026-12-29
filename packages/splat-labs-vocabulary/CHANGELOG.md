@@ -5,6 +5,10 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.6.0 (2026-12-29)
+
+- Uses `@splatlabsgames/splat-script` 0.8.0.
+
 ## 0.5.0 (2026-12-29)
 
 - Uses `@splatlabsgames/splat-script` 0.7.0.
