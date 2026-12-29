@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.4.0 (2026-12-29)
+
 - Add `remove @people.Baker`, which takes a name out of a record, or a place out of a list. It needs the records of the next `@splatlabsgames/splat-script`.
 
 - Fix `{Baker} say my row` and `{Game} is won with {Baker}'s row`, which wrote those words and not the number. It needs the next `@splatlabsgames/splat-script`.

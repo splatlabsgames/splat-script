@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.6.0 (2026-12-29)
+
 - Add records, which hold values by name: `@people.Baker.met = yes`. A path of dots reads and changes what is inside one: a name, `@people.Baker`, the name a variable holds, `@people.@who`, a name in quotes, `@doors."Mill door"`, or a place in a list, `@months.2` and `@months.(@n + 1)`. It goes wherever a variable can. In quotes it needs round brackets, `"(@people.@who.hello)"`. `empty record` makes one with nothing in it, `repeat for @name, @value in @prices` goes through one, and `"Bread" is in @prices`, `is empty` and `the number of` work on one too.
 
 - Add the tip `words.path-plain`, for a path in quotes without its brackets: `"@baker.hello"` shows all of `@baker`, and then `.hello`. Its suggestion puts them in.
