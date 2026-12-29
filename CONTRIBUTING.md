@@ -34,6 +34,29 @@ private repository. Changes made to those two there are copied here, so some
 commits hold several changes at once. Pull requests are welcome, and are copied
 back the same way.
 
+## When the language changes
+
+These all know the language, so look at each one before a release. The first
+four are here:
+
+- [ ] The specification, and `packages/splat-script/README.md`.
+- [ ] The vocabulary's words and limits, if they changed.
+- [ ] The colors: add new words to `packages/splat-script-highlight`, in
+      `src/rules.ts` and the tests' `TOUR`, and run `pnpm grammar`. See
+      [The colors](#the-colors).
+- [ ] The VS Code extension, which has the parser inside it. It needs a release
+      of its own, with notes in its changelog, even when only the language
+      changed.
+
+And these are elsewhere, for maintainers. They get what is new once it is
+released:
+
+- [ ] [splatscript.com](https://splatscript.com): `pnpm spec` copies the
+      specification. Raise the highlighter's version, and look at the tutorials.
+- [ ] Splat Labs: its copy of the two packages, its help pages, what its AI
+      helper is told about the language, and the blog's highlighter.
+- [ ] splathub.dev: the versions of the language and the highlighter.
+
 ## Releasing
 
 For maintainers. Releases are usually made on GitHub:
