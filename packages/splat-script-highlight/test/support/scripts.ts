@@ -76,6 +76,20 @@ learn to visit with @who
   remove @people.Baker
   @bag = empty record
 end
+
+learn to read with @answer
+  @parts = split @answer, ","
+  @line = join @parts, ", "
+  @shown = pad left @score, 6, "0"
+  @price = format @number = @cost, @commas = yes
+  if contains @answer, "lamp" and not starts with @answer, "go"
+    @place = (find @answer, "x") + 1
+  end
+  repeat until ends with @line, "?"
+    @line = "(@line)?"
+  end
+  find the key with @answer
+end
 `;
 
 /**
