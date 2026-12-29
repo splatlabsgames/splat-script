@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color `the names in @prices` and `the values in @prices`.
+
 ## 0.4.0 (2026-12-29)
 
 - Color records: `@people.@who.met`, `@doors."Mill door".open` and `remove @people.Baker`.

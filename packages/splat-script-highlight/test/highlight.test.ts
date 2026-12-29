@@ -149,6 +149,8 @@ test("each kind of line and value has its role", () => {
     ["exit the cave", "function"],
     ["the json of", "function"],
     ["the lines of", "function"],
+    ["the names in", "function"],
+    ["the values in", "function"],
     ["write the json", "step"],
     ["json of @people", "step"],
     ['to "people.json', "option"],

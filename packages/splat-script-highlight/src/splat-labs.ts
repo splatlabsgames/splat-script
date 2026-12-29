@@ -210,7 +210,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       ],
       [
         [
-          "(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+lines[ \\t]+of|the[ \\t]+words[ \\t]+in|the[ \\t]+json[ \\t]+of|the[ \\t]+text[ \\t]+of|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])",
+          "(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+values[ \\t]+in|the[ \\t]+lines[ \\t]+of|the[ \\t]+names[ \\t]+in|the[ \\t]+words[ \\t]+in|the[ \\t]+json[ \\t]+of|the[ \\t]+text[ \\t]+of|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])",
           "function",
         ],
       ],

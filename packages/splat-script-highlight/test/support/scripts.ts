@@ -63,6 +63,8 @@ end
 learn to keep with @who
   @people = the json of "people.json"
   @story = the lines of "story.txt"
+  @who = the names in @people
+  @all = the values in @people
   say "Hi @who, or \\@who: (@people.@who.met) {Guard}'s @coins"
   write the json of @people to "people.json"
 end
