@@ -1284,8 +1284,9 @@ function words(
   fill: (start: number, end: number, role: ScriptPartRole) => void,
   other: ScriptPartRole,
 ) {
+  // (After a path's piece in quotes or brackets, its names go on: `".open`.)
   const pattern =
-    /(\{[^{}]*\}(?:'s)?)|((?:shared\s+)?@[a-z0-9_]+(?:\.@?[a-z0-9_]+)*)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?%?)|([a-z][a-z'-]*)/gi;
+    /(\{[^{}]*\}(?:'s)?)|((?:(?:shared\s+)?@[a-z0-9_]+|(?<=[")])\.@?[a-z0-9_]+)(?:\.@?[a-z0-9_]+)*)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?%?)|([a-z][a-z'-]*)/gi;
   for (const match of text.matchAll(pattern)) {
     const start = offset + match.index;
     const end = start + match[0].length;

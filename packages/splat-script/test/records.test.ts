@@ -463,3 +463,19 @@ test("a message shows a path as it is written", () => {
     "@coins is a secret of @a.b's. Only its own script can use it.",
   );
 });
+
+test("all the names of a path are colored as a variable", () => {
+  for (const [line, colored] of [
+    ["@people.@who.met = yes", ["@people.@who.met"]],
+    ['@doors."Mill door".health.2 = yes', ["@doors", ".health.2"]],
+    ["@rows.(@n + 1).my.seen = yes", ["@rows", "@n", ".my.seen"]],
+  ] as const) {
+    const roles = village.roles(line)[0]!;
+    const pieces = [...line]
+      .map((letter, at) => (roles[at] === "variable" ? letter : "\n"))
+      .join("")
+      .split("\n")
+      .filter(Boolean);
+    assert.deepEqual(pieces, colored, line);
+  }
+});
