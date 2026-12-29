@@ -13,7 +13,11 @@ import {
 import type { ScriptCondition } from "./conditions";
 import type { ScriptFileRead } from "./files";
 import type { SplatScript } from "./language";
-import { readTheirVariable, scriptVariableShown } from "./lexer";
+import {
+  readTheirVariable,
+  SCRIPT_RESULT_MARK,
+  scriptVariableShown,
+} from "./lexer";
 import {
   isScriptMath,
   scriptMathShown,
@@ -1790,14 +1794,16 @@ function wrongLookValue(
   return undefined;
 }
 
-/** Whether a token is, or has in its math, what a function gave back. */
+/** Whether a token is, or has in its math or words, what was worked out first. */
 function holdsResult(token: PhraseToken): boolean {
   const inMath = (side: ScriptMathSide): boolean =>
     typeof side === "object" &&
     ("result" in side ||
       (isScriptMath(side) && (inMath(side.left) || inMath(side.right))));
   return (
-    token.type === "result" || (token.type === "math" && inMath(token.value))
+    token.type === "result" ||
+    (token.type === "math" && inMath(token.value)) ||
+    (token.type === "text" && token.value.includes(SCRIPT_RESULT_MARK))
   );
 }
 
@@ -2482,6 +2488,34 @@ function unquotedWords(
     };
   }
   return undefined;
+}
+
+/**
+ * Whether a line is a step that takes words in quotes, with only a @variable
+ * where they go: "say @words". One that also takes a value there, like "log",
+ * isn't.
+ */
+export function saysLoneVariable(
+  splat: SplatScript,
+  tokens: readonly PhraseToken[],
+): boolean {
+  if (tokens.at(-1)?.type !== "variable") return false;
+  const t = tablesOf(splat);
+  const slots = t.patterns
+    .filter(
+      (pattern) =>
+        pattern.word.kind === "step" &&
+        pattern.tokens.length === tokens.length &&
+        pattern.tokens
+          .slice(0, -1)
+          .every(
+            (want, index) =>
+              want.type === "word" && wordMatches(t, want, tokens[index]!),
+          ),
+    )
+    .map((pattern) => pattern.tokens.at(-1)!)
+    .filter((last) => last.type === "slot");
+  return slots.length > 0 && slots.every(({ kind }) => kind === "text");
 }
 
 /** An example in a message: "say" ones already have quotes in them. */

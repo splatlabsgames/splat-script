@@ -29,7 +29,9 @@ import {
   readScriptPhrase,
   type ScriptCall,
   type ScriptValueArg,
+  saysLoneVariable,
 } from "../phrases";
+import { readPathVariable } from "../paths";
 import type { ScriptProblem, ScriptSaid } from "../problems";
 import { scriptTestText } from "../test-text";
 import type { ScriptOwner } from "../words";
@@ -722,6 +724,35 @@ export abstract class CallReader extends StatementReader {
         ...tokens.slice(0, offset),
         ...resolveCondition(tokens.slice(offset)),
       ];
+    } else {
+      // "say @baker.hello", as "say "(@baker.hello)"". The words may be
+      // another's: "{Baker} say …", "all {Guards} say …".
+      const last = tokens.at(-1);
+      if (
+        last?.type === "variable" &&
+        readPathVariable(last.value) &&
+        [0, 1, 2].some((from) =>
+          saysLoneVariable(this.splat, tokens.slice(from)),
+        )
+      ) {
+        calls.push({
+          type: "call",
+          name: scriptBuiltinName("value"),
+          values: [callValue(last)!],
+          line: line.number,
+          result: calls.length,
+        });
+        tokens = [
+          ...tokens.slice(0, -1),
+          {
+            type: "text",
+            value: `${SCRIPT_RESULT_MARK}${calls.length - 1}${SCRIPT_RESULT_MARK}`,
+            line: last.line,
+            start: last.start,
+            end: last.end,
+          },
+        ];
+      }
     }
     return { line: { ...line, tokens }, calls, failed };
   }

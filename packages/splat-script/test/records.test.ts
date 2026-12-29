@@ -10,6 +10,7 @@ import {
   type ScriptRecord,
   type ScriptValue,
   scriptInside,
+  scriptToBlocks,
   scriptValueJson,
   scriptValuesCompare,
   scriptVariableId,
@@ -56,6 +57,33 @@ log "(@months.2) (@months.@n) (@months.(@n + 1))"
 log "(@people.(@quest.giver).met)"`),
     ["yes yes no", "Feb Feb Mar", "yes"],
   );
+});
+
+test("a path said by itself is what is inside, as in brackets in quotes", () => {
+  const owner = SPEC_OWNERS.person;
+  const read = (step: string) => {
+    const source = starting(step);
+    // Looking at the blocks first changes nothing.
+    scriptToBlocks(village, source, owner);
+    const { rules, problems } = village.parse(source, { owner, ids: SPEC_IDS });
+    assert.deepEqual(problems, []);
+    return rules[0]!.body;
+  };
+  for (const path of [
+    "@baker.hello",
+    "@baker.@what",
+    '@doors."Mill door"',
+    "@months.(1 + 1)",
+    "{Baker}'s @loaves.rye",
+  ]) {
+    const [value, say] = read(`say ${path}`);
+    assert.ok(value?.type === "call" && say?.type === "command", path);
+    assert.deepEqual(
+      read(`say "(${path.replaceAll('"', '\\"')})"`),
+      [value, say],
+      path,
+    );
+  }
 });
 
 test("a path goes wherever a variable can", () => {
