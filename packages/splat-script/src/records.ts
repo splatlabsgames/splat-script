@@ -14,6 +14,8 @@ import {
   scriptNameIndex,
   scriptNumber,
   type ScriptValue,
+  scriptValueType,
+  type ScriptValueType,
   scriptValueWritten,
 } from "./values";
 
@@ -63,45 +65,78 @@ function depthOf(value: ScriptValue): number {
   );
 }
 
-/** Why a value can't go in a list with these others, if it can't. */
+/**
+ * Why values can't go in a list with these others, if they can't. A list
+ * holds one kind of value, unless `was`, the list before, had more already,
+ * as one from JSON may.
+ */
 export function scriptListClash(
   others: readonly ScriptListItem[],
   added: readonly ScriptListItem[],
+  was: readonly ScriptListItem[] = others,
 ): { holds: string; is: string } | undefined {
   const first = others[0] ?? added[0];
-  if (first === undefined) return undefined;
-  const holds = listKind(first);
-  const wrong = [...others, ...added].find((item) => listKind(item) !== holds);
+  if (first === undefined || isMixed(was)) return undefined;
+  const holds = scriptValueType(first);
+  const wrong = [...others, ...added].find(
+    (item) => scriptValueType(item) !== holds,
+  );
   return wrong === undefined
     ? undefined
-    : { holds, is: ONE_OF_KIND[listKind(wrong)] };
+    : { holds: KINDS[holds][1], is: KINDS[scriptValueType(wrong)][0] };
 }
 
-/** What kind of value goes in a list. */
-function listKind(
-  item: ScriptListItem,
-): "words" | "numbers" | "things" | "records" {
-  if (typeof item === "string") return "words";
-  if (typeof item === "number") return "numbers";
-  return isScriptRecord(item) ? "records" : "things";
+/**
+ * Whether a value can go in a list at all. Yes, no, nothing and another list
+ * only go where there are some already, or many kinds: in one from JSON. A
+ * list in a list never has things in it.
+ */
+export function scriptListTakes(
+  list: readonly ScriptListItem[],
+  value: ScriptValue,
+): boolean {
+  const kind = scriptValueType(value);
+  if (isScriptList(value) && value.some(isScriptPointer)) return false;
+  return (
+    (kind !== "yes_no" && kind !== "nothing" && kind !== "list") ||
+    isMixed(list) ||
+    list.some((one) => scriptValueType(one) === kind)
+  );
 }
 
-const ONE_OF_KIND = {
-  words: "words",
-  numbers: "a number",
-  things: "a thing",
-  records: "a record",
-} as const;
+function isMixed(list: readonly ScriptListItem[]): boolean {
+  const first = list[0];
+  return (
+    first !== undefined &&
+    list.some((one) => scriptValueType(one) !== scriptValueType(first))
+  );
+}
+
+/** What messages call one of a kind of value, and a list's worth. */
+const KINDS: Readonly<
+  Record<ScriptValueType, readonly [one: string, many: string]>
+> = {
+  words: ["words", "words"],
+  number: ["a number", "numbers"],
+  pointer: ["a thing", "things"],
+  record: ["a record", "records"],
+  list: ["a list", "lists"],
+  yes_no: ["yes or no", "yes and no"],
+  nothing: ["nothing", "nothing"],
+};
 
 /** The first thing in a value, which a record can't hold. */
 function thingIn(value: ScriptValue): ScriptValue | undefined {
   if (isScriptPointer(value)) return value;
-  // (A record never has one.)
+  // (A record never has one, nor a list in a list.)
   return isScriptList(value) ? value.find(isScriptPointer) : undefined;
 }
 
 /** A change that can't be made, and why, for the script log. */
 class Refused extends Error {}
+
+/** What can hold no thing: neither can what is inside them. */
+type ThingLess = "a record" | "a list in a list";
 
 type Changed = {
   value: ScriptValue;
@@ -120,7 +155,8 @@ function changed(
   const withKey = (
     now: ScriptValue,
     at: number,
-    inRecord: boolean,
+    /** What it is in that can hold no thing, if anything. */
+    holder: ThingLess | undefined,
   ): ScriptValue => {
     const key = keys[at]!;
     const last = at === keys.length - 1;
@@ -132,10 +168,14 @@ function changed(
         );
       const others = now.filter((_, index) => index !== place);
       if (last && put === undefined) return others;
-      const next = inside(now[place]!, at, inRecord);
-      if (isScriptList(next) || next === NOTHING || typeof next === "boolean")
+      const next = inside(
+        now[place]!,
+        at,
+        holder ?? (last ? undefined : "a list in a list"),
+      );
+      if (!scriptListTakes(now, next))
         throw new Refused(`${scriptValueWritten(next)} can't go in a list`);
-      const clash = scriptListClash(others, [next]);
+      const clash = scriptListClash(others, [next], now);
       if (clash)
         throw new Refused(
           `the list holds ${clash.holds}, and ${scriptValueWritten(next)} is ${clash.is}`,
@@ -161,7 +201,7 @@ function changed(
     }
     // One more name beside others may have a typo in it.
     if (!last && index < 0 && names.length > 0) made.push(String(key));
-    const next = inside(names[index]?.[1] ?? NOTHING, at, true);
+    const next = inside(names[index]?.[1] ?? NOTHING, at, "a record");
     if (index < 0 && names.length >= SCRIPT_RECORD_MOST)
       throw new Refused(`a record holds ${SCRIPT_RECORD_MOST} names`);
     // (`inside` lets no thing into a record.)
@@ -178,19 +218,19 @@ function changed(
   const inside = (
     now: ScriptValue,
     at: number,
-    inRecord: boolean,
+    holder: ThingLess | undefined,
   ): ScriptValue => {
-    if (at < keys.length - 1) return withKey(now, at + 1, inRecord);
-    const thing = inRecord ? thingIn(put!) : undefined;
+    if (at < keys.length - 1) return withKey(now, at + 1, holder);
+    const thing = holder ? thingIn(put!) : undefined;
     if (thing !== undefined)
       throw new Refused(
-        `a record can't hold ${scriptValueWritten(thing)}. Keep its name in quotes instead`,
+        `${holder} can't hold ${scriptValueWritten(thing)}. Keep its name in quotes instead`,
       );
     return put!;
   };
 
   try {
-    const value = withKey(root, 0, false);
+    const value = withKey(root, 0, undefined);
     if (depthOf(value) > SCRIPT_RECORD_DEPTH)
       throw new Refused(
         `records and lists can be ${SCRIPT_RECORD_DEPTH} deep inside each other`,

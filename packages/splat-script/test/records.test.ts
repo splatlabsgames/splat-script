@@ -372,7 +372,7 @@ log "@size"`,
     9,
   );
   assert.match(written[0]!, /^That's too much for @x: 100\d{3} letters/);
-  assert.equal(written.at(-1), "98");
+  assert.equal(written.at(-1), "99");
 });
 
 test("a path that is written wrong is an error", () => {

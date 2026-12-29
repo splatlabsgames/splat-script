@@ -22,10 +22,15 @@ const timed = (seconds: number) => Math.round(seconds * 1000) / 1000;
 
 let played = 0;
 for (const [file, page] of specPages(SPEC))
-  for (const { at, owner, scripts, libraries, seconds, logs } of specScripts(
-    file,
-    page,
-  )) {
+  for (const {
+    at,
+    owner,
+    scripts,
+    libraries,
+    files,
+    seconds,
+    logs,
+  } of specScripts(file, page)) {
     if (!logs) continue;
     played += 1;
     test(`${at} writes what the page says`, () => {
@@ -33,6 +38,7 @@ for (const [file, page] of specPages(SPEC))
         scripts.map((each) => ({ ...each, owner: owner as SpecOwner })),
         seconds,
         libraries,
+        files,
       ).filter(({ text }) => !PLAYERS_OWN.test(text));
       assert.deepEqual(
         lines.map(({ text, seconds: was }, index) => ({

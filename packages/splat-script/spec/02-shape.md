@@ -354,6 +354,7 @@ game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
 own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
+           | "write" "json" "of"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
            | VARIABLE "=" ( "whether" | "random" "number" )
@@ -370,8 +371,9 @@ one script can `tell` another to do is in
 [the same chapter](06-steps.md#telling-others). A `game-step` is a word of the
 game's, or a function of the script's own.
 [Chapter 10](10-vocabulary.md#matching-a-line) says how a line is matched to one.
-It can't start as one of the language's own does (`own-start`), though `exit` is
-only one of those in a game that [has it](06-steps.md#exit). A `local` line is
+It can't start as one of the language's own does (`own-start`), though `exit` and
+`write the json of` are only among those in a game that
+[has them](09-running.md#features). A `local` line is
 one that sets a variable, for a [function's own](03-values.md#a-functions-own).
 A game's word may start with a variable it sets, as in
 `@reply = the answer to "Ready?"`.

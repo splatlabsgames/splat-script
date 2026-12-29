@@ -17,6 +17,7 @@
 import {
   SCRIPT_ANSWER_MAX_LETTERS,
   SCRIPT_BUILTINS,
+  SCRIPT_FILE_BUILTINS,
   SCRIPT_CORE_ARG_LIMITS,
   SCRIPT_CORE_WORD_LIST,
   SCRIPT_DEFAULT_LIMITS,
@@ -52,6 +53,7 @@ export function writeSpecTables(
   const tables: Record<string, () => string> = {
     words: wordsTable,
     builtins: () => valuesTable(SCRIPT_BUILTINS),
+    files: () => valuesTable(SCRIPT_FILE_BUILTINS),
     filters: () => valuesTable(SCRIPT_FILTERS),
     speeds: speedsTable,
     limits: limitsTable,
@@ -162,6 +164,10 @@ function wordsTable(): string {
 const GIVES: Readonly<Record<string, string>> = {
   number: "a number",
   words: "words",
+  // By name, where the type doesn't say it.
+  words_in: "a list of words",
+  json_of: "any value",
+  lines_of: "a list of words",
 };
 
 const FOLLOWS: Record<ScriptBuiltinWord["values"], string> = {
@@ -189,7 +195,7 @@ function valuesTable(all: readonly ScriptBuiltinWord[]): string {
       code(word.id),
       code(word.words.join(" ")),
       ...(filters ? [] : [FOLLOWS[word.values]]),
-      GIVES[String(word.type)] ?? "the value it picks",
+      GIVES[word.id] ?? GIVES[String(word.type)] ?? "the value it picks",
       word.help,
     ]),
   );
@@ -369,6 +375,7 @@ const PARTS: Readonly<Record<string, string>> = {
   local: "A function's own variables",
   import: "Importing",
   feature: "Features",
+  file: "Files",
   call: "Using functions",
   function: "Where functions go",
   "give-back": "`give back`",

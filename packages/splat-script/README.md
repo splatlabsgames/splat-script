@@ -230,6 +230,45 @@ imports, give `createScriptPlayer` the same `sources`.
 ends the whole game from a script, so give `createScriptPlayer` an `exit`, which is
 handed the words and a code: 0 when all went well.
 
+### Files
+
+Scripts can read JSON and text files and write JSON, once you turn on `files`:
+
+```splatscript
+@dialog = the json of "dialog.json"
+@riddles = the lines of "riddles.txt"
+write the json of @dialog to "progress.json"
+```
+
+This package never opens a file. You give the player the text, from wherever you keep
+it, and it does the rest: the JSON, the limits, and what the log says of a broken file.
+
+```ts
+const reading = createSplatScript(ROBOTS, { features: ["files"] });
+const kept = new Map([["dialog.json", '{ "hello": "Beep!" }']]);
+
+const withFiles = createScriptPlayer(reading, {
+  files: {
+    read: ({ name }) => ({ text: kept.get(name) ?? null }),
+    write({ name, text }) {
+      kept.set(name, text);
+      return { written: true };
+    },
+  },
+});
+```
+
+- `text: null` is for a file that isn't there, which gives the script `nothing`.
+- When you can't read or write one, give back `{ problem: "the disk is full" }`. The
+  script goes on, and its log says why.
+- When it takes a while, as from a server, give back nothing. The rule waits, and you are
+  asked again in every step, with the same `token`, until you have an answer. A saved
+  game that goes on also asks again, for a file it was still waiting for.
+- A name is safe to use as a file's: it never leads out of your folder, never starts with
+  a dot, and ends in `.json` or `.txt`. Links in the folder are yours to look out for.
+- `scriptFileUses(reading, source)` lists the files a script names, so that a tool can say
+  when one isn't there.
+
 ## Run scripts in your game
 
 The player is a second entry of this package. It does all that is the

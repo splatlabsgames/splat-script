@@ -422,6 +422,7 @@ which a game can turn on or off:
 | Feature  | What it is                                                                                    |
 | -------- | --------------------------------------------------------------------------------------------- |
 | `import` | [Libraries](04-math-and-functions.md#libraries), which come from wherever the game keeps them |
+| `files`  | [Reading and writing](06-steps.md#files) JSON and text files                                  |
 | `exit`   | [Ending the game](06-steps.md#exit) from a script                                             |
 
 - Every feature must be off until the game turns it on.

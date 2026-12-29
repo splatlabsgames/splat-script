@@ -126,10 +126,12 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
       )
         ? ["doing"]
         : []),
+      ...(splat.features.has("files") ? ["asking"] : []),
     ],
     marks: game.marks ?? [],
     log: game.log ?? createScriptLog(),
     tests: game.tests ?? createScriptTests(),
+    broken: new Set(),
     ...vocabularyParts(splat),
     together: undefined,
     cast: undefined,
@@ -240,13 +242,17 @@ function missingParts(splat: SplatScript, game: ScriptPlayerOptions) {
  */
 function optionProblems(
   splat: SplatScript,
-  { steps, checks, properties, sources, exit }: ScriptPlayerOptions,
+  { steps, checks, properties, sources, files, exit }: ScriptPlayerOptions,
 ): string[] {
   const { vocabulary } = splat;
   const problems: string[] = [];
   if (splat.features.has("import") && !sources)
     problems.push(
       `sources: the "import" feature is on, so say where a library's text comes from.`,
+    );
+  if (splat.features.has("files") && !files)
+    problems.push(
+      `files: the "files" feature is on, so say how a script's files are read and written.`,
     );
   if (splat.features.has("exit") && !exit)
     problems.push(

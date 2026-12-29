@@ -58,16 +58,19 @@ export type ScriptRecord = {
 
 /** What a record holds under a name: anything but a thing. */
 export type ScriptRecordValue =
-  ScriptLiteral | ScriptRecord | readonly (string | number | ScriptRecord)[];
+  ScriptLiteral | ScriptRecord | readonly ScriptRecordValue[];
 
-/** One value in a list: a thing, words, a number or a record. */
+/**
+ * One value in a list. One that a script makes holds things, words, numbers
+ * or records; one from JSON can hold any value but a thing.
+ */
 export type ScriptListItem<Kind extends string = string> =
-  ScriptPointer<Kind> | string | number | ScriptRecord;
+  ScriptPointer<Kind> | ScriptLiteral | ScriptRecord | ScriptList<Kind>;
 
 /**
  * A list: things (a family in reading order, top row first, left to right),
- * words, numbers or records. A list keeps one kind of value;
- * the notes on a script see to that.
+ * words, numbers or records. A list a script makes keeps one kind of value;
+ * the notes on a script see to that. One that came from JSON may not.
  */
 export type ScriptList<Kind extends string = string> =
   readonly ScriptListItem<Kind>[];
@@ -245,9 +248,34 @@ function rulesOf(value: ScriptValue): ScriptTypeRules<ScriptValue> {
 function listKidName(list: ScriptList): string {
   const first = list[0];
   if (first === undefined) return "an empty list";
-  if (typeof first === "number") return "a list of numbers";
-  if (typeof first === "string") return "a list of words";
-  return isScriptRecord(first) ? "a list of records" : "a list of things";
+  const kind = scriptValueType(first);
+  // From JSON it can hold anything.
+  if (list.some((one) => scriptValueType(one) !== kind)) return "a list";
+  return {
+    number: "a list of numbers",
+    words: "a list of words",
+    record: "a list of records",
+    pointer: "a list of things",
+    list: "a list of lists",
+    yes_no: "a list of yes and no",
+    nothing: "a list of nothing",
+  }[kind];
+}
+
+/** How many letters a value has as JSON, for the most a @variable holds. */
+export function scriptValueSize(value: ScriptValue): number {
+  if (isScriptRecord(value))
+    return value.record.reduce(
+      (letters, [name, one]) =>
+        letters + JSON.stringify(name).length + 1 + scriptValueSize(one),
+      2 + Math.max(0, value.record.length - 1),
+    );
+  if (isScriptList(value))
+    return value.reduce<number>(
+      (letters, one) => letters + scriptValueSize(one),
+      2 + Math.max(0, value.length - 1),
+    );
+  return JSON.stringify(value).length;
 }
 
 /** A value as a script writes it: 3, "words", yes, no, nothing, {Baker}. */

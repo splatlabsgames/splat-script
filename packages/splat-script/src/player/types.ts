@@ -12,6 +12,7 @@
  *     };
  */
 import type { ScriptEnding } from "../exits";
+import type { ScriptFileAs } from "../files";
 import type { ScriptArgs } from "../phrases";
 import type { ScriptListItem, ScriptPointer, ScriptValue } from "../values";
 import type { ScriptInstruction, ScriptProgram } from "./program";
@@ -194,6 +195,32 @@ export type ScriptDoing<Game extends ScriptGame = ScriptGame> = {
   args: ScriptArgsOf<Game>;
 };
 
+/** A file being read or written: the rule goes on once the game has done it. */
+export type ScriptAsking<Game extends ScriptGame = ScriptGame> = {
+  name: string;
+  /** This one's own mark, which the game is asked with each time. */
+  token: string;
+  startTick: number;
+} & (
+  | {
+      does: "read";
+      as: ScriptFileAs;
+      /** Where among the line's results its value goes. */
+      into?: number;
+      log?: string;
+      /** The game has read it already: its value, for the next tick. */
+      done?: true;
+      value?: ScriptValueOf<Game>;
+    }
+  | {
+      does: "write";
+      /** What to write, until the game has. */
+      text: string;
+      done?: false;
+    }
+  | { does: "write"; text?: undefined; done: true }
+);
+
 /** What a rule keeps while it isn't its turn: its place, and its waits. */
 type ScriptKept<Game extends ScriptGame> = {
   run: ScriptRun<Game>;
@@ -201,6 +228,7 @@ type ScriptKept<Game extends ScriptGame> = {
   telling?: ScriptTelling;
   triggering?: ScriptTriggering;
   doing?: ScriptDoing<Game>;
+  asking?: ScriptAsking<Game>;
   /** The @values of the functions running now, innermost last. */
   locals?: ScriptFrame<Game>[];
 } & Part<Game, "waits", None>;
@@ -323,6 +351,17 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
    * In a script whose rules go side by side it is on their `tracks`.
    */
   doing?: ScriptDoing<Game>;
+  /** The file it is reading or writing. */
+  asking?: ScriptAsking<Game>;
+  /**
+   * The files its settings read (`ScriptProgram.files`), while the game
+   * reads them: the script starts when the last is there.
+   */
+  loading?: {
+    token: string;
+    /** What each gave, by its place; none for one still to come. */
+    values: (ScriptValueOf<Game> | undefined)[];
+  };
   /** The @values of the functions running now, innermost last. */
   locals?: ScriptFrame<Game>[];
   /** Its rules paused under a `when "alarm"`, innermost last. */

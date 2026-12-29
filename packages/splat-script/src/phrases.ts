@@ -11,6 +11,7 @@ import {
   scriptVariableId,
 } from "./ids";
 import type { ScriptCondition } from "./conditions";
+import type { ScriptFileRead } from "./files";
 import type { SplatScript } from "./language";
 import { readTheirVariable, scriptVariableShown } from "./lexer";
 import {
@@ -128,6 +129,8 @@ export type ScriptCoreArgs = {
   listOf?: string;
   /** `a list of apples`: a kind of list there isn't, for its red note. */
   listOfUnknown?: string;
+  /** `my @x = the json of "x.json"` as a setting: the file it is read from. */
+  file?: ScriptFileRead;
   /** `empty record of words`: a record has no kind, for its red note. */
   recordOf?: string;
   /** A plain number, like lives. */

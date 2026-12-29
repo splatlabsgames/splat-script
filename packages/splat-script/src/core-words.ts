@@ -9,6 +9,7 @@
  * help reads. One a game leaves out is everyone's, and comes first.
  */
 import { SCRIPT_EXIT_CODES } from "./exits";
+import type { ScriptFeature } from "./imports";
 import { SCRIPT_LIST_MOST } from "./values";
 import type { WordDef } from "./words";
 
@@ -33,6 +34,7 @@ export type ScriptCoreWordId =
   | "goes_up_by"
   | "goes_down_by"
   | "give_back"
+  | "write_json"
   | "exit";
 
 export const SCRIPT_CORE_WORDS: {
@@ -212,7 +214,15 @@ export const SCRIPT_CORE_WORDS: {
     example: "give back @a + @b",
     help: "In a function: hand a value to the line that ran it, and leave the function.",
   },
-  // Only where the game turned the feature on (createSplatScript).
+  // These two only where the game turned the feature on (createSplatScript).
+  write_json: {
+    id: "write_json",
+    kind: "step",
+    patterns: ["write the json of {value} to {text}"],
+    example: 'write the json of @scores to "scores.json"',
+    help: "Keep a value in a file, for the json of to read later. The next step runs when it is written.",
+    limits: { text: { min: 1, max: 1000 } },
+  },
   exit: {
     id: "exit",
     kind: "step",
@@ -222,6 +232,11 @@ export const SCRIPT_CORE_WORDS: {
     limits: { text: { min: 1, max: 1000 }, count: SCRIPT_EXIT_CODES },
   },
 };
+
+/** The words that are there only with a feature on, by id. */
+export const SCRIPT_WORD_FEATURES: Readonly<
+  Record<string, ScriptFeature | undefined>
+> = { write_json: "files", exit: "exit" };
 
 /** The language's own words, in the order they come when a game doesn't place them. */
 export const SCRIPT_CORE_WORD_LIST: readonly WordDef<ScriptCoreWordId>[] =

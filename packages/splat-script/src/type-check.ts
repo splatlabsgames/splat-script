@@ -22,6 +22,7 @@ import {
 } from "./builtins";
 import { scriptEntityOf } from "./check/names";
 import { type ScriptCondition, scriptCoreCheck } from "./conditions";
+import type { ScriptFileRead } from "./files";
 import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "./ids";
 import type { SplatScript } from "./language";
 import {
@@ -301,7 +302,9 @@ function commandSet(
       type =
         args.listOf !== undefined
           ? { list: args.listOf }
-          : valueType(args.value, read, locals);
+          : args.file
+            ? fileType(args.file)
+            : valueType(args.value, read, locals);
       break;
     // "add "May" to @months": a list of what's added.
     case "list":
@@ -335,6 +338,12 @@ function commandSet(
     line: command.line,
     ...(word.declares ? { declared: true as const } : {}),
   };
+}
+
+/** What a setting is that is read from a file. */
+function fileType({ as }: ScriptFileRead): ScriptType {
+  if (as === "lines") return { list: "words" };
+  return as === "text" ? "words" : "mixed";
 }
 
 /** Each statement, and those inside it, with the @values it can see. */
@@ -1127,7 +1136,8 @@ export function scriptTypeProblems(
       if (!scriptWordOf(splat, command.word).own) continue;
       const name = command.args.variable;
       const familyType = name === undefined ? undefined : theirs.get(name);
-      const mine = typeOfValue(command.args.value, new Set());
+      const { file, value } = command.args;
+      const mine = file ? fileType(file) : typeOfValue(value, new Set());
       if (!familyType || !mine || fits(mine, familyType)) continue;
       note(
         command.line,

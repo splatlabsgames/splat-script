@@ -537,3 +537,30 @@ test("symbolic operators keep their full role, including named argument bindings
     assert.equal(roles[match.index], "set");
   assert.equal(roles[source.indexOf("is under")], "text");
 });
+
+test("a @variable in quotes has its color, unless it's escaped", () => {
+  for (const [line, colored] of [
+    ['log "Hi @name."', ["@name"]],
+    [String.raw`log "\@name is @name, \\@name"`, ["@name", "@name"]],
+    // Only code reads the names after a dot.
+    ['log "I met @baker.hello (@baker.hello)"', ["@baker", "@baker.hello"]],
+    [
+      String.raw`log "shared @coins, \shared @coins"`,
+      ["shared @coins", "@coins"],
+    ],
+    ['log "{Guard} has {Guard}\'s @blocks"', ["{Guard}'s", "@blocks"]],
+    [
+      String.raw`log "(@doors.\"Mill door\".open) \(@a.b)"`,
+      ["@doors", ".open", "@a"],
+    ],
+    ['log "(@rows.(@n + 1).seen).b"', ["@rows", "@n", ".seen"]],
+    ['log "slowly" # "@name"', []],
+  ] as const)
+    assert.deepEqual(
+      scriptRoleRuns(robots, line)
+        .filter((run) => run.role === "variable" || run.role === "id")
+        .map((run) => run.text),
+      colored,
+      line,
+    );
+});

@@ -1,32 +1,33 @@
 # 6. Steps
 
 These are the words the language has itself. Every game has them, written like
-this, and they do the same thing in each. Only [`exit`](#exit) is one a game can
-have turned off.
+this, and they do the same thing in each. Only [`exit`](#exit) and
+[`write_json`](#files) are ones a game can have turned off.
 
 <!-- table: words -->
 
-| Name               | Written                                                                                                                                            | Kind          | Example                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------- |
-| `heard`            | `when {text}`                                                                                                                                      | starts a rule | `when "alarm"`                          |
-| `every`            | `every {seconds}`                                                                                                                                  | starts a rule | `every 3 seconds`                       |
-| `after`            | `after {seconds}`, `when {seconds} pass`, `when {seconds} passes`, `when {seconds} have passed`, `when {seconds} elapse`, `when {seconds} elapses` | starts a rule | `after 3 seconds`                       |
-| `becomes_true`     | `when check`                                                                                                                                       | starts a rule | `when @apples >= 3`                     |
-| `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                         |
-| `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                       |
-| `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                       |
-| `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                      |
-| `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                            |
-| `test`             | `test if check`, `test {text} if check`                                                                                                            | step          | `test if @count > 3`                    |
-| `set_variable`     | `{variable} = {value}`                                                                                                                             | step          | `@count = 0`                            |
-| `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                  |
-| `remove_from_list` | `remove {value} from {variable}`                                                                                                                   | step          | `remove "Jan" from @months`             |
-| `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`        |
-| `remove_item`      | `remove {variable}`                                                                                                                                | step          | `remove @months.2`                      |
-| `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`             |
-| `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100` |
-| `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                     |
-| `exit`             | `exit`, `exit {text}`, `exit {text} , {count}`, `exit {count}`                                                                                     | step          | `exit "Goodbye!"`                       |
+| Name               | Written                                                                                                                                            | Kind          | Example                                      |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------- |
+| `heard`            | `when {text}`                                                                                                                                      | starts a rule | `when "alarm"`                               |
+| `every`            | `every {seconds}`                                                                                                                                  | starts a rule | `every 3 seconds`                            |
+| `after`            | `after {seconds}`, `when {seconds} pass`, `when {seconds} passes`, `when {seconds} have passed`, `when {seconds} elapse`, `when {seconds} elapses` | starts a rule | `after 3 seconds`                            |
+| `becomes_true`     | `when check`                                                                                                                                       | starts a rule | `when @apples >= 3`                          |
+| `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                              |
+| `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                            |
+| `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                            |
+| `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                           |
+| `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                                 |
+| `test`             | `test if check`, `test {text} if check`                                                                                                            | step          | `test if @count > 3`                         |
+| `set_variable`     | `{variable} = {value}`                                                                                                                             | step          | `@count = 0`                                 |
+| `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                       |
+| `remove_from_list` | `remove {value} from {variable}`                                                                                                                   | step          | `remove "Jan" from @months`                  |
+| `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`             |
+| `remove_item`      | `remove {variable}`                                                                                                                                | step          | `remove @months.2`                           |
+| `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`                  |
+| `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100`      |
+| `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                          |
+| `write_json`       | `write the json of {value} to {text}`                                                                                                              | step          | `write the json of @scores to "scores.json"` |
+| `exit`             | `exit`, `exit {text}`, `exit {text} , {count}`, `exit {count}`                                                                                     | step          | `exit "Goodbye!"`                            |
 
 <!-- /table -->
 
@@ -45,6 +46,7 @@ own-step = "wait" [ "for" ] duration
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
+         | "write" "json" "of" value "to" TEXT
          | exit
          | send
 exit     = "exit" [ TEXT [ "," sum ] | sum ]
@@ -239,6 +241,176 @@ spread out.
 
 Ends the [function](04-math-and-functions.md#functions-of-your-own) it is in, with
 a value. Outside a function it is the error `give-back.outside-function`.
+
+## Files
+
+A script can read JSON and text files, and write JSON. A record in a file can hold what
+the people in a game say, or how far a player has come.
+
+<!-- script
+logs:
+  Who goes there?
+  Ann
+-->
+
+```splatscript
+when I start
+  @game = the json of "progress.json"
+  if @game == nothing
+    @game = the json of "game.json"
+  end
+  log "(@game.Guard.hello)"
+  @game.player = "Ann"
+  write the json of @game to "progress.json"
+  @saved = the json of "progress.json"
+  log "(@saved.player)"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Who goes there?
+Ann
+```
+
+<!-- /gives -->
+
+Here `game.json` is a file that comes with the game:
+
+<!-- file game.json -->
+
+```json
+{
+  "Guard": { "hello": "Who goes there?" },
+  "player": null
+}
+```
+
+A game should keep what it writes in a file of its own, like `progress.json` here, and
+leave the files it came with as they are.
+
+### Reading
+
+```ebnf
+file     = ( "json" | "text" | "lines" ) "of" value
+```
+
+<!-- table: files -->
+
+| Name       | Written        | After it  | Gives           | What it does                                                                    |
+| ---------- | -------------- | --------- | --------------- | ------------------------------------------------------------------------------- |
+| `json_of`  | `the json of`  | one value | any value       | What a JSON file holds: a record, a list or one value. No such file is nothing. |
+| `text_of`  | `the text of`  | one value | words           | All of a text file, as words. No such file is nothing.                          |
+| `lines_of` | `the lines of` | one value | a list of words | A list with each line of a text file. No such file is nothing.                  |
+
+<!-- /table -->
+
+- They can go wherever a [built-in function](04-math-and-functions.md#built-in-functions)
+  can.
+- **`of` is for a file, and `in` is for words.** `the words in "take lamp"` splits the
+  words that are in the quotes. `the lines in "riddles.txt"` is the error `file.says-of`.
+- **No such file gives `nothing`**, and isn't a problem. The first time a game is played
+  there is no save.
+- A file that can't be used gives `nothing` too: one that isn't JSON, one that holds more
+  than a value can, or one that the game can't read. The script's log should say why, and
+  on which line of the file. What a file holds is never cut to fit.
+
+**JSON** is read as [its standard](https://www.rfc-editor.org/rfc/rfc8259) has it. An
+object is a [record](03-values.md#records) with its names in the same order, an array is
+a list, `true` and `false` are yes and no, and `null` is `nothing`. A name that is in one
+object twice makes the file one that can't be used. Numbers are rounded as a variable's
+are.
+
+**A text file** is UTF-8. `the lines of` gives a list with each line as words, so line 5
+of the file is item 5 of the list, and an empty line is empty words. A line can end as on
+any system: with a line feed, a carriage return, or both. The end of the last line
+doesn't start another, and `the text of` leaves it out. In what `the text of` gives, each
+line but the last ends with a line feed.
+
+<!-- script
+logs:
+  2 riddles
+  What has hands but can't clap?
+-->
+
+```splatscript
+my @riddles = the lines of "riddles.txt"
+
+when I start
+  @count = the number of @riddles
+  log "@count riddles"
+  log "(@riddles.1)"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+2 riddles
+What has hands but can't clap?
+```
+
+<!-- /gives -->
+
+With `riddles.txt`:
+
+<!-- file riddles.txt -->
+
+```text
+What has hands but can't clap?
+What gets wetter the more it dries?
+```
+
+**A setting at the top of a script** can read a file, as here. The name must be written
+out, with no variable in it, and nothing can come after it: `file.needs-written-name`. The
+script starts when the game has read all the files that its settings need. Until then none
+of its rules start, but triggers sent to it are heard when it does.
+
+### Writing
+
+`write the json of @game to "progress.json"` keeps a value in a file, in place of what
+was in it. Any value can be written. A thing is written as its name.
+
+- The file's name goes in quotes, and can have variables in it: `"@name.json"`. A
+  variable on its own is the error `file.needs-quotes`.
+- Only JSON can be written. `write the text of` is the error `file.only-json`.
+- **A JSON file that couldn't be used isn't written over.** Someone may have made a slip
+  in it, and what they wrote would be lost. Writing to it does nothing, and the log should
+  say so, until the game starts again or the file can be read.
+- When the game can't write a file, the log should say why. The script goes on.
+
+### Waiting for a file
+
+Reading and writing take time, though often very little. The line waits until the game is
+done, and the next one runs in a later tick. Other scripts go on meanwhile. When a file is
+written, a later line that reads it gets what was written.
+
+A game that is saved while a script waits for a file asks for it again when it goes on.
+
+### A file's name
+
+- It is a name in the game's own folder, `"dialog.json"`, or in a folder inside it, with
+  `/` between them: `"town/dialog.json"`.
+- It ends in `.json` for JSON and `.txt` for text, in small letters. Another ending is the
+  error `file.needs-ending`.
+- These are the error `file.bad-name`: one with `\`, `:`, `*`, `?`, `"`, `<`, `>`,
+  `|` or a control character in it, one that has more than 200 letters, and one with a
+  part between its `/`s that is empty, starts or ends with a dot or a space, or is a name
+  Windows keeps for itself, like `con.json`. So a name never leads out of the folder with
+  `..` or a `/` in front, and works on every system.
+- A name that is worked out, `"@name.json"`, is checked when the line runs. One that is
+  wrong then reads `nothing`, or isn't written, and the log should say so.
+- Whether `"Dialog.json"` finds `dialog.json` is left to the system the game runs on. Write
+  a name as the file has it.
+
+Where the files are is left to the game. Files are a [feature](09-running.md#features): a
+game can have them turned off. A script that reads or writes one then has the error
+`feature.off`, which stops the game.
 
 ## `exit`
 

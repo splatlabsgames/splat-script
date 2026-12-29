@@ -48,7 +48,10 @@ export function readLearnHeader(
     return {
       error: scriptSaid(splat, "learn.needs-name"),
     };
-  const clash = scriptBuiltinNameClash(nameParts.join(" "));
+  const clash = scriptBuiltinNameClash(
+    nameParts.join(" "),
+    splat.features.has("files"),
+  );
   if (clash)
     return {
       error: scriptSaid(splat, "learn.name-builtin", { name: clash }),

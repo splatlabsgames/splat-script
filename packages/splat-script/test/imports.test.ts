@@ -365,7 +365,7 @@ test("turning a feature on takes what it needs, and a name there is", () => {
   assert.throws(() => createScriptPlayer(importing), /sources: the "import"/);
   assert.throws(
     () => createSplatScript(SPEC_GAME, { features: ["imports" as "import"] }),
-    /no feature called "imports"\. It has: import, exit\./,
+    /no feature called "imports"\. It has: import, files, exit\./,
   );
   assert.deepEqual([...village.features], []);
 });

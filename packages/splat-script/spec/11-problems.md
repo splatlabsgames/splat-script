@@ -559,6 +559,17 @@ the same name.
 | ------------- | ----- | ----------------------------------- |
 | `feature.off` | error | This game has ‹feature› turned off. |
 
+### Files
+
+| Code                      | Kind  | What it says                                                                                                            |
+| ------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `file.says-of`            | error | The words of a file take "of": the ‹what› of "…". (Only "the words in" takes "in".)                                     |
+| `file.only-json`          | error | A script can only write JSON: write the json of @scores to "scores.json".                                               |
+| `file.needs-quotes`       | error | The name of the file to write goes in quotes, and can have a @variable in it: write the json of @game to "@name.json".  |
+| `file.needs-ending`       | error | "‹name›" needs ‹ending› at its end: that is the kind of file this reads and writes.                                     |
+| `file.bad-name`           | error | "‹name›" can't be a file here. A name is for a file in the game's own folder, like "dialog.json" or "town/dialog.json". |
+| `file.needs-written-name` | error | At the top of a script a file's name is written out: the ‹what› of "example‹ending›". Use a variable for it in a rule.  |
+
 ### Using functions
 
 | Code                    | Kind    | What it says                                                                                                                                                    |

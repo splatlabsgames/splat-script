@@ -18,6 +18,7 @@ import {
 } from "../values";
 import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
 import { conditionHolds, explainCondition } from "./conditions";
+import { readFile } from "./files";
 import type { ScriptCheckPart, ScriptInstruction } from "./program";
 import { scriptLogValue } from "./reports";
 import {
@@ -142,6 +143,9 @@ function runInstruction(
     case "builtin":
       runBuiltin(turn, run, instruction);
       return;
+    case "read":
+      readFile(turn, turn.token(run), instruction);
+      return;
     case "call":
       callFunction(turn, run, instruction);
       return;
@@ -197,6 +201,15 @@ function resultsWith(
   while (next.length < into) next.push(NOTHING);
   next[into] = given;
   return next;
+}
+
+/** What the line being run needed is there. */
+export function fillResult(
+  run: ScriptRun,
+  into: number | undefined,
+  value: ScriptValue,
+): void {
+  run.results = resultsWith(run.results, into, value);
 }
 
 /** A check in the steps: whether it's true, and its line in the log. */
@@ -543,11 +556,6 @@ function callFunction(
   run.results = undefined;
 }
 
-/** What a trigger or a telling is told apart by. */
-function tokenOf(turn: Turn, run: ScriptRun): string {
-  return `${turn.world.who ?? ""}|${turn.state.programIdentity ?? turn.program.key}|${turn.mark()}|${turn.tick}|${run.rule}|${run.fn ?? ""}|${run.step}`;
-}
-
 /** Values a line gave another script, for the log: ", with 2, "Hi"". */
 function withValues(values: readonly ScriptValue[]): string {
   return values.length ? `, with ${values.map(scriptLogValue).join(", ")}` : "";
@@ -571,7 +579,7 @@ function sendTrigger(
     return;
   }
   const values = trigger.values.map((value) => turn.value(value));
-  const token = `${tokenOf(turn, run)}|trigger`;
+  const token = `${turn.token(run)}|trigger`;
   const who = idOfWho(world.who);
   const sender: ScriptSender = turn.parts.game.sender?.(turn.own) ?? {
     name: who,
@@ -606,7 +614,7 @@ function tell(turn: Turn, run: ScriptRun, told: Does<"tell">): void {
   const { state, world } = turn;
   const { log } = told;
   const values = (told.values ?? []).map((value) => turn.value(value));
-  const token = tokenOf(turn, run);
+  const token = turn.token(run);
   // "all @ghosts attack": each thing the @variable holds, told on its own
   // and all waited on.
   const each =

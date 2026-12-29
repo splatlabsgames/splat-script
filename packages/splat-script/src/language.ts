@@ -6,7 +6,7 @@
  */
 import type { ParsedScript } from "./ast";
 import { blocksToScript, scriptToBlocks, type ScriptBlocks } from "./blocks";
-import { SCRIPT_CORE_WORD_LIST } from "./core-words";
+import { SCRIPT_CORE_WORD_LIST, SCRIPT_WORD_FEATURES } from "./core-words";
 import { formatScript } from "./format";
 import {
   readScriptImports,
@@ -165,7 +165,10 @@ export function createSplatScript<const V extends Vocabulary>(
     words: [
       ...SCRIPT_CORE_WORD_LIST.filter((word) => !placed.has(word.id)),
       ...(vocabulary.words ?? []),
-    ].filter((word) => word.id !== "exit" || features.includes("exit")),
+    ].filter((word) => {
+      const needs = SCRIPT_WORD_FEATURES[word.id];
+      return needs === undefined || features.includes(needs);
+    }),
     message(code, data) {
       const words = messages[code];
       if (words === undefined)

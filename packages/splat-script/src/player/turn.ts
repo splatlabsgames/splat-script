@@ -49,6 +49,7 @@ import {
   scriptNumber,
   type ScriptPointer,
   type ScriptRecord,
+  scriptValueSize,
   scriptValueText,
   type ScriptValue,
   scriptValueWritten,
@@ -132,6 +133,11 @@ export type PlayerParts = {
   readonly marks: readonly string[];
   readonly log: ScriptLog;
   readonly tests: ScriptTests;
+  /**
+   * JSON files that couldn't be read, by name in lower case: nothing is
+   * written over them.
+   */
+  readonly broken: Set<string>;
   /** The IDs that stand for the one a "repeat all" is on: "this one". */
   readonly eachKeys: ReadonlySet<string>;
   readonly modes: ReadonlySet<string>;
@@ -474,6 +480,11 @@ export class Turn {
     );
   }
 
+  /** What a trigger, a telling or a file being read is told apart by. */
+  token(run: ScriptRun): string {
+    return `${this.world.who ?? ""}|${this.state.programIdentity ?? this.program.key}|${this.mark()}|${this.tick}|${run.rule}|${run.fn ?? ""}|${run.step}`;
+  }
+
   /** This script, as "trigger is from me" tells it from another. */
   sentBy(): string {
     const { who, id } = this.world;
@@ -772,8 +783,7 @@ export class Turn {
     // "[" and "]", less the comma the last value goes without.
     let letters = 1;
     const room = value.findIndex(
-      (one) =>
-        (letters += JSON.stringify(one).length + 1) > this.parts.valueMost,
+      (one) => (letters += scriptValueSize(one) + 1) > this.parts.valueMost,
     );
     if (room < 0) return value;
     if (this.logging)
@@ -794,7 +804,7 @@ export class Turn {
       !isScriptRecord(value)
     )
       return true;
-    const letters = JSON.stringify(value).length;
+    const letters = scriptValueSize(value);
     const most = this.parts.valueMost;
     if (letters <= most) return true;
     if (this.logging)
@@ -1072,6 +1082,7 @@ export class Turn {
       state.telling !== undefined ||
       state.triggering !== undefined ||
       state.doing !== undefined ||
+      state.asking !== undefined ||
       this.parts.game.busy?.(this.own) === true
     );
   }

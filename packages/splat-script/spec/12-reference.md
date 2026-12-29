@@ -45,6 +45,7 @@ game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
 own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
+           | "write" "json" "of"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
            | VARIABLE "=" ( "whether" | "random" "number" )
@@ -81,6 +82,7 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | "number" "of" variable
          | one-of
          | "remainder" "of" value
+         | file
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
 
@@ -118,6 +120,7 @@ own-step = "wait" [ "for" ] duration
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
+         | "write" "json" "of" value "to" TEXT
          | exit
          | send
 exit     = "exit" [ TEXT [ "," sum ] | sum ]
@@ -132,6 +135,8 @@ rounds   = "forever"
          | "for" VARIABLE "from" sum "to" sum [ "by" sum ]
          | "for" VARIABLE [ "," VARIABLE ] "in" ( variable | ID )
          | "all" ( ID | variable )
+
+file     = ( "json" | "text" | "lines" ) "of" value
 
 tell     = [ "all" ] ( ID | VARIABLE ) ( WORD - ( "is" | "goes" ) ) { piece }
 

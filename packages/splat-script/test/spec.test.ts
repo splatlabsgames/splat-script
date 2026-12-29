@@ -3,7 +3,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createSplatScript, SCRIPT_MESSAGES } from "../src/index";
+import {
+  createSplatScript,
+  SCRIPT_FEATURES,
+  SCRIPT_MESSAGES,
+} from "../src/index";
 import {
   SPEC_GAME,
   SPEC_IDS,
@@ -24,7 +28,7 @@ import {
 const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
 
 const pages = specPages(SPEC);
-const splat = createSplatScript(SPEC_GAME, { features: ["import", "exit"] });
+const splat = createSplatScript(SPEC_GAME, { features: SCRIPT_FEATURES });
 const scripts = [...pages].flatMap(([file, page]) => specScripts(file, page));
 
 /** The notes on a script, as a page writes them. */

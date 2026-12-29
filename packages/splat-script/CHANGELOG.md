@@ -11,7 +11,15 @@ version starts with `0.`, any release may change the API.
 
 - A list can hold records.
 
+- Add files: `@dialog = the json of "dialog.json"`, `@story = the text of "story.txt"`, `@riddles = the lines of "riddles.txt"` and `write the json of @dialog to "progress.json"`. They are off unless the game turns on the `files` feature, and then `createScriptPlayer` needs a `files` option, which gives and keeps their text. A rule waits until the game has answered. A setting at the top of a script can read a file too, and the script then starts when the file is there. `scriptFileUses` lists the files a script names.
+
+- A list that came from JSON can hold anything JSON can: many kinds of value at once, yes, no, nothing and other lists. `ScriptListItem` says so, so code that goes through a list should ask what each value is.
+
+- A stage's save has `broken`, the JSON files that couldn't be read, when there are any.
+
 - `ScriptValue` has one more kind, `{ record: [["met", true]] }`, and so does `ScriptListItem`: code that takes any object in a list for a thing should ask `isScriptPointer`. A script that uses none of this compiles and plays as it did, and saved games go on.
+
+- `scriptRoles` and the rest that say what each letter is give a @variable in quotes the role it has outside them: `variable` in `"Hi @name"`, and `id` for the `{Guard}'s` of `"{Guard}'s @coins"`. Before, they were `text`. One written `\@name` still is.
 
 - Messages about a variable that stands for a thing write it as the script does, `@door` and not `{door}`.
 

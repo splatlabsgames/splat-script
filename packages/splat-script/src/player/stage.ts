@@ -63,6 +63,8 @@ export type ScriptStageSave<Game extends ScriptGame = ScriptGame> = {
   variables: ScriptVariables<Game>;
   /** Each script's state, by its ID. */
   states: Record<string, ScriptState<Game>>;
+  /** JSON files that couldn't be read, so nothing is written over them. */
+  broken?: string[];
 };
 
 export type ScriptStageOptions<Game extends ScriptGame = ScriptGame> = {
@@ -183,6 +185,7 @@ export function createScriptStage(
     saved?.variables ?? newScriptVariables(random);
   let tick = saved?.tick ?? 0;
   let idle = false;
+  for (const name of saved?.broken ?? []) parts.broken.add(name);
   const before = new Map(
     Object.entries(saved?.states ?? {}).map(([id, state]) => [
       scriptIdKey(id),
@@ -363,6 +366,7 @@ export function createScriptStage(
     save: () => ({
       tick,
       variables,
+      ...(parts.broken.size ? { broken: [...parts.broken] } : {}),
       states: Object.fromEntries(
         [...on.values()].flatMap(({ member, state }) =>
           state ? [[member.id, state]] : [],

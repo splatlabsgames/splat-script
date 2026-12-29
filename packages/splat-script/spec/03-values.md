@@ -44,6 +44,10 @@ empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
   nothing or another list. A list put in a list adds its values, not itself.
 - A list holds one kind of value. One written with two kinds is the error
   `list.mixed`.
+- **A list that came from [a JSON file](06-steps.md#files) can hold anything a file
+  can**: many kinds at once, yes, no, nothing and other lists. A step can then put in
+  any value of a kind that is there already, and any value at all when there are many.
+  A list of lists takes a list as one value. A list inside a list can't hold a thing.
 - `an empty list` has nothing in it. `a list of words` is empty too, and says what
   will go in it, for a reader that checks [kinds](#a-variable-keeps-one-kind).
 - The first value is item 1. `@months.2` is the second value of `@months`.
@@ -226,8 +230,8 @@ There is cake
 
 Numbers, words, yes, no, nothing, lists and other records.
 
-**It can't hold a thing.** Neither can a list inside it. A record can be written to a
-file, and `{Baker}` means nothing outside the game. `@x.who = {Baker}` is the error
+**It can't hold a thing.** Neither can a list inside it. A record can be written to
+[a file](06-steps.md#files), and `{Baker}` means nothing outside the game. `@x.who = {Baker}` is the error
 `record.no-things`. When a variable brings a thing, the step changes nothing. Keep the
 name instead, `"Baker"`.
 

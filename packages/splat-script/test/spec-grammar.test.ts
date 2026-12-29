@@ -3,7 +3,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { createSplatScript } from "../src/index";
+import { createSplatScript, SCRIPT_FEATURES } from "../src/index";
 import scriptsRead from "./fixtures/scripts.json";
 import { ARENA_VOCABULARY, FLAT_GUARD } from "./fixtures/arena-vocabulary";
 import {
@@ -51,7 +51,7 @@ const WRONG_SHAPE = new Set([
 
 const pages = specPages(SPEC);
 const grammar = readSpecGrammar(specGrammar(pages));
-const village = createSplatScript(SPEC_GAME, { features: ["import", "exit"] });
+const village = createSplatScript(SPEC_GAME, { features: SCRIPT_FEATURES });
 const arena = createSplatScript(ARENA_VOCABULARY);
 
 const allows = (source: string) =>

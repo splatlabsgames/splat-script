@@ -94,7 +94,11 @@ const VILLAGE: ScriptPlayerOptions<Village> = {
 export const villagePlayer = createScriptPlayer<Village>(village, VILLAGE);
 
 /** The same village with every feature on, whose scripts can import these. */
-function wholePlayer(libraries: ReadonlyMap<string, string>) {
+function wholePlayer(
+  libraries: ReadonlyMap<string, string>,
+  given: ReadonlyMap<string, string>,
+) {
+  const files = new Map(given);
   const whole: SplatScript = createSplatScript(SPEC_GAME, {
     features: SCRIPT_FEATURES,
   });
@@ -104,6 +108,13 @@ function wholePlayer(libraries: ReadonlyMap<string, string>) {
       // The stage stops by itself.
     },
     sources: (name) => libraries.get(name),
+    files: {
+      read: ({ name }) => ({ text: files.get(name) ?? null }),
+      write({ name, text }) {
+        files.set(name, text);
+        return { written: true };
+      },
+    },
   });
 }
 
@@ -131,8 +142,10 @@ export function playVillage(
   seconds: number,
   /** The scripts they can import, by name. Absent: every feature is off. */
   libraries?: ReadonlyMap<string, string>,
+  /** The files they can read, by name. */
+  files: ReadonlyMap<string, string> = new Map(),
 ): { seconds: number; who: string; text: string }[] {
-  const player = libraries ? wholePlayer(libraries) : villagePlayer;
+  const player = libraries ? wholePlayer(libraries, files) : villagePlayer;
   const lines: { seconds: number; who: string; text: string }[] = [];
   const stop = player.log.listen(({ who, text, seconds }) =>
     lines.push({ who: who.replace(/[{}]/g, ""), text, seconds }),

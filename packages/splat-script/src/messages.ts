@@ -476,6 +476,18 @@ export const SCRIPT_MESSAGES = {
   "math.divides-by-zero":
     "Dividing by 0 can't be done, so this gives 0. Divide by another number.",
   "variable.never-set": "Nothing sets @${name}. Did you mean @${near}?",
+  "file.says-of":
+    'The words of a file take "of": the ${what} of "…". (Only "the words in" takes "in".)',
+  "file.only-json":
+    'A script can only write JSON: write the json of @scores to "scores.json".',
+  "file.needs-quotes":
+    'The name of the file to write goes in quotes, and can have a @variable in it: write the json of @game to "@name.json".',
+  "file.needs-ending":
+    '"${name}" needs ${ending} at its end: that is the kind of file this reads and writes.',
+  "file.bad-name":
+    '"${name}" can\'t be a file here. A name is for a file in the game\'s own folder, like "dialog.json" or "town/dialog.json".',
+  "file.needs-written-name":
+    'At the top of a script a file\'s name is written out: the ${what} of "example${ending}". Use a variable for it in a rule.',
   "list.mixed":
     "A list keeps one kind of value: this one has ${first} and ${other}.",
   "call.idle-step":

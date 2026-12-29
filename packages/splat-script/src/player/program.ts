@@ -18,7 +18,12 @@ import type {
   ScriptRule,
   ScriptStatement,
 } from "../ast";
-import { type ScriptBuiltinId, scriptBuiltinOf } from "../builtins";
+import {
+  scriptBuiltinFile,
+  type ScriptBuiltinId,
+  scriptBuiltinOf,
+} from "../builtins";
+import type { ScriptFileAs, ScriptFileRead } from "../files";
 import type { ScriptCondition, ScriptConditionExpression } from "../conditions";
 import { scriptIdKey, scriptThingKey } from "../ids";
 import { scriptLibrarySources, type ScriptSources } from "../imports";
@@ -125,6 +130,14 @@ export type ScriptInstruction =
       result?: number;
       log?: string;
     }
+  /** `the json of "dialog.json"`: a file, its value put in the run's `results`. */
+  | {
+      op: "read";
+      as: ScriptFileAs;
+      name: ScriptValueArg;
+      result?: number;
+      log?: string;
+    }
   /** "give back …": ends its function, and hands the value to its caller. */
   | { op: "return"; value: ScriptValueArg; log?: string }
   /**
@@ -155,6 +168,8 @@ export type ScriptProgram = {
   owner: ScriptOwner;
   /** Its settings (`my color is red` outside any rule), run first when it starts. */
   setup: ScriptInstruction[];
+  /** The files its settings read, each once: the game reads them first. */
+  files?: readonly ScriptFileRead[];
   rules: {
     event: string;
     args: ScriptArgs;
@@ -209,6 +224,21 @@ export type ScriptProgram = {
    */
   key: number;
 };
+
+/** Whether two settings read one file, the same way. */
+export const isSameScriptFile = (one: ScriptFileRead, other: ScriptFileRead) =>
+  one.as === other.as && one.name === other.name;
+
+/** The files a script's settings read. */
+function filesOf(setup: readonly ScriptInstruction[]): ScriptFileRead[] {
+  const files: ScriptFileRead[] = [];
+  for (const instruction of setup) {
+    const file = instruction.op === "do" ? instruction.args.file : undefined;
+    if (file && !files.some((other) => isSameScriptFile(file, other)))
+      files.push(file);
+  }
+  return files;
+}
 
 /** A program's `when "alarm"` rules, by the trigger's name. */
 function heardRules(
@@ -539,6 +569,19 @@ function compile(
     }
     if (statement.type === "call") {
       const builtin = scriptBuiltinOf(statement.name);
+      const file = builtin && scriptBuiltinFile(builtin);
+      if (file) {
+        code.push({
+          op: "read",
+          as: file,
+          name: statement.values[0]!,
+          ...(statement.result === undefined
+            ? {}
+            : { result: statement.result }),
+          ...log,
+        });
+        continue;
+      }
       if (builtin) {
         code.push({
           op: "builtin",
@@ -1171,10 +1214,12 @@ export class ScriptPrograms {
       ofFamily ? this.familySetup(ofFamily.setup, parsed.setup) : parsed.setup,
       [],
     );
+    const files = filesOf(setup);
     return {
       owner,
       key,
       setup,
+      ...(files.length ? { files } : {}),
       rules,
       functions,
       tellable,

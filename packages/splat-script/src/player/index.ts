@@ -29,6 +29,7 @@ export {
 } from "./state";
 export type {
   ScriptCheckHandler,
+  ScriptFiles,
   ScriptLastingStep,
   ScriptPlayerOptions,
   ScriptPropertyHandler,
@@ -39,6 +40,7 @@ export type {
 } from "./options";
 export type {
   ScriptArgsOf,
+  ScriptAsking,
   ScriptCoreEffect,
   ScriptDoing,
   ScriptEffect,

@@ -88,6 +88,7 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | "number" "of" variable
          | one-of
          | "remainder" "of" value
+         | file
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
 ```
@@ -106,7 +107,7 @@ many     = value { "," value }
 | `item`        | `item`                     | a place, `of`, a list                   | the value it picks | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                       |
 | `replace`     | `replace`                  | a value, `with`, a value, `in`, a value | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
 | `letters`     | `the number of letters in` | one value                               | a number           | How many letters some words have, spaces too.                                                                                                      |
-| `words_in`    | `the words in`             | one value                               | the value it picks | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
+| `words_in`    | `the words in`             | one value                               | a list of words    | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
 | `count`       | `the number of`            | one `@variable`                         | a number           | How many values a list has. Nothing has 0.                                                                                                         |
 | `bigger`      | `the bigger of`            | two or more values                      | a number           | The biggest of two or more numbers.                                                                                                                |
 | `smaller`     | `the smaller of`           | two or more values                      | a number           | The smallest of two or more numbers.                                                                                                               |
@@ -130,6 +131,8 @@ The names are for tools, and never appear in a script. More exactly:
   isn't a list, and 0 for nothing.
 - `the remainder of A / B` has the sign of A, and is 0 when B is 0.
 - `the bigger of` and `the smaller of` take each value as a number.
+- `the json of`, `the text of` and `the lines of` read [a file](06-steps.md#files), in a
+  game that has them.
 - The date and the hour are the real ones. Which time zone they are in is left to
   the game, and in a game played together everyone must get the same one.
 

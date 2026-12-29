@@ -28,6 +28,9 @@
  * A line of the block that says `# {Baker}'s script` starts another
  * script: the block is then several, by whose they are. One that says
  * `# The library "treasure"` starts a script the others can import.
+ *
+ * Any other block with `<!-- file dialog.json -->` right above it is a file
+ * that each script on its page can read.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -40,6 +43,8 @@ export type SpecScript = {
   scripts: readonly { who: string; source: string }[];
   /** The scripts they can import, by name. */
   libraries: ReadonlyMap<string, string>;
+  /** The files they can read, by name. */
+  files: ReadonlyMap<string, string>;
   /** Each note, as "error lex.open-quote on 2". */
   problems: readonly string[];
   logs?: readonly { seconds?: number; text: string }[];
@@ -49,6 +54,7 @@ export type SpecScript = {
 
 const BLOCK =
   /(?:<!-- script([\s\S]*?)-->\s*)?```splatscript\n([\s\S]*?)^```$/gm;
+const FILE = /<!-- file (\S+) -->\s*```\w*\n([\s\S]*?)^```$/gm;
 const WHOSE = /^# \{([^}]+)\}'s script$/;
 const LIBRARY = /^# The library "([^"]+)"$/;
 const KEYS = new Set(["owner", "problems", "logs", "seconds", "skips"]);
@@ -66,6 +72,9 @@ export function specPages(folder: string): Map<string, string> {
 
 /** Every script on a page. One whose comment can't be read is an error. */
 export function specScripts(file: string, page: string): SpecScript[] {
+  const files = new Map(
+    [...page.matchAll(FILE)].map((match) => [match[1]!, match[2]!]),
+  );
   return [...page.matchAll(BLOCK)].map((match) => {
     const line = page.slice(0, match.index).split("\n").length;
     const at = `${file}:${line}`;
@@ -79,6 +88,7 @@ export function specScripts(file: string, page: string): SpecScript[] {
       at,
       owner: said.get("owner")?.[0] ?? "person",
       ...scriptsOf(match[2]!),
+      files,
       problems: problems
         .split(",")
         .map((each) => each.trim())

@@ -204,6 +204,35 @@ export type ScriptPropertyHandler<Game extends ScriptGame = ScriptGame> = {
   setting?(before: string, after: string): string;
 };
 
+/**
+ * A game's files, for `the json of "dialog.json"` and `write the json of
+ * @scores to "scores.json"`. A name is a file's name with its folders
+ * ("town/riddles.txt"). It is safe to use as one: it never leads out of the
+ * folder it is in, starts with a dot, or ends in anything but .json or .txt.
+ *
+ * Undefined is "not yet": the player asks again each tick, with the same
+ * token, until there is an answer. A saved game that goes on asks again too,
+ * and so may ask for one your game never heard of.
+ */
+export type ScriptFiles<Game extends ScriptGame = ScriptGame> = {
+  /**
+   * What is in a file, as text (UTF-8). `text: null`: there is no such
+   * file. `problem`: why it can't be read, for the script log.
+   */
+  read(
+    file: { name: string; token: string },
+    world: ScriptWorld<Game>,
+  ): { text: string | null } | { problem: string } | undefined;
+  /**
+   * Keeps a JSON file whole, in place of the one with that name. A later
+   * `read` of the name gives it. `problem`: why it can't be kept.
+   */
+  write(
+    file: { name: string; token: string; text: string },
+    world: ScriptWorld<Game>,
+  ): { written: true } | { problem: string } | undefined;
+};
+
 /** How a player finds the things scripts name. */
 export type ScriptThings<Game extends ScriptGame = ScriptGame> = {
   /**
@@ -280,6 +309,11 @@ export type ScriptPlayerOptions<Game extends ScriptGame = ScriptGame> = {
    * Script has the "import" feature on.
    */
   sources?: ScriptSources;
+  /**
+   * The files scripts can read and write. Needed when the game's Splat
+   * Script has the "files" feature on.
+   */
+  files?: ScriptFiles<Game>;
   /**
    * A script ended the game with `exit`: say its words, and end it with its
    * code, as the game does. Called once a turn is over, with all else it

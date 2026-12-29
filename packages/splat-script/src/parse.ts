@@ -551,9 +551,17 @@ function readScript(
   // other problems.
   const retired = retiredWordProblems(splat, lexed.lines, owner);
   const retiredLines = new Set(retired.map((problem) => problem.line));
+  // Nor is there more to say of a line that uses a feature that is off.
+  const offLines = new Set(
+    found.flatMap(({ code, line }) => (code === "feature.off" ? [line] : [])),
+  );
   const problems = [
     ...retired,
-    ...found.filter((problem) => !retiredLines.has(problem.line)),
+    ...found.filter(
+      ({ code, line }) =>
+        !retiredLines.has(line) &&
+        (!offLines.has(line) || code === "feature.off"),
+    ),
   ].sort((a, b) => a.line - b.line);
   const red = redLines(problems, lines);
   return {

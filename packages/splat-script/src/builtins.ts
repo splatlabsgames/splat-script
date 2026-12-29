@@ -4,6 +4,7 @@
  * line as it does those (a call run before the line, its answer left in
  * its place), and the runner works them out at once: they have no steps.
  */
+import type { ScriptFileAs } from "./files";
 import { isScriptMath } from "./math";
 import { scriptOwnWords, type ScriptSay } from "./messages";
 import {
@@ -42,6 +43,10 @@ export type ScriptBuiltinId =
   | "remainder"
   | "item"
   | "count"
+  // In a game with files on (SCRIPT_FILE_BUILTINS).
+  | "json_of"
+  | "text_of"
+  | "lines_of"
   // Filters: after "then", they change the value before them.
   | "upper_case"
   | "lower_case"
@@ -210,6 +215,46 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
 ];
 
 /**
+ * The built-in functions that read a file, in a game that has the "files"
+ * feature on. They take time: the line waits for the game to have read it.
+ */
+export const SCRIPT_FILE_BUILTINS: readonly ScriptBuiltinWord[] = [
+  {
+    id: "json_of",
+    words: ["the", "json", "of"],
+    values: "one",
+    type: "mixed",
+    example: '@dialog = the json of "dialog.json"',
+    help: "What a JSON file holds: a record, a list or one value. No such file is nothing.",
+  },
+  {
+    id: "text_of",
+    words: ["the", "text", "of"],
+    values: "one",
+    type: "words",
+    example: '@story = the text of "story.txt"',
+    help: "All of a text file, as words. No such file is nothing.",
+  },
+  {
+    id: "lines_of",
+    words: ["the", "lines", "of"],
+    values: "one",
+    type: { list: "words" },
+    example: '@riddles = the lines of "riddles.txt"',
+    help: "A list with each line of a text file. No such file is nothing.",
+  },
+];
+
+/** What a built-in reads a file as, if it is one that does. */
+export function scriptBuiltinFile(
+  id: ScriptBuiltinId,
+): ScriptFileAs | undefined {
+  if (id === "json_of") return "json";
+  if (id === "text_of") return "text";
+  return id === "lines_of" ? "lines" : undefined;
+}
+
+/**
  * The built-in filters: after "then", each changes the value before it,
  * `@x is "hello" then reverse then upper case`. Their words are the whole
  * part between two "then"s.
@@ -273,9 +318,9 @@ export const SCRIPT_FILTERS: readonly ScriptBuiltinWord[] = [
   },
 ];
 
-const BY_ID = new Map(
-  [...SCRIPT_BUILTINS, ...SCRIPT_FILTERS].map((word) => [word.id, word]),
-);
+const EVERY = [...SCRIPT_BUILTINS, ...SCRIPT_FILE_BUILTINS, ...SCRIPT_FILTERS];
+
+const BY_ID = new Map(EVERY.map((word) => [word.id, word]));
 
 /** The built-in filter the words between two "then"s are, if one. */
 export function scriptFilterNamed(
@@ -304,7 +349,7 @@ export function scriptFilterNames(): string {
  * left out of those (SKIPPED_WORDS), so "the date" is read as "date".
  */
 const MATCHED = new Map(
-  [...SCRIPT_BUILTINS, ...SCRIPT_FILTERS].map((word) => [
+  EVERY.map((word) => [
     word.id,
     word.words.filter((part) => !SKIPPED_WORDS.has(part)),
   ]),
@@ -370,15 +415,19 @@ export function scriptBuiltinType(name: string): ScriptType | undefined {
  * The built-in a kid's own function's name starts with ("replace", "the day
  * off"): its words would be read as the built-in's.
  */
-export function scriptBuiltinNameClash(name: string): string | undefined {
+export function scriptBuiltinNameClash(
+  name: string,
+  /** In a game with the "files" feature on. */
+  files = false,
+): string | undefined {
   const words = name
     .trim()
     .toLowerCase()
     .split(/\s+/)
     .filter((part) => !SKIPPED_WORDS.has(part));
-  return SCRIPT_BUILTINS.find((word) =>
-    matched(word).every((part, index) => part === words[index]),
-  )?.words.join(" ");
+  return [...SCRIPT_BUILTINS, ...(files ? SCRIPT_FILE_BUILTINS : [])]
+    .find((word) => matched(word).every((part, index) => part === words[index]))
+    ?.words.join(" ");
 }
 
 function isWord(token: PhraseToken | undefined, value: string) {
@@ -388,7 +437,15 @@ function isWord(token: PhraseToken | undefined, value: string) {
 /** The built-in whose words `tokens` start with. */
 export function scriptBuiltinNamed(
   tokens: readonly PhraseToken[],
+  /** In a game with the "files" feature on. */
+  files = false,
 ): ScriptBuiltinWord | undefined {
+  const file = files
+    ? SCRIPT_FILE_BUILTINS.find((word) =>
+        matched(word).every((part, index) => isWord(tokens[index], part)),
+      )
+    : undefined;
+  if (file) return file;
   return SCRIPT_BUILTINS.find(
     (word) =>
       matched(word).every((part, index) => isWord(tokens[index], part)) &&
@@ -423,11 +480,13 @@ function tokenValue(
 export function readScriptBuiltin(
   tokens: readonly PhraseToken[],
   say: ScriptSay = scriptOwnWords,
+  /** In a game with the "files" feature on. */
+  files = false,
 ):
   | { id: ScriptBuiltinId; values: ScriptValueArg[] }
   | { error: string; code: string; data: ScriptProblemData }
   | undefined {
-  const word = scriptBuiltinNamed(tokens);
+  const word = scriptBuiltinNamed(tokens, files);
   if (!word) return undefined;
   const rest = tokens.slice(matched(word).length);
   const data = {
@@ -666,6 +725,11 @@ export function scriptBuiltinValue(
             .split(/\s+/)
             .filter((word) => word !== "")
             .slice(0, SCRIPT_LIST_MOST);
+    case "json_of":
+    case "text_of":
+    case "lines_of":
+      // What reads these is the player's own step (program.ts).
+      return NOTHING;
     case "bigger":
       return Math.max(...values.map(scriptNumber));
     case "smaller":

@@ -6,12 +6,20 @@
 import type { ScriptFamilyRule, ScriptLearned, ScriptOwnCall } from "../ast";
 import {
   readScriptBuiltin,
+  scriptBuiltinFile,
   scriptBuiltinName,
   scriptBuiltinNamed,
   scriptFilterNamed,
   scriptFilterNames,
 } from "../builtins";
 import { readScriptCondition } from "../conditions";
+import {
+  isScriptFileNameWorkedOut,
+  SCRIPT_FILE_ENDINGS,
+  type ScriptFileAs,
+  scriptFileNameProblem,
+  type ScriptFileRead,
+} from "../files";
 import { lexScript, SCRIPT_RESULT_MARK, scriptVariableShown } from "../lexer";
 import { isWordToken, scopedVariables, type ScriptLine } from "../lines";
 import { isScriptCallGroup, isScriptMath, type ScriptMathSide } from "../math";
@@ -48,7 +56,123 @@ function outerBrackets(text: string): string[] {
   return found;
 }
 
+/** "the lines in "riddles.txt"": the words of a file take "of". */
+const IN_FOR_OF = /\b(json|text|lines)\s+in\b/i;
+
 export abstract class CallReader extends StatementReader {
+  /** The game's scripts can read and write files. */
+  protected readonly hasFiles = this.splat.features.has("files");
+
+  /** What is wrong with a file's name that is written out, if anything. */
+  protected fileNameProblem(
+    name: ScriptValueArg | undefined,
+    as: ScriptFileAs,
+  ): ScriptSaid | undefined {
+    if (typeof name !== "string" || isScriptFileNameWorkedOut(name))
+      return undefined;
+    const wrong = scriptFileNameProblem(name, as);
+    return (
+      wrong &&
+      this.say(wrong === "ending" ? "file.needs-ending" : "file.bad-name", {
+        name,
+        ending: SCRIPT_FILE_ENDINGS[as],
+      })
+    );
+  }
+
+  /**
+   * Whether a line has no slip in how it asks for a file, after saying so:
+   * "in" for "of", or writing what can only be read.
+   */
+  protected fileWordsFit(line: ScriptLine): boolean {
+    if (!this.hasFiles) return true;
+    for (const [at, token] of line.tokens.entries()) {
+      const as = wordOf(token);
+      if (as !== "json" && as !== "text" && as !== "lines") continue;
+      const next = line.tokens[at + 2];
+      if (
+        isWordToken(line.tokens[at + 1], "in") &&
+        (next?.type === "text" || next?.type === "variable")
+      ) {
+        this.error(
+          line,
+          this.say("file.says-of", { what: as }),
+          line.text.text.replace(IN_FOR_OF, "$1 of"),
+        );
+        return false;
+      }
+      if (
+        as !== "json" &&
+        at === 1 &&
+        isWordToken(line.tokens[0], "write") &&
+        isWordToken(line.tokens[2], "of")
+      ) {
+        this.error(line, this.say("file.only-json"));
+        return false;
+      }
+      // Words in quotes can hold a @variable, so its name can be worked out.
+      const name = line.tokens.at(-1);
+      if (
+        as === "json" &&
+        at === 1 &&
+        isWordToken(line.tokens[0], "write") &&
+        isWordToken(line.tokens.at(-2), "to") &&
+        name?.type === "variable"
+      ) {
+        this.error(line, this.say("file.needs-quotes"));
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * "my @lines = the lines of "riddles.txt"", at the top of a script: the
+   * file, and the line with nothing in its place. Null when it can't be
+   * read (the problem is reported), undefined when the line reads no file.
+   */
+  protected readSetupFile(
+    line: ScriptLine,
+  ): { line: ScriptLine; from: ScriptFileRead } | null | undefined {
+    if (!this.fileWordsFit(line)) return null;
+    const at = line.tokens.findIndex((token) => isWordToken(token, "is")) + 1;
+    const value = line.tokens.slice(at);
+    const word = at > 0 && scriptBuiltinNamed(value, this.hasFiles);
+    const as = word && scriptBuiltinFile(word.id);
+    if (!as) return undefined;
+    const [, , named, ...more] = value;
+    if (
+      named?.type !== "text" ||
+      more.length ||
+      isScriptFileNameWorkedOut(named.value)
+    ) {
+      this.error(
+        line,
+        this.say("file.needs-written-name", {
+          what: as,
+          ending: SCRIPT_FILE_ENDINGS[as],
+        }),
+      );
+      return null;
+    }
+    const misnamed = this.fileNameProblem(named.value, as);
+    if (misnamed) {
+      this.error(line, misnamed);
+      return null;
+    }
+    const { line: number, start, end } = named;
+    return {
+      line: {
+        ...line,
+        tokens: [
+          ...line.tokens.slice(0, at),
+          { type: "word", value: "nothing", line: number, start, end },
+        ],
+      },
+      from: { as, name: named.value },
+    };
+  }
+
   /**
    * A step line, and what the game's own code makes of it: it may change
    * the step, or say why it can't go here (the step is then null).
@@ -205,7 +329,7 @@ export abstract class CallReader extends StatementReader {
     };
     /** Whether tokens start with a function's name, or a built-in's. */
     const named = (tokens: readonly PhraseToken[]) =>
-      scriptBuiltinNamed(tokens) !== undefined ||
+      scriptBuiltinNamed(tokens, this.hasFiles) !== undefined ||
       this.knownByLength.some((word) =>
         word.parts.every((part, index) => isWordToken(tokens[index], part)),
       );
@@ -213,14 +337,28 @@ export abstract class CallReader extends StatementReader {
     const call = (tokens: readonly PhraseToken[]): number => {
       const thenAt = tokens.findIndex((token) => isWordToken(token, "then"));
       if (thenAt >= 0) return filtered(tokens, thenAt);
-      const resolved = resolve(tokens);
-      const builtin = readScriptBuiltin(resolved, this.splat.message);
+      let resolved = resolve(tokens);
+      const reads = scriptBuiltinNamed(resolved, this.hasFiles);
+      const file = reads && scriptBuiltinFile(reads.id);
+      // A file's name may be made of code, wherever the function is.
+      if (file) resolved = resolved.map(quotedCode);
+      if (failed) return 0;
+      const builtin = readScriptBuiltin(
+        resolved,
+        this.splat.message,
+        this.hasFiles,
+      );
       if (builtin && "error" in builtin) {
         fail({
           code: builtin.code,
           data: builtin.data,
           message: builtin.error,
         });
+        return 0;
+      }
+      const misnamed = file && this.fileNameProblem(builtin?.values[0], file);
+      if (misnamed) {
+        fail(misnamed);
         return 0;
       }
       const read = builtin
@@ -399,6 +537,7 @@ export abstract class CallReader extends StatementReader {
       ];
     };
 
+    const seen = new Set<PhraseToken>();
     /**
      * Words in quotes with code in brackets, "Hi (@name then upper case)":
      * each bit of code a call run before the line (a lone value or math,
@@ -406,7 +545,9 @@ export abstract class CallReader extends StatementReader {
      * "(@" and "({" start code; `\(` is a plain bracket.
      */
     const quotedCode = (token: PhraseToken): PhraseToken => {
-      if (token.type === "text") this.noteQuotedCalls(token);
+      if (token.type === "text" && !seen.has(token))
+        this.noteQuotedCalls(token);
+      seen.add(token);
       if (token.type !== "text" || !/\((?=[@{])/.test(token.value))
         return token;
       const text = token.value;
@@ -609,7 +750,11 @@ export abstract class CallReader extends StatementReader {
       );
       const then = tokens.findIndex((each) => isWordToken(each, "then"));
       const used = then < 0 ? tokens : tokens.slice(0, then);
-      const builtin = readScriptBuiltin(used, this.splat.message);
+      const builtin = readScriptBuiltin(
+        used,
+        this.splat.message,
+        this.hasFiles,
+      );
       const own = this.knownByLength.find(({ parts, params }) => {
         if (!parts.every((part, index) => isWordToken(used[index], part)))
           return false;

@@ -107,8 +107,12 @@ export class Parser extends ControlReader {
         continue;
       }
       if (isLookLine(this.splat, line)) {
+        // "my @riddles = the lines of "riddles.txt"".
+        const file = this.readSetupFile(line);
+        if (file === null) continue;
         // Nothing runs before a line at the top: no functions or filters.
         if (
+          !file &&
           line.tokens.some(
             (token, index) =>
               isWordToken(token, "then") ||
@@ -125,11 +129,12 @@ export class Parser extends ControlReader {
         if (list === null) continue;
         for (const call of readLookLineCalls(
           this.splat,
-          list?.line ?? line,
+          (list ?? file)?.line ?? line,
           this.owner,
           this.problems,
         )) {
           if (list) call.args.value = list.values;
+          if (file) call.args.file = file.from;
           if (this.hooks.setup && !this.hooks.setup(call, line, this.reading))
             continue;
           this.setup.push({
@@ -399,6 +404,7 @@ export class Parser extends ControlReader {
         else this.error(line, this.say("stop-triggering.outside-heard"));
         continue;
       }
+      if (!this.fileWordsFit(line)) continue;
       // The functions the line uses for their values run first.
       const expanded = this.expandCalls(line);
       if (expanded.failed) continue;
@@ -525,6 +531,13 @@ export class Parser extends ControlReader {
           });
         else this.error(line, this.say("give-back.outside-function"));
         continue;
+      }
+      if (call?.word === "write_json") {
+        const misnamed = this.fileNameProblem(call.args.text, "json");
+        if (misnamed) {
+          this.error(line, misnamed);
+          continue;
+        }
       }
       if (call && line.local) {
         call.args = { ...call.args, local: true };

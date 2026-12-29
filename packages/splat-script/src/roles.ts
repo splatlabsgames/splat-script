@@ -67,7 +67,7 @@ export type ScriptPartRole =
   | "join"
   /** After the command: "for 2 seconds", "slowly", "to {Hero}", "and go". */
   | "option"
-  /** A @variable. */
+  /** A @variable, in quotes too, unless it's written `\@name`. */
   | "variable"
   /** A value something has: "size" in "my size", "row" in "{Guard}'s row". */
   | "property"
@@ -1379,7 +1379,51 @@ function finish(
     next = left;
     at = wordStart;
   }
-  return checkWords(t, line, out);
+  return quotedParts(line, checkWords(t, line, out));
+}
+
+/**
+ * What can be filled in inside quotes: `{Guard}'s` and a @variable, with the
+ * names after its dots, or the names that go on after a path's piece in
+ * quotes or brackets. A "\" keeps the letter after it, so `\@name` is none.
+ */
+const IN_QUOTES =
+  /\\.|[()]|(?:(\{[^{}]+\}(?:'s)?)[ \t]*)?((?:\bshared[ \t]+)?@[a-z0-9_]+)((?:\.@?[a-z0-9_]+)*)|(?<=[")])((?:\.@?[a-z0-9_]+)+)/gi;
+
+/**
+ * The @variables in words in quotes, in the color they have outside them.
+ * Only code, "(@baker.hello)", reads the names after a dot: in "I met
+ * @baker." the dot is a full stop.
+ */
+function quotedParts(line: string, out: ScriptPartRole[]): ScriptPartRole[] {
+  for (let from = 0; from < line.length; from += 1) {
+    if (out[from] !== "text") continue;
+    let to = from;
+    while (out[to] === "text") to += 1;
+    const text = line.slice(from, to);
+    const fill = (start: number, length: number, role: ScriptPartRole) =>
+      out.fill(role, from + start, from + start + length);
+    /** How many brackets are open, from the one that starts code. */
+    let code = 0;
+    for (const match of text.matchAll(IN_QUOTES)) {
+      const at = match.index;
+      const [whole, whose, name, path = "", more] = match;
+      if (whole === "(") {
+        if (code || /[@{]/.test(text[at + 1] ?? "")) code += 1;
+      } else if (whole === ")") code = Math.max(0, code - 1);
+      else if (name) {
+        if (whose) fill(at, whose.length, "id");
+        const end = at + whole.length - path.length;
+        fill(
+          end - name.length,
+          name.length + (code ? path.length : 0),
+          "variable",
+        );
+      } else if (more && code) fill(at, more.length, "variable");
+    }
+    from = to;
+  }
+  return out;
 }
 
 /** "is" and then what it compares by: a check. */

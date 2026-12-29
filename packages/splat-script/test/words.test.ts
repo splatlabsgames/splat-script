@@ -6,6 +6,7 @@ import {
   isScriptCoreWord,
   SCRIPT_CORE_WORD_LIST,
   SCRIPT_CORE_WORDS,
+  SCRIPT_FEATURES,
   scriptArgLimits,
   scriptKindLimits,
   scriptListedWords,
@@ -33,11 +34,15 @@ const robots = createSplatScript(ROBOT_VOCABULARY);
 const ids = (words: readonly { id: string }[]) => words.map((word) => word.id);
 
 test("a game with no words of its own still has the language's", () => {
-  // "exit" is only there where the game turned it on.
-  const always = SCRIPT_CORE_WORD_LIST.filter((word) => word.id !== "exit");
+  // These two are only there where the game turned them on.
+  const always = SCRIPT_CORE_WORD_LIST.filter(
+    (word) => word.id !== "exit" && word.id !== "write_json",
+  );
   assert.deepEqual(ids(plain.words), ids(always));
   assert.deepEqual(
-    ids(createSplatScript(plain.vocabulary, { features: ["exit"] }).words),
+    ids(
+      createSplatScript(plain.vocabulary, { features: SCRIPT_FEATURES }).words,
+    ),
     ids(SCRIPT_CORE_WORD_LIST),
   );
   assert.ok(isScriptCoreWord("wait"));

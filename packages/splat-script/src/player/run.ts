@@ -3,8 +3,15 @@
  * settings when it has just started, then the rules that start, and last
  * the ones that were already going (the specification's "Running").
  */
+import type { ScriptFileRead } from "../files";
+import { NOTHING } from "../values";
 import { conditionHolds, explainCondition } from "./conditions";
-import { SCRIPT_COMPILER_VERSION, type ScriptProgram } from "./program";
+import { askToRead, settleAsking } from "./files";
+import {
+  isSameScriptFile,
+  SCRIPT_COMPILER_VERSION,
+  type ScriptProgram,
+} from "./program";
 import { ScriptStateUpgradeError } from "./state";
 import { stillDoing } from "./steps";
 import { scriptLogDuration } from "./reports";
@@ -22,6 +29,9 @@ import type {
 /** The longest a script waits on another it told, or on a trigger. */
 const TELL_WAIT_SECONDS = 60;
 
+/** The "rule" its settings' files are asked for by. */
+const SETUP_RULE = -2;
+
 /** One turn of a script: its state after it, and what the turn wrote down. */
 export function runTurn(
   parts: PlayerParts,
@@ -36,7 +46,8 @@ export function runTurn(
   )
     throw new ScriptStateUpgradeError(previous.compilerVersion);
   const notes = parts.game.notes?.(world) ?? {};
-  const fresh = previous === undefined || previous.program !== program.key;
+  const same = previous !== undefined && previous.program === program.key;
+  const fresh = !same || previous.loading !== undefined;
   if (!fresh && isQuiet(parts, program, previous, world))
     return { state: previous, notes };
   const state = fresh ? beginState(parts, program, world) : copyState(previous);
@@ -44,6 +55,13 @@ export function runTurn(
   if (fresh && previous?.told && !previous.told.started)
     state.told = previous.told;
   const turn = new Turn(parts, program, state, world, fresh, notes);
+  if (fresh && program.files) {
+    const { loading, heard } = (same && previous) || {};
+    if (heard) state.heard = heard;
+    state.loading = load(turn, program.files, loading);
+    // Nothing of it starts before its settings have their values.
+    if (state.loading.values.includes(undefined)) return { state, notes };
+  }
   settle(turn);
   if (fresh) setUp(turn);
   parts.game.starts?.(turn.own);
@@ -171,7 +189,9 @@ function isBusy(state: ScriptState): boolean {
     state.telling ||
     state.heard ||
     state.paused ||
-    state.triggering,
+    state.triggering ||
+    state.asking ||
+    state.loading,
   );
 }
 
@@ -200,6 +220,25 @@ export function scriptIsIdle(
   );
 }
 
+/** Asks for the files its settings read that aren't there yet. */
+function load(
+  turn: Turn,
+  files: readonly ScriptFileRead[],
+  before: ScriptState["loading"],
+): NonNullable<ScriptState["loading"]> {
+  const token =
+    before?.token ?? turn.token({ rule: SETUP_RULE, step: 0, counts: [] });
+  return {
+    token,
+    values: files.map(({ as, name }, index) => {
+      const value = before?.values[index];
+      return value === undefined
+        ? askToRead(turn, as, name, `${token}|${index}`)?.value
+        : value;
+    }),
+  };
+}
+
 /** What took time and is now over. */
 function settle(turn: Turn): void {
   const { state, program, parts } = turn;
@@ -223,6 +262,7 @@ function settle(turn: Turn): void {
 function settleWaits(turn: Turn): void {
   settleTelling(turn);
   settleTriggering(turn);
+  settleAsking(turn);
   const { state } = turn;
   if (state.waitUntilTick !== undefined && turn.tick >= state.waitUntilTick)
     state.waitUntilTick = undefined;
@@ -301,9 +341,20 @@ export function scriptAllToldStatus<Status extends ScriptToldStatus>(
 /** Its settings, the lines outside any rule: first, each time it starts. */
 function setUp(turn: Turn): void {
   const { state, program } = turn;
+  const loaded = state.loading?.values;
+  state.loading = undefined;
   for (const instruction of program.setup)
     if (instruction.op === "do") {
-      turn.apply(instruction.word, instruction.args);
+      const { file } = instruction.args;
+      const at = file
+        ? program.files!.findIndex((other) => isSameScriptFile(file, other))
+        : -1;
+      turn.apply(
+        instruction.word,
+        file
+          ? { ...instruction.args, value: loaded?.[at] ?? NOTHING }
+          : instruction.args,
+      );
       if (instruction.log !== undefined)
         turn.report(`${instruction.log}: done`);
     }

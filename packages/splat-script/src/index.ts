@@ -10,6 +10,13 @@ export { SCRIPT_EXIT_CODES } from "./exits";
 export type { ScriptEnding } from "./exits";
 export { SCRIPT_FEATURES } from "./imports";
 export type { ScriptFeature, ScriptSources } from "./imports";
+export {
+  isScriptFileNameWorkedOut,
+  SCRIPT_FILE_ENDINGS,
+  scriptFileNameProblem,
+  scriptFileUses,
+} from "./files";
+export type { ScriptFileAs, ScriptFileRead, ScriptFileUse } from "./files";
 export { strictSyntaxProblems } from "./strict-validation";
 export type { StrictSyntaxProblem } from "./strict-validation";
 
@@ -323,6 +330,7 @@ export {
   isScriptTimeZone,
   readScriptBuiltin,
   SCRIPT_BUILTINS,
+  SCRIPT_FILE_BUILTINS,
   SCRIPT_FILTERS,
   scriptBuiltinName,
   scriptBuiltinNameClash,

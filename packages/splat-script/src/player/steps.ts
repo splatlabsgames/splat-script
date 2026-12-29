@@ -7,7 +7,7 @@
 import { readTheirVariable, SHARED_VARIABLE } from "../lexer";
 import { readPathVariable } from "../paths";
 import type { ScriptArgs, ScriptValueArg } from "../phrases";
-import { scriptListClash } from "../records";
+import { scriptListClash, scriptListTakes } from "../records";
 import {
   isScriptList,
   isScriptRecord,
@@ -19,6 +19,7 @@ import {
   scriptValueWritten,
 } from "../values";
 import { scriptWordOf, type WordDef } from "../words";
+import { writeFile } from "./files";
 import { SCRIPT_NO_THING, type Turn } from "./turn";
 import type { ScriptDoing, ScriptMode } from "./types";
 
@@ -242,6 +243,7 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
       code: Math.round(args.count ?? 0),
     };
   },
+  write_json: writeFile,
   goes_up_by: (turn, args) => goBy(turn, args, 1),
   goes_down_by: (turn, args) => goBy(turn, args, -1),
   add_to_list: addToList,
@@ -282,12 +284,14 @@ function addToList(turn: Turn, args: ScriptArgs): void {
   const list = listIn(turn, args.variable);
   const value = turn.value(args.value);
   const shown = turn.shown(args.variable);
-  // A list added adds its values; nothing, yes or no add none.
-  const added: ScriptListItem[] = isScriptList(value)
-    ? [...value]
-    : value === NOTHING || typeof value === "boolean"
-      ? []
-      : [value];
+  // A list added adds its values, but for one added to a list of lists.
+  // Nothing, yes or no add none, but to a list from JSON that has them.
+  const added: ScriptListItem[] =
+    isScriptList(value) && !(list.length > 0 && list.every(isScriptList))
+      ? [...value]
+      : scriptListTakes(list, value)
+        ? [value]
+        : [];
   const clash = scriptListClash(list, added);
   if (added.length === 0)
     turn.report(
@@ -321,7 +325,7 @@ function setItem(turn: Turn, args: ScriptArgs, written: ScriptArgs): void {
     );
     return;
   }
-  if (isScriptList(value) || value === NOTHING || typeof value === "boolean") {
+  if (!scriptListTakes(list, value)) {
     turn.report(
       `${scriptValueWritten(value)} can't go in a list, so ${shown} wasn't changed`,
     );
@@ -330,6 +334,7 @@ function setItem(turn: Turn, args: ScriptArgs, written: ScriptArgs): void {
   const clash = scriptListClash(
     list.filter((_, index) => index !== place - 1),
     [value],
+    list,
   );
   if (clash) {
     turn.report(

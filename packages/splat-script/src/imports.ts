@@ -7,6 +7,7 @@
  * its scripts before it starts.
  */
 import { exitsOff } from "./exits";
+import { scriptFileUses } from "./files";
 import type { SplatScript } from "./language";
 import { firstWord, type ScriptLine } from "./lines";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "./problems";
@@ -16,10 +17,14 @@ import { readScriptTree, type ScriptTreeNode, scriptTreeLines } from "./tree";
  * The parts of the language that reach outside a script. Each is off until
  * the host turns it on (createSplatScript's `features`).
  */
-export type ScriptFeature = "import" | "exit";
+export type ScriptFeature = "import" | "files" | "exit";
 
 /** Every feature there is. */
-export const SCRIPT_FEATURES: readonly ScriptFeature[] = ["import", "exit"];
+export const SCRIPT_FEATURES: readonly ScriptFeature[] = [
+  "import",
+  "files",
+  "exit",
+];
 
 /**
  * The scripts others can import, by name: a library's text, or undefined
@@ -89,6 +94,16 @@ class ImportReader {
       });
     for (const line of exitsOff(this.splat, source))
       add(line, this.say("feature.off", { feature: "exit" }));
+    if (!this.splat.features.has("files"))
+      for (const { line, start, end } of scriptFileUses(this.splat, source))
+        problems.push({
+          line,
+          start,
+          end,
+          severity: "error",
+          ...this.say("feature.off", { feature: "files" }),
+          stops: "game",
+        });
     for (const { line, first } of this.lines(source)) {
       if (!this.splat.features.has("import")) {
         add(line, this.say("feature.off", { feature: "import" }));
