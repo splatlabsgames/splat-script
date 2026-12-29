@@ -497,7 +497,7 @@
           "match": "(?i)(?<![!<>=])=(?![!<>=])"
         },
         {
-          "match": "(?i)(\\bshared)([ \\t]+)(@[a-z0-9_]+)",
+          "match": "(?i)(\\bshared)([ \\t]+)(@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?)",
           "captures": {
             "1": {
               "name": "entity.name.function.remember.splatscript"
@@ -509,7 +509,11 @@
         },
         {
           "name": "variable.other.readwrite.splatscript",
-          "match": "(?i)@[a-z0-9_]+"
+          "match": "(?i)@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?"
+        },
+        {
+          "name": "variable.other.readwrite.splatscript",
+          "match": "(?i)(?<=[\")])\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*"
         },
         {
           "name": "constant.numeric.splatscript",

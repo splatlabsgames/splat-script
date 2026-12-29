@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color records: `@people.@who.met`, `@doors."Mill door".open` and `remove @people.Baker`.
+
 ## 0.3.0 (2026-12-29)
 
 - Color what is new in Splat Script 0.5.0: `import "treasure"`, `local @name = …`, `exit "Bye", 1` and `the words in`.

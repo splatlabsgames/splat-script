@@ -59,6 +59,14 @@ learn to leave with @place
   end
   exit the cave
 end
+
+learn to visit with @who
+  @people.@who.met = yes
+  @doors."Mill door".open = @people.Baker.coins > 3
+  @rows.(@n + 1).seen = @rows.2
+  remove @people.Baker
+  @bag = empty record
+end
 `;
 
 /**

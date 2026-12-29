@@ -51,6 +51,11 @@ const AMOUNT = "\\d+(?:\\.\\d+)?";
 /** The {ID} of a thing, with the word before it. */
 const ID = `(?:\\b(?:the|my)${SPACE})?\\{[^{}\\n]+\\}`;
 
+/** The pieces of a path that are plain names: the "Baker.met" of "@people.Baker.met". */
+const NAMES = "@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*";
+/** A @variable, and the names after its dots. */
+const VARIABLE = `@[a-z0-9_]+(?:\\.${NAMES})?`;
+
 /** What can be in a line that sets something, or is none of the others. */
 const OTHER_LINES = ["values", "setting", "options", "properties"] as const;
 
@@ -248,8 +253,11 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         [[`${ID}(?:'s)?`, "id"]],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
         [["(?<![!<>=])=(?![!<>=])", "set"]],
-        [["\\bshared", "remember"], [SPACE], ["@[a-z0-9_]+", "variable"]],
-        [["@[a-z0-9_]+", "variable"]],
+        [["\\bshared", "remember"], [SPACE], [VARIABLE, "variable"]],
+        [[VARIABLE, "variable"]],
+        // What a path goes on with after a piece in quotes or brackets:
+        // the "open" of `@doors."Mill door".open`.
+        [[`(?<=[")])\\.${NAMES}`, "variable"]],
         [
           [
             `(?<![\\w@])-?${AMOUNT}(?:${SPACE}to${SPACE}${AMOUNT})?(?:%|(?:st|nd|rd|th)\\b|${SPACE}${units}(?:${SPACE}a${SPACE}second\\b)?)?`,

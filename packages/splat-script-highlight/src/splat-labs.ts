@@ -179,8 +179,13 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       [["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?", "id"]],
       [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
       [["(?<![!<>=])=(?![!<>=])", "set"]],
-      [["\\bshared", "remember"], ["[ \\t]+"], ["@[a-z0-9_]+", "variable"]],
-      [["@[a-z0-9_]+", "variable"]],
+      [
+        ["\\bshared", "remember"],
+        ["[ \\t]+"],
+        ["@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?", "variable"],
+      ],
+      [["@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?", "variable"]],
+      [['(?<=[")])\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*', "variable"]],
       [
         [
           "(?<![\\w@])-?\\d+(?:\\.\\d+)?(?:[ \\t]+to[ \\t]+\\d+(?:\\.\\d+)?)?(?:%|(?:st|nd|rd|th)\\b|[ \\t]+(?:degrees|minutes|percent|seconds|blocks|degree|minute|second|block|coins|tiles|times|turns|coin|high|secs|tile|time|turn|sec|s)(?![\\w'-])(?:[ \\t]+a[ \\t]+second\\b)?)?",

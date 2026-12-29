@@ -169,6 +169,37 @@ test("import, local and exit are words of the language only where they work", ()
         assert.equal(paint(`  ${line}${ending}`)[0]![2], role, line);
 });
 
+test("a path is colored as one variable, but for what is in quotes or brackets", () => {
+  for (const [line, colored] of [
+    ["@people.Baker.met = yes", ["@people.Baker.met"]],
+    ["shared @people.@who.met = yes", ["@people.@who.met"]],
+    ["@months.2 = @b.count - 1", ["@months.2", "@b.count"]],
+    ['@doors."Mill door".open = yes', ["@doors", ".open"]],
+    ["@rows.(@n + 1).seen.by = yes", ["@rows", "@n", ".seen.by"]],
+    ["@rows.(@quest.giver).met = yes", ["@rows", "@quest.giver", ".met"]],
+    ["remove @people.Baker", ["@people.Baker"]],
+    ["repeat for @a, @b in @p.q", ["@a", "@b", "@p.q"]],
+    ["{Guard} @bag.when = yes", ["@bag.when"]],
+    // Only words in quotes, and the end of a sentence in them.
+    ['say "I met @name."', []],
+    ['log "(@baker.hello)"', []],
+  ] as const) {
+    const read = splat.roles(`when I start\n  ${line}`)[1]!;
+    for (const roles of [
+      byHighlightjs(`  ${line}`)[0]!,
+      byShiki(`  ${line}`)[0]!,
+      read,
+    ]) {
+      const pieces = [...line]
+        .map((letter, at) => (roles[at + 2] === "variable" ? letter : "\n"))
+        .join("")
+        .split("\n")
+        .filter(Boolean);
+      assert.deepEqual(pieces, colored, line);
+    }
+  }
+});
+
 test("a comma never changes the next line into a continuation", () => {
   const script = 'patrol "a",\n  if then\nwhen I start';
   for (const paint of [byHighlightjs, byShiki])
