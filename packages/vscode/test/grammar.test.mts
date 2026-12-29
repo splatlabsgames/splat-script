@@ -3,7 +3,10 @@ import fs from "node:fs";
 import test from "node:test";
 
 import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import { createSplatScript } from "@splatlabsgames/splat-script";
+import {
+  createSplatScript,
+  SCRIPT_FEATURES,
+} from "@splatlabsgames/splat-script";
 
 import {
   grammar,
@@ -13,7 +16,7 @@ import {
 import { SCRIPTS } from "./support/scripts.mts";
 import { loadGrammar, roleOf } from "./support/textmate.mts";
 
-const splat = createSplatScript(SPLAT_LABS);
+const splat = createSplatScript(SPLAT_LABS, { features: SCRIPT_FEATURES });
 const json = (file: string) =>
   JSON.parse(fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
 

@@ -194,6 +194,57 @@
       ]
     },
     {
+      "begin": "(?i)^[ \\t]*(import(?=[ \\t]+\"))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.function.splatscript"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#values"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)^[ \\t]*(local(?=[ \\t]+(?:shared[ \\t]+)?@))",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.function.splatscript"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#values"
+        },
+        {
+          "include": "#setting"
+        },
+        {
+          "include": "#options"
+        },
+        {
+          "include": "#properties"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)^[ \\t]*(exit(?=[ \\t]*(?:[\"@#]|-?\\d|$)))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.step.splatscript"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#values"
+        }
+      ]
+    },
+    {
       "begin": "(?i)^[ \\t]*((?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
       "beginCaptures": {
         "1": {

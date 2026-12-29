@@ -17,6 +17,8 @@ const chapters = fs
 
 /** One script that shows most of what a script can say. */
 export const TOUR = `# The guard by the gate
+import "lib/treasure"
+
 when I start
   @count = 0
   @score = 0
@@ -48,6 +50,14 @@ learn to dance with @n
   @x = the number of {Heroes}
   {Guard} attack and go
   give back @x
+end
+
+learn to leave with @place
+  local @parts = the words in @place
+  if @parts == nothing
+    exit "Nowhere to go", 1
+  end
+  exit the cave
 end
 `;
 

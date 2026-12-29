@@ -59,6 +59,18 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values", "checks", "properties"],
     },
     {
+      starts: [['import(?=[ \\t]+")', "learn"]],
+      inside: ["values"],
+    },
+    {
+      starts: [["local(?=[ \\t]+(?:shared[ \\t]+)?@)", "learn"]],
+      inside: ["values", "setting", "options", "properties"],
+    },
+    {
+      starts: [['exit(?=[ \\t]*(?:["@#]|-?\\d|$))', "step"]],
+      inside: ["values"],
+    },
+    {
       starts: [
         [
           "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",

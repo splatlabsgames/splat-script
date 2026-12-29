@@ -1,5 +1,8 @@
 import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import { createSplatScript } from "@splatlabsgames/splat-script";
+import {
+  createSplatScript,
+  SCRIPT_FEATURES,
+} from "@splatlabsgames/splat-script";
 import * as vscode from "vscode";
 
 import { COLORED_ROLES, tokenTypeOf } from "./roles";
@@ -12,7 +15,9 @@ const LANGUAGE = "splatscript";
  * grammar in `syntaxes` colors it until this has run.
  */
 export function activate(context: vscode.ExtensionContext) {
-  const splat = createSplatScript(SPLAT_LABS);
+  // Splat Labs turns some of the language off, and other hosts don't. A file
+  // doesn't say whose it is, so all of it gets its colors.
+  const splat = createSplatScript(SPLAT_LABS, { features: SCRIPT_FEATURES });
   const legend = new vscode.SemanticTokensLegend(
     COLORED_ROLES.map(tokenTypeOf),
   );

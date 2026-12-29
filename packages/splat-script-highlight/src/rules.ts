@@ -51,6 +51,9 @@ const AMOUNT = "\\d+(?:\\.\\d+)?";
 /** The {ID} of a thing, with the word before it. */
 const ID = `(?:\\b(?:the|my)${SPACE})?\\{[^{}\\n]+\\}`;
 
+/** What can be in a line that sets something, or is none of the others. */
+const OTHER_LINES = ["values", "setting", "options", "properties"] as const;
+
 const TIME_UNITS =
   "second seconds sec secs s minute minutes percent time times".split(" ");
 
@@ -209,6 +212,17 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         inside: ["values"],
       },
       line(["log", "debug"], "log", { inside: checks }),
+      // These three are words a function's name can start with too, so what
+      // follows decides: "exit the cave" is a call.
+      { starts: [[`import(?=${SPACE}")`, "learn"]], inside: ["values"] },
+      {
+        starts: [[`local(?=${SPACE}(?:shared${SPACE})?@)`, "learn"]],
+        inside: OTHER_LINES,
+      },
+      {
+        starts: [['exit(?=[ \\t]*(?:["@#]|-?\\d|$))', "step"]],
+        inside: ["values"],
+      },
       ...byRole(words.commands).flatMap(([role, firsts]) =>
         command(role, firsts),
       ),
@@ -226,7 +240,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         inside: ["values", "options"],
       },
     ],
-    otherLines: ["values", "setting", "options", "properties"],
+    otherLines: OTHER_LINES,
     groups: {
       values: [
         [["#.*", "comment"]],

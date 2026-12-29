@@ -5,6 +5,7 @@ import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
 import {
   createSplatScript,
   defineVocabulary,
+  SCRIPT_FEATURES,
   type ScriptPartRole,
 } from "@splatlabsgames/splat-script";
 import hljs from "highlight.js";
@@ -22,7 +23,7 @@ import {
 } from "./support/paint";
 import { SCRIPTS, TOUR } from "./support/scripts";
 
-const splat = createSplatScript(SPLAT_LABS);
+const splat = createSplatScript(SPLAT_LABS, { features: SCRIPT_FEATURES });
 const byHighlightjs = highlightjsPainter(splatscript);
 const byShiki = shikiPainter(splatscriptGrammar);
 
@@ -139,8 +140,33 @@ test("each kind of line and value has its role", () => {
     ["add 3", "remember"],
     ["learn to", "learn"],
     ["give back", "learn"],
+    ["import", "learn"],
+    ["local", "learn"],
+    ["the words in", "function"],
+    ['exit "Nowhere', "step"],
+    ["exit the cave", "function"],
   ] as const)
     assert.equal(roleOf(painted, TOUR, word), role, word);
+});
+
+test("import, local and exit are words of the language only where they work", () => {
+  for (const [line, role] of [
+    ['import "treasure"', "learn"],
+    ["import goods", "function"],
+    ["local @n = 0", "learn"],
+    ["local shared @n = 0", "learn"],
+    ["local news", "function"],
+    ["exit", "step"],
+    ["exit # done", "step"],
+    ['exit "Bye", 1', "step"],
+    ["exit @code", "step"],
+    ["exit -1", "step"],
+    ["exit the cave", "function"],
+    ["exits", "function"],
+  ] as const)
+    for (const paint of [byHighlightjs, byShiki])
+      for (const ending of ["", "\nend", "\r\nend"])
+        assert.equal(paint(`  ${line}${ending}`)[0]![2], role, line);
 });
 
 test("a comma never changes the next line into a continuation", () => {

@@ -5,6 +5,7 @@ import test from "node:test";
 import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
 import {
   createSplatScript,
+  SCRIPT_FEATURES,
   type ScriptPartRole,
 } from "@splatlabsgames/splat-script";
 
@@ -12,7 +13,7 @@ import { COLORED_ROLES } from "../src/roles";
 import { roleTokens } from "../src/tokens";
 import { SCRIPTS } from "./support/scripts.mts";
 
-const splat = createSplatScript(SPLAT_LABS);
+const splat = createSplatScript(SPLAT_LABS, { features: SCRIPT_FEATURES });
 
 /** Each line's letters by role, put back together from the tokens. */
 function painted(source: string): ScriptPartRole[][] {
