@@ -10,6 +10,7 @@ import {
   readTheirVariable,
   readTriggerVariable,
   type ScriptWho,
+  SCRIPT_PLAIN_AT,
   SCRIPT_RESULT_MARK,
   scriptPropertyShown,
   scriptTriggerValues,
@@ -987,6 +988,30 @@ export class Turn {
       read[slot] = Math.min(max, Math.max(min, this.numberOf(ref)));
     }
     return read;
+  }
+
+  /**
+   * A step's slots with what this script worked out for them put in, for
+   * another to do: that one has answers of its own. An "@" in an answer is a
+   * plain one, as the other fills the words in.
+   */
+  withAnswers(args: ScriptArgs): ScriptArgs {
+    const words = (text: string) =>
+      text.replace(RESULT_IN_WORDS, (mark) =>
+        this.withResults(mark).replaceAll("@", SCRIPT_PLAIN_AT),
+      );
+    const value = (one: ScriptValueArg) =>
+      typeof one === "string" ||
+      (one !== null && typeof one === "object" && "result" in one)
+        ? this.value(one)
+        : one;
+    return {
+      ...args,
+      ...(args.text === undefined ? {} : { text: words(args.text) }),
+      ...(args.answers ? { answers: args.answers.map(words) } : {}),
+      ...(args.value === undefined ? {} : { value: value(args.value) }),
+      ...(args.valueTo === undefined ? {} : { valueTo: value(args.valueTo) }),
+    };
   }
 
   ruleArgs(index: number): ScriptArgs {

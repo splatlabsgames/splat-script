@@ -13,6 +13,10 @@ version starts with `0.`, any release may change the API.
 
 - Fix a variable for the words of a step that has more after them. `exit @why, 1` asked for quotes, and now says what `@why` holds. It works for a game's own steps too, with a pattern like `say {text}, {value}`.
 
+- Fix `say my health`, which said the words "My health" and not the number. It is so for every property with no quotes around it, in every step that takes words. A game whose step already reads it from the line, in its line hooks, gives the word `readsValue: true`.
+
+- Fix `{Baker} say "I have (@coins + 1)"`: what is in the brackets was left out when another script was told to say it.
+
 - A vocabulary's pattern with the same slot twice, like `say {text}, {text}`, is a mistake that `createSplatScript` names. Before, the second value took the first one's place.
 
 - Add `remove @people.Baker` and `remove @months.2`, which take out a name or a place.

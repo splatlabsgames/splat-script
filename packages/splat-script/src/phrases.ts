@@ -2501,22 +2501,21 @@ const isComma = (part: PatternToken | PhraseToken | undefined): boolean =>
   part?.type === "word" && part.value === ",";
 
 /**
- * Where a step that takes words in quotes has only a @variable for them, or
- * -1: at the end of the line, "say @words", or before a comma and what
+ * Where a step that takes words in quotes has only a @variable for them, and
+ * the step: at the end of the line, "say @words", or before a comma and what
  * follows it, "exit @why, 1". A step that also takes a value there, like
  * "log", isn't one.
  */
-export function wordsVariableAt(
+export function wordsVariable(
   splat: SplatScript,
   tokens: readonly PhraseToken[],
-): number {
+): { at: number; word: WordDef } | undefined {
   const at = tokens.findIndex((token) => token.type === "variable");
-  if (at < 0) return -1;
+  if (at < 0) return undefined;
   const ends = at === tokens.length - 1;
-  if (!ends && !isComma(tokens[at + 1])) return -1;
-  const t = tablesOf(splat);
-  const slots = t.patterns
-    .filter(
+  if (!ends && !isComma(tokens[at + 1])) return undefined;
+  const slots = tablesOf(splat)
+    .patterns.filter(
       (pattern) =>
         pattern.word.kind === "step" &&
         (ends
@@ -2526,14 +2525,17 @@ export function wordsVariableAt(
           .slice(0, at)
           .every(
             (want, index) =>
-              want.type === "word" && wordMatches(t, want, tokens[index]!),
+              want.type === "word" &&
+              wordMatches(tablesOf(splat), want, tokens[index]!),
           ),
     )
-    .map((pattern) => pattern.tokens[at]!)
-    .filter((slot) => slot.type === "slot");
-  return slots.length > 0 && slots.every(({ kind }) => kind === "text")
-    ? at
-    : -1;
+    .flatMap(({ word, tokens: parts }) => {
+      const slot = parts[at]!;
+      return slot.type === "slot" ? [{ word, kind: slot.kind }] : [];
+    });
+  return slots[0] && slots.every(({ kind }) => kind === "text")
+    ? { at, word: slots[0].word }
+    : undefined;
 }
 
 /** An example in a message: "say" ones already have quotes in them. */

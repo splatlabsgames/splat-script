@@ -628,7 +628,9 @@ function tell(turn: Turn, run: ScriptRun, told: Does<"tell">): void {
   const command = told.command && {
     word: told.command.word,
     // Its "@range blocks" are this script's: read now.
-    args: turn.withNumbers(told.command.word, told.command.args),
+    args: turn.withAnswers(
+      turn.withNumbers(told.command.word, told.command.args),
+    ),
   };
   for (const one of each ?? [id])
     turn.effect({

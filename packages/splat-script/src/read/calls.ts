@@ -34,7 +34,7 @@ import {
   readScriptPhrase,
   type ScriptCall,
   type ScriptValueArg,
-  wordsVariableAt,
+  wordsVariable,
 } from "../phrases";
 import { readPathVariable } from "../paths";
 import type { ScriptProblem, ScriptSaid } from "../problems";
@@ -730,23 +730,21 @@ export abstract class CallReader extends StatementReader {
         ...resolveCondition(tokens.slice(offset)),
       ];
     } else {
-      // "say @baker.hello", as "say "(@baker.hello)"", also with more after
-      // it: "exit @baker.hello, 1". The words may be another's: "{Baker} say
-      // …", "all {Guards} say …".
-      const from = [0, 1, 2].find(
-        (lead) => wordsVariableAt(this.splat, tokens.slice(lead)) >= 0,
-      );
-      const at =
-        from === undefined
-          ? -1
-          : from + wordsVariableAt(this.splat, tokens.slice(from));
+      // "say @baker.hello", as "say "(@baker.hello)"", and "say my health",
+      // also with more after it: "exit @baker.hello, 1". The words may be
+      // another's: "{Baker} say …", "all {Guards} say …".
+      const [found] = [0, 1, 2].flatMap((from) => {
+        const words = wordsVariable(this.splat, tokens.slice(from));
+        return words ? [{ ...words, from }] : [];
+      });
+      const at = found ? found.from + found.at : -1;
       const said = tokens[at];
-      // "say my health" on its own has always said just those words.
-      const alone = at === tokens.length - 1;
+      const kept =
+        found?.word.readsValue && found.from === 0 && at === tokens.length - 1;
       if (
         said?.type === "variable" &&
         (readPathVariable(said.value) ||
-          (!alone && readPropertyVariable(said.value)))
+          (!kept && readPropertyVariable(said.value)))
       ) {
         calls.push({
           type: "call",

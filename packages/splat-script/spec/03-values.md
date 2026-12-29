@@ -548,3 +548,6 @@ property = ( "my" | ID ) WORD { WORD } [ ( "to" | "from" ) ( ID | "me" ) ]
 ```
 
 The second way is for a property with a word of the game's in front of it.
+
+A property in quotes is only words. `say my health` says the number, and
+`say "my health"` says "my health". To put one among words, keep it in a variable first.

@@ -2333,6 +2333,8 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     kind: "step",
     patterns: ["say {text}", "shout {text}"],
     example: 'say "Hello!"',
+    // (See readStep in line-hooks.ts.)
+    readsValue: true,
     characters: [...BOTH, "hero", ...PLACES],
     help: "Show words in a bubble above me for a few seconds. While a scroll is open (“show a scroll”), write them on the scroll instead, and wait for the player to read them. The game and level scripts say things only on a scroll.",
   },

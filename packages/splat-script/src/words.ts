@@ -246,6 +246,12 @@ export type WordDef<Id extends string = string> = {
    * line runs.
    */
   choiceFromValue?: true;
+  /**
+   * Its step reads the property on a line like "say my row" by itself, so
+   * the language doesn't work it out into the words. The game's line hooks
+   * hand it on.
+   */
+  readsValue?: true;
   /** A rule the game starts: what its `trigger` brings, like `trigger power-up`. */
   brings?: readonly string[];
   /** A rule the game starts at one thing among its owner's: its `{trigger id}` is that thing. */

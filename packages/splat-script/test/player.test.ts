@@ -103,6 +103,62 @@ test("the game's own events, checks, properties and settings", () => {
   );
 });
 
+test("a property said with no quotes is its value, and in quotes its words", () => {
+  const said = (step: string) =>
+    play(
+      villagePlayer.stage(
+        cast({ Baker: lines("when I start", `  ${step}`, "end"), Miller: "" }),
+      ),
+      3,
+      { health: 40 },
+    ).map((line) => line.replace(/^\d+ /, ""));
+  assert.deepEqual(said("say my health"), ["Baker say 40"]);
+  assert.deepEqual(said("{Miller} say my health"), ["Miller say 40"]);
+  assert.deepEqual(said('say "My health"'), ["Baker say My health"]);
+});
+
+test("what one script tells another to say is worked out before it is told", () => {
+  const said = (step: string) =>
+    play(
+      villagePlayer.stage(
+        cast({
+          Baker: lines(
+            "when I start",
+            "  @n = 3",
+            '  @bread.rye = "me@home"',
+            '  @home = "wrong"',
+            `  ${step}`,
+            "end",
+          ),
+          Miller: "",
+        }),
+      ),
+      3,
+    ).map((line) => line.replace(/^\d+ Miller say /, ""));
+  assert.deepEqual(said('{Miller} say "I have (@n + 1)"'), ["I have 4"]);
+  assert.deepEqual(said("{Miller} say @bread.rye"), ["me@home"]);
+  assert.deepEqual(said('{Miller} say "@n (@bread.rye)"'), ["3 me@home"]);
+});
+
+test("a game's word can read the property on its line by itself", () => {
+  const read = (step: string) => {
+    const splat = createSplatScript({
+      ...SPEC_GAME,
+      words: SPEC_GAME.words?.map((word) =>
+        word.id === "say" ? { ...word, readsValue: true as const } : word,
+      ),
+    });
+    const { rules, problems } = splat.parse(
+      lines("when I start", `  ${step}`, "end"),
+      { owner: { traits: { who: "person" } } },
+    );
+    assert.deepEqual(problems, []);
+    return rules[0]!.body.map(({ type }) => type);
+  };
+  assert.deepEqual(read("say my health"), ["command"]);
+  assert.deepEqual(read("say @people.Baker"), ["call", "command"]);
+});
+
 test("a whole family is told, and the teller goes on once all have done it", () => {
   const guard = (who: string, steps: number) => ({
     id: who,
