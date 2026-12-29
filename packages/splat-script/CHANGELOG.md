@@ -5,6 +5,12 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add `the names in @prices` and `the values in @prices`, which give a record's names and its values as lists. Only a `@variable` or a path goes after them. A function of a script's own can no longer have a name that starts with `names in` or `values in`.
+
+- Add the error `record.says-names` for `the keys in @prices`. Its suggestion says `the names in @prices`.
+
+- Warn with `type.no-names` and `type.no-values` when the variable is known to hold something else.
+
 ## 0.6.0 (2026-12-29)
 
 - Add records, which hold values by name: `@people.Baker.met = yes`. A path of dots reads and changes what is inside one: a name, `@people.Baker`, the name a variable holds, `@people.@who`, a name in quotes, `@doors."Mill door"`, or a place in a list, `@months.2` and `@months.(@n + 1)`. It goes wherever a variable can. In quotes it needs round brackets, `"(@people.@who.hello)"`. `empty record` makes one with nothing in it, `repeat for @name, @value in @prices` goes through one, and `"Bread" is in @prices`, `is empty` and `the number of` work on one too.

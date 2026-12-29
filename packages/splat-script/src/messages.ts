@@ -64,6 +64,8 @@ export const SCRIPT_MESSAGES = {
   // Records.
   "record.no-things":
     'A record can\'t hold {${id}}. Keep its name in quotes, like "${id}".',
+  "record.says-names":
+    'A record has names, not keys. Write "the names in @${name}".',
   "record.no-kind":
     'A record can hold any kind of value, so write just "empty record".',
 
@@ -158,7 +160,7 @@ export const SCRIPT_MESSAGES = {
   "builtin.of-list":
     '"${name}" needs a place in the list, "of" and the list, like "item 2 of @months".',
   "builtin.one-variable":
-    '"${name}" needs one list\'s @variable after it. Write it like "${example}".',
+    '"${name}" needs one @variable after it. Write it like "${example}".',
   "builtin.replace":
     '"${name}" needs what to find, "with" what to put there, and "in" which words. Write it like "${example}".',
   "builtin.divide":
@@ -482,7 +484,7 @@ export const SCRIPT_MESSAGES = {
     "Dividing by 0 can't be done, so this gives 0. Divide by another number.",
   "variable.never-set": "Nothing sets @${name}. Did you mean @${near}?",
   "file.says-of":
-    'The words of a file take "of": the ${what} of "…". (Only "the words in" takes "in".)',
+    'The words of a file take "of": the ${what} of "…". ("in" is for a value: the words in "…", the names in @record.)',
   "file.only-json":
     'A script can only write JSON: write the json of @scores to "scores.json".',
   "file.needs-quotes":
@@ -591,6 +593,8 @@ export const SCRIPT_MESSAGES = {
   "type.builtin-holds":
     '@${name} holds ${type}, and "${builtin}" is for ${wants}.',
   "type.builtin-is": 'This is ${type}, and "${builtin}" is for ${wants}.',
+  "type.no-names": "@${name} holds ${type}, and only a record has names.",
+  "type.no-values": "@${name} holds ${type}, not a record or a list.",
   "type.holds-not-list": "@${name} holds ${type}, not a list.",
   "type.is-not-list": "This is ${type}, not a list.",
   "type.holds-not-list-letters":

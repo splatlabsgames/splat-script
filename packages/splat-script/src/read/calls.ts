@@ -66,6 +66,9 @@ function outerBrackets(text: string): string[] {
 /** "the lines in "riddles.txt"": the words of a file take "of". */
 const IN_FOR_OF = /\b(json|text|lines)\s+in\b/i;
 
+/** "the keys in @prices": what a record has are names. */
+const KEYS_IN = /\bkeys(\s+in\b)/i;
+
 export abstract class CallReader extends StatementReader {
   /** The game's scripts can read and write files. */
   protected readonly hasFiles = this.splat.features.has("files");
@@ -88,10 +91,26 @@ export abstract class CallReader extends StatementReader {
   }
 
   /**
-   * Whether a line has no slip in how it asks for a file, after saying so:
-   * "in" for "of", or writing what can only be read.
+   * Whether a line has no slip in how it asks for a file or a record's
+   * names, after saying so: "keys" for "names", "in" for "of", or writing
+   * what can only be read.
    */
   protected fileWordsFit(line: ScriptLine): boolean {
+    for (const [at, token] of line.tokens.entries()) {
+      const named = line.tokens[at + 2];
+      if (
+        isWordToken(token, "keys") &&
+        isWordToken(line.tokens[at + 1], "in") &&
+        named?.type === "variable"
+      ) {
+        this.error(
+          line,
+          this.say("record.says-names", { name: named.value }),
+          line.text.text.replace(KEYS_IN, "names$1"),
+        );
+        return false;
+      }
+    }
     if (!this.hasFiles) return true;
     for (const [at, token] of line.tokens.entries()) {
       const as = wordOf(token);

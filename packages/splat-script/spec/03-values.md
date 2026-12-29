@@ -161,6 +161,8 @@ can.
 | `@baker is empty`                    | Whether it has no names                |
 | `repeat for @name, @value in @baker` | Goes round once for each, with both    |
 | `repeat for @value in @baker`        | The same, with only the values         |
+| `@names = the names in @baker`       | A list of its names                    |
+| `@values = the values in @baker`     | A list of its values                   |
 
 - **Which name is meant:** the one with the same letters. When there is none, it is the
   first one that is the same when capitals, and spaces at either end, don't count. So
@@ -171,12 +173,16 @@ can.
 - A `repeat` goes in the order the names were made, through those the record had when
   the repeat started.
 - Any words can be a name, even `""`, and none is special.
+- `the names in` and `the values in` are
+  [built-in functions](04-math-and-functions.md#built-in-functions). Each gives a new
+  list, in the order the names were made. Changing the list doesn't change the record.
 
 <!-- script
 logs:
   Bread costs 3
   Cake costs 8
   There is cake
+  Bread and Cake
 -->
 
 ```splatscript
@@ -189,6 +195,8 @@ when I start
   if "cake" is in @prices
     log "There is cake"
   end
+  @names = the names in @prices
+  log "@names"
 end
 ```
 
@@ -200,6 +208,7 @@ It logs:
 Bread costs 3
 Cake costs 8
 There is cake
+Bread and Cake
 ```
 
 <!-- /gives -->

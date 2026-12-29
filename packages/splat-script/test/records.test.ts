@@ -493,6 +493,108 @@ end`),
   assert.deepEqual(wrong('@m = "a", "b"\n@m.1 = "c"\n@n = 1\n@m.@n = "d"'), []);
 });
 
+test("a record's names and its values can each be had as a list", () => {
+  assert.deepEqual(
+    logs(`@prices.bread = 2
+@prices.cake = 5
+@prices."iced bun" = 3
+@names = the names in @prices
+@values = the values in @prices
+log "@names"
+log "@values"
+@size = the number of @names
+@last = item 3 of @names
+@price = item 2 of @values
+log "@size @last @price"
+@shop.prices = @prices
+@shop.open = yes
+@top = the names in @shop
+log "@top"
+@inner = the names in @shop.prices
+log "@inner"
+@which = "prices"
+@found = the values in @shop.@which
+log "@found"
+repeat for @name in @names
+  log "@name"
+end
+if "cake" is in @names
+  log "has cake"
+end`),
+    [
+      "bread, cake and iced bun",
+      "2, 5 and 3",
+      "3 iced bun 5",
+      "prices and open",
+      "bread, cake and iced bun",
+      "2, 5 and 3",
+      "bread",
+      "cake",
+      "iced bun",
+      "has cake",
+    ],
+  );
+});
+
+test("only a record has names, and a list is its own values", () => {
+  assert.deepEqual(
+    logs(`@months = "Jan", "Feb"
+@none = the names in @months
+@same = the values in @months
+@one = the values in @size
+@size = 4
+@four = the values in @size
+@empty = empty record
+@no = the names in @empty
+@never = the names in @unset
+@a = the number of @none
+@b = the number of @same
+@c = the number of @one
+@d = the number of @four
+@e = the number of @no
+@f = the number of @never
+log "@a @b @c @d @e @f"`),
+    ["0 2 0 1 0 0"],
+  );
+  assert.deepEqual(wrong('@m = "a", "b"\n@n = the names in @m'), [
+    "warning type.no-names on 3",
+  ]);
+  assert.deepEqual(wrong("@m = 4\n@n = the values in @m"), [
+    "warning type.no-values on 3",
+  ]);
+  assert.deepEqual(
+    wrong(`@b.name = "Ann"
+@m = "a", "b"
+@x = the names in @b
+@y = the values in @b
+@z = the values in @m
+@q = the names in @b.name`),
+    [],
+  );
+});
+
+test("the keys of a record are its names, and the note says so", () => {
+  const found = village.parse(starting("@b.x = 1\n@n = the keys in @b"), {
+    owner: SPEC_OWNERS.person,
+    ids: SPEC_IDS,
+    variableTypes: [],
+  }).problems;
+  assert.deepEqual(
+    found.map(({ code, line, suggestion }) => [code, line, suggestion]),
+    [["record.says-names", 3, "@n = the names in @b"]],
+  );
+  // A function of the script's own can still have the words.
+  assert.deepEqual(
+    problems(
+      starting(
+        "@n = keys in with 2",
+        "learn keys in with @x\n  give back @x\nend\n",
+      ),
+    ),
+    [],
+  );
+});
+
 test("a misspelt variable is noticed in a path, and in its steps", () => {
   assert.deepEqual(wrong('@people.Baker = 1\nlog "(@peple.Baker)"'), [
     "warning variable.never-set on 3",

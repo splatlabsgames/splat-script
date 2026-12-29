@@ -931,6 +931,28 @@ export function scriptTypeProblems(
       }
       return;
     }
+    if (id === "names_in" || id === "values_in") {
+      const from = statement.values[0];
+      const name = variableNamed(from);
+      const type = typeOfValue(from, locals);
+      // A list has values too, but only a record has names.
+      const fits =
+        type === undefined ||
+        type === "mixed" ||
+        type === "record" ||
+        (id === "values_in" && isScriptListType(type));
+      if (!fits && name !== undefined)
+        note(
+          statement.line,
+          name,
+          say(id === "names_in" ? "type.no-names" : "type.no-values", {
+            name,
+            type: named(type),
+          }),
+          "warning",
+        );
+      return;
+    }
     if (id !== "count" && id !== "item") return;
     const listed = statement.values[id === "item" ? 1 : 0];
     const name = variableNamed(listed);

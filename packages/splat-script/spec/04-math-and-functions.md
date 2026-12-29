@@ -108,6 +108,8 @@ many     = value { "," value }
 | `replace`     | `replace`                  | a value, `with`, a value, `in`, a value | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
 | `letters`     | `the number of letters in` | one value                               | a number           | How many letters some words have, spaces too.                                                                                                      |
 | `words_in`    | `the words in`             | one value                               | a list of words    | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
+| `names_in`    | `the names in`             | one `@variable`                         | a list of words    | A list of the names a record has, in its order.                                                                                                    |
+| `values_in`   | `the values in`            | one `@variable`                         | a list             | A list of the values a record holds, in its order, without their names.                                                                            |
 | `count`       | `the number of`            | one `@variable`                         | a number           | How many values a list has. Nothing has 0.                                                                                                         |
 | `bigger`      | `the bigger of`            | two or more values                      | a number           | The biggest of two or more numbers.                                                                                                                |
 | `smaller`     | `the smaller of`           | two or more values                      | a number           | The smallest of two or more numbers.                                                                                                               |
@@ -127,6 +129,12 @@ The names are for tools, and never appear in a script. More exactly:
 - `the words in` splits words at their spaces, and any number of them together count
   as one. Commas and full stops stay on the word they touch. Of nothing, or words
   with only spaces in them, it gives an empty list.
+- `the names in @x` gives a list only for a record. For anything else it gives an empty
+  list, as only a record has names.
+- `the values in @x` gives a record's values without their names. A list is given as it
+  is, any other value as a list with only that value, and nothing as an empty list.
+- Both take a path too, `the names in @shop.prices`. `the keys in @x` is the error
+  `record.says-names`, whose suggestion says `the names in @x`.
 - `the number of @x` is how many names a record has. It is 1 for any other value that
   isn't a list, and 0 for nothing.
 - `the remainder of A / B` has the sign of A, and is 0 when B is 0.

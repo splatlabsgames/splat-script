@@ -89,6 +89,25 @@ test("built-ins work out numbers and words", () => {
   assert.equal(value("replace", "-", "+", "a-b-c"), "a+b+c");
 });
 
+test("the names in a record and the values in it are lists", () => {
+  const prices = { record: [["bread", 2] as const, ["cake", "five"] as const] };
+  const names = (value: Parameters<typeof scriptBuiltinValue>[1][number]) =>
+    scriptBuiltinValue("names_in", [value], NOON, 0);
+  const values = (value: Parameters<typeof scriptBuiltinValue>[1][number]) =>
+    scriptBuiltinValue("values_in", [value], NOON, 0);
+  assert.deepEqual(names(prices), ["bread", "cake"]);
+  assert.deepEqual(values(prices), [2, "five"]);
+  assert.deepEqual(names({ record: [] }), []);
+  assert.deepEqual(values({ record: [] }), []);
+  // Only a record has names. A list is its own values, and one value is one.
+  assert.deepEqual(names(["a", "b"]), []);
+  assert.deepEqual(names("bread"), []);
+  assert.deepEqual(names(null), []);
+  assert.deepEqual(values(["a", "b"]), ["a", "b"]);
+  assert.deepEqual(values("bread"), ["bread"]);
+  assert.deepEqual(values(null), []);
+});
+
 test("the words in some text are a list, split at the spaces", () => {
   const words = (value: string | number | null) =>
     scriptBuiltinValue("words_in", [value], NOON, 0);

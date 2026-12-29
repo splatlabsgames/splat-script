@@ -166,6 +166,8 @@ const GIVES: Readonly<Record<string, string>> = {
   words: "words",
   // By name, where the type doesn't say it.
   words_in: "a list of words",
+  names_in: "a list of words",
+  values_in: "a list",
   json_of: "any value",
   lines_of: "a list of words",
 };
@@ -257,6 +259,8 @@ function limitsTable(): string {
 
 /** Notes that something is likely a mistake, though the line is kept. */
 const WARNINGS: ReadonlySet<ScriptMessageCode> = new Set([
+  "type.no-names",
+  "type.no-values",
   "phrase.read-as",
   "amount.not-whole",
   "amount.a-lot",

@@ -38,6 +38,8 @@ export type ScriptBuiltinId =
   | "replace"
   | "letters"
   | "words_in"
+  | "names_in"
+  | "values_in"
   | "bigger"
   | "smaller"
   | "remainder"
@@ -64,7 +66,7 @@ export type ScriptBuiltinId =
 /**
  * What comes after a built-in's words: nothing; one value; two or more (or
  * one or more); `… with … in …`; a sum divided, `@count / 3`; a position
- * "of" a list, `2 of @months`; or one list's @variable, `@months`.
+ * "of" a list, `2 of @months`; or one @variable, `@months`.
  */
 type BuiltinValues =
   | "none"
@@ -175,6 +177,23 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     type: { list: "words" },
     example: '@parts = the words in "take lamp"',
     help: "A list of the words in some text, split at the spaces: “take” and “lamp”.",
+  },
+  {
+    // Only a @variable follows, so a game's own "the names in {Robots}" and
+    // a kid's "names in with @ways" stay theirs.
+    id: "names_in",
+    words: ["the", "names", "in"],
+    values: "one_variable",
+    type: { list: "words" },
+    example: "@who = the names in @people",
+    help: "A list of the names a record has, in its order.",
+  },
+  {
+    id: "values_in",
+    words: ["the", "values", "in"],
+    values: "one_variable",
+    example: "@prices = the values in @shop",
+    help: "A list of the values a record holds, in its order, without their names.",
   },
   {
     // After "the number of letters in", which starts the same way. Only a
@@ -725,6 +744,21 @@ export function scriptBuiltinValue(
             .split(/\s+/)
             .filter((word) => word !== "")
             .slice(0, SCRIPT_LIST_MOST);
+    case "names_in": {
+      // Only a record has names.
+      const record = values[0] ?? NOTHING;
+      return isScriptRecord(record)
+        ? record.record.map(([name]) => name).slice(0, SCRIPT_LIST_MOST)
+        : [];
+    }
+    case "values_in": {
+      // A list is its own values, and one value is a list of itself.
+      const from = values[0] ?? NOTHING;
+      if (isScriptRecord(from))
+        return from.record.map(([, one]) => one).slice(0, SCRIPT_LIST_MOST);
+      if (isScriptList(from)) return from;
+      return isNothing(from) ? [] : [from];
+    }
     case "json_of":
     case "text_of":
     case "lines_of":

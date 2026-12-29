@@ -564,7 +564,7 @@ the same name.
 
 | Code                      | Kind  | What it says                                                                                                            |
 | ------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
-| `file.says-of`            | error | The words of a file take "of": the ‹what› of "…". (Only "the words in" takes "in".)                                     |
+| `file.says-of`            | error | The words of a file take "of": the ‹what› of "…". ("in" is for a value: the words in "…", the names in @record.)        |
 | `file.only-json`          | error | A script can only write JSON: write the json of @scores to "scores.json".                                               |
 | `file.needs-quotes`       | error | The name of the file to write goes in quotes, and can have a @variable in it: write the json of @game to "@name.json".  |
 | `file.needs-ending`       | error | "‹name›" needs ‹ending› at its end: that is the kind of file this reads and writes.                                     |
@@ -617,7 +617,7 @@ the same name.
 | `builtin.needs-values`  | error | "‹name›" needs values after it, with commas between. Write it like "‹example›".                         |
 | `builtin.needs-two`     | error | "‹name›" needs two or more values after it, with commas between. Write it like "‹example›".             |
 | `builtin.of-list`       | error | "‹name›" needs a place in the list, "of" and the list, like "item 2 of @months".                        |
-| `builtin.one-variable`  | error | "‹name›" needs one list's @variable after it. Write it like "‹example›".                                |
+| `builtin.one-variable`  | error | "‹name›" needs one @variable after it. Write it like "‹example›".                                       |
 | `builtin.replace`       | error | "‹name›" needs what to find, "with" what to put there, and "in" which words. Write it like "‹example›". |
 | `builtin.divide`        | error | "‹name›" needs one number divided by another. Write it like "‹example›".                                |
 
@@ -764,10 +764,11 @@ the same name.
 
 ### Records
 
-| Code               | Kind  | What it says                                                       |
-| ------------------ | ----- | ------------------------------------------------------------------ |
-| `record.no-things` | error | A record can't hold {‹id›}. Keep its name in quotes, like "‹id›".  |
-| `record.no-kind`   | error | A record can hold any kind of value, so write just "empty record". |
+| Code                | Kind  | What it says                                                       |
+| ------------------- | ----- | ------------------------------------------------------------------ |
+| `record.no-things`  | error | A record can't hold {‹id›}. Keep its name in quotes, like "‹id›".  |
+| `record.says-names` | error | A record has names, not keys. Write "the names in @‹name›".        |
+| `record.no-kind`    | error | A record can hold any kind of value, so write just "empty record". |
 
 ### Kinds of value
 
@@ -784,6 +785,8 @@ the same name.
 | `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                              |
 | `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                       |
 | `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                             |
+| `type.no-names`               | warning          | @‹name› holds ‹type›, and only a record has names.                                                                          |
+| `type.no-values`              | warning          | @‹name› holds ‹type›, not a record or a list.                                                                               |
 | `type.holds-not-list`         | error or warning | @‹name› holds ‹type›, not a list.                                                                                           |
 | `type.is-not-list`            | error or warning | This is ‹type›, not a list.                                                                                                 |
 | `type.holds-not-list-letters` | error or warning | @‹name› holds ‹type›, not a list. To count its letters, write "the number of letters in @‹name›".                           |

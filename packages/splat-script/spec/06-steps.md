@@ -310,8 +310,9 @@ file     = ( "json" | "text" | "lines" ) "of" value
 
 - They can go wherever a [built-in function](04-math-and-functions.md#built-in-functions)
   can.
-- **`of` is for a file, and `in` is for words.** `the words in "take lamp"` splits the
-  words that are in the quotes. `the lines in "riddles.txt"` is the error `file.says-of`.
+- **`of` is for a file, and `in` is for a value.** `the words in "take lamp"` splits the
+  words that are in the quotes, and `the names in @prices` lists what is in a record.
+  `the lines in "riddles.txt"` is the error `file.says-of`.
 - **No such file gives `nothing`**, and isn't a problem. The first time a game is played
   there is no save.
 - A file that can't be used gives `nothing` too: one that isn't JSON, one that holds more
