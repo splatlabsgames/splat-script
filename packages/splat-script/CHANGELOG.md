@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-29)
+
 - Add `local @name = …`, a variable that belongs to its function. The functions it calls don't see it, and any other variable with that name is left alone.
 
 - Add `import "treasure"`, which lets a script use the functions of another script, a library. It is off unless the game turns it on: `createSplatScript(VOCABULARY, { features: ["import"] })`. Reading a script then takes `sources`, which gives a library's text by its name, and so does `createScriptPlayer`.
