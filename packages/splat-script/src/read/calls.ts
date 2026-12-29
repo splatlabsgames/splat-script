@@ -782,14 +782,17 @@ export abstract class CallReader extends StatementReader {
       const code = group.slice(1, -1);
       // "(@name …" and "({Door}…" are code: all of it runs.
       if (/^[@{]/.test(code)) continue;
-      const lexed = lexScript(this.splat, code);
+      // After a step's word, as "my health" at the start of a line sets it.
+      const lexed = lexScript(this.splat, `log ${code}`);
       if (lexed.problems.length) continue;
       const tokens = phraseTokens(
         this.splat,
-        lexed.tokens.filter(
-          (each): each is PhraseToken =>
-            each.type !== "newline" && each.type !== "end-of-script",
-        ),
+        lexed.tokens
+          .slice(1)
+          .filter(
+            (each): each is PhraseToken =>
+              each.type !== "newline" && each.type !== "end-of-script",
+          ),
       );
       const then = tokens.findIndex((each) => isWordToken(each, "then"));
       const used = then < 0 ? tokens : tokens.slice(0, then);
@@ -798,6 +801,11 @@ export abstract class CallReader extends StatementReader {
         this.splat.message,
         this.hasFiles,
       );
+      // "(my health)": a property, which is worked out like a function.
+      const property =
+        used.length === 1 &&
+        used[0]!.type === "variable" &&
+        readPropertyVariable(used[0]!.value) !== undefined;
       const own = this.knownByLength.find(({ parts, params }) => {
         if (!parts.every((part, index) => isWordToken(used[index], part)))
           return false;
@@ -809,7 +817,7 @@ export abstract class CallReader extends StatementReader {
                 next !== undefined &&
                 next.type !== "word");
       });
-      if (!own && (!builtin || "error" in builtin)) continue;
+      if (!own && !property && (!builtin || "error" in builtin)) continue;
       const at = written.indexOf(group, from);
       if (at >= 0) from = at + group.length;
       this.quotedCalls.push({

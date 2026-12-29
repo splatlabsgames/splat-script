@@ -427,6 +427,23 @@ export abstract class TellReader extends CallReader {
       this.problems.push(...scratch);
       return null;
     }
+    // "{Baker}'s health = 3": only its own script sets a property.
+    const sets = rest.findIndex((token) => isWordToken(token, "is"));
+    if (isWordToken(first, "s") && sets > 1) {
+      this.error(
+        line,
+        this.say("tell.their-property", {
+          told,
+          property: line.text.text
+            .slice(
+              rest[1]!.start - line.text.start,
+              rest[sets - 1]!.end - line.text.start,
+            )
+            .trim(),
+        }),
+      );
+      return null;
+    }
     const written = rest
       .map((token) => (token.type === "word" ? token.value : ""))
       .filter(Boolean)

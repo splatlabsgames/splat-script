@@ -19,6 +19,12 @@ version starts with `0.`, any release may change the API.
 
 - A vocabulary's pattern with the same slot twice, like `say {text}, {text}`, is a mistake that `createSplatScript` names. Before, the second value took the first one's place.
 
+- Warn about a line that tries to change a property as if it were a variable, like `add 2 to my health` or `the {Hero}'s coins = 5`. It changes nothing. `property.set-with` says how to write it when the game has a step for it, and `property.not-set` is for the rest.
+
+- Give the tip `words.function-plain` for a property in brackets in quotes too: `"(my health) left"` shows its brackets.
+
+- Say more in two errors. `{Baker}'s health = 3` is `tell.their-property`, as only the Baker's own script can set it. A line that begins like one of the game's own, `@x = the answer to "Fish?" with bread`, is `remember.like`, with an example of that word.
+
 - Add `remove @people.Baker` and `remove @months.2`, which take out a name or a place.
 
 - A list can hold records.

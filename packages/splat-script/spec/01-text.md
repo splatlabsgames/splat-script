@@ -171,7 +171,7 @@ works in quotes anywhere in a script.
 Any other bracket is only a bracket: `"Hello (you)"` shows as written. So does
 `"(double with 2)"`, since it starts with a word. It gets the tip
 `words.function-plain`, as a function that gives something back was likely meant to
-run. To show its answer, keep it in a variable first.
+run. So does a property, `"(my health)"`. To show its answer, keep it in a variable first.
 
 <!-- script
 problems: tip words.function-plain on 5

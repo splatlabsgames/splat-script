@@ -412,6 +412,46 @@ test("a property is read only where it can be", () => {
   );
 });
 
+test("a property is not a @variable, so a line can't change it as one", () => {
+  const read = (line: string) =>
+    notes(`when I power on\n  ${line}\nend`, DEPOT_ROLLER, { ids: IDS });
+  assert.deepEqual(read("add 2 to my battery"), [
+    "2 warning property.set-with",
+  ]);
+  assert.deepEqual(read("my gear = 2"), ["2 warning property.not-set"]);
+  assert.deepEqual(read("add 2 to the {Rusty}'s battery"), [
+    "2 warning property.not-set",
+  ]);
+  // One the game gives a value itself, and reading one.
+  assert.deepEqual(read("my aisle = 3"), []);
+  assert.deepEqual(read("@a = my battery"), []);
+  // Another's own setting, said to it.
+  assert.deepEqual(read("the {Rusty}'s battery = 3"), [
+    "2 error tell.their-property",
+  ]);
+  assert.deepEqual(read("the {Rusty}'s left arm = up"), [
+    "2 error tell.their-property",
+  ]);
+  // In quotes it is only words, with brackets or without.
+  assert.deepEqual(read('log "(my battery) left"'), [
+    "2 tip words.function-plain",
+  ]);
+  assert.deepEqual(read('log "my battery (my friend)"'), []);
+});
+
+test("a line that begins as one of the game's words says how that goes", () => {
+  const [wrong] = parseScript(
+    robots,
+    "when I power on\n  @a = the parcels on 3\nend",
+    DEPOT_ROLLER,
+  ).problems;
+  assert.equal(wrong.code, "remember.like");
+  assert.match(wrong.message, /^Write it like this: @\w+ = the parcels on /);
+  assert.deepEqual(notes("when I power on\n  @a = the parcels\nend"), [
+    "2 error remember.how",
+  ]);
+});
+
 test("another script's @variables are checked against what it has", () => {
   assert.deepEqual(
     notes(

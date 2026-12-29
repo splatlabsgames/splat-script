@@ -126,6 +126,7 @@ export const SCRIPT_MESSAGES = {
     '"${line}" checks ${shown}, so it needs "if" in front: "if ${line}". To set ${shown}, write "${shown} = 3".',
   "remember.how":
     'To remember something, write "${shown} = 3", for words, ${shown} = "hello", or ${shown} = yes. To change a number, write "${shown} = ${shown} + 1".',
+  "remember.like": "Write it like this: ${example}",
   "look.choices": '"${name}" can be ${allowed}, like "${example}".',
   "look.needs": '"${name}" needs ${needs}, like "${example}".',
   "look.number":
@@ -354,6 +355,8 @@ export const SCRIPT_MESSAGES = {
     "${told} isn't a character. Only characters can be told what to do.",
   "tell.self": '${told} is this character. Just write "${said}".',
   "tell.secret": '"${name}" is ${told}\'s secret. Only ${told} can use it.',
+  "tell.their-property":
+    "Only ${told}'s own script can set its ${property}. Write a function there that does it, and tell ${told} to do that.",
   "tell.unknown-meant":
     '${told} doesn\'t know how to "${said}". Did you mean "${name}"?',
   "tell.unknown-like":
@@ -542,6 +545,10 @@ export const SCRIPT_MESSAGES = {
     "Nothing in this game is called {${id}}. Did you mean ${better}?",
   "id.unknown": "Nothing in this game is called {${id}}.",
   "property.always-zero": "${shown} is always 0. Measure to something else.",
+  "property.not-set":
+    "This doesn't change ${shown}. Only a @variable can be set like this.",
+  "property.set-with":
+    'This doesn\'t change ${shown}. Say what it becomes, like "${shown} = ${shown} + 1".',
   "property.own-script": 'This is {${id}}\'s own script, so write "${mine}".',
   "property.family":
     "{${id}} is a family, so it isn't in one place. Give one of its members an ID of its own, and use that.",

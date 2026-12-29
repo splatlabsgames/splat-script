@@ -270,6 +270,8 @@ const WARNINGS: ReadonlySet<ScriptMessageCode> = new Set([
   "end.names-one",
   "end.closes-other",
   "log.does-nothing",
+  "property.not-set",
+  "property.set-with",
   "repeat.empty",
   "if.empty",
   "rule.twice",

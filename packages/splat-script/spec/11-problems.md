@@ -317,6 +317,7 @@ the same name.
 | ------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `remember.check-needs-if` | error | "‹line›" checks ‹shown›, so it needs "if" in front: "if ‹line›". To set ‹shown›, write "‹shown› = 3".                                          |
 | `remember.how`            | error | To remember something, write "‹shown› = 3", for words, ‹shown› = "hello", or ‹shown› = yes. To change a number, write "‹shown› = ‹shown› + 1". |
+| `remember.like`           | error | Write it like this: ‹example›                                                                                                                  |
 
 ### Keeping a check
 
@@ -664,20 +665,21 @@ the same name.
 
 ### Telling others
 
-| Code                    | Kind  | What it says                                                                                |
-| ----------------------- | ----- | ------------------------------------------------------------------------------------------- |
-| `tell.needs-step-like`  | error | ‹who› needs something to do, like "‹who› ‹step›".                                           |
-| `tell.one-at-a-time`    | error | One character at a time: tell ‹who› what to do, then ‹next› on the next line.               |
-| `tell.family-needs-all` | error | ‹told› is a family. Write "all ‹told› ‹said›" to tell every one of them.                    |
-| `tell.all-not-family`   | error | "all" goes in front of a family's name, and ‹told› isn't a family. Write "‹told› ‹said›".   |
-| `tell.not-character`    | error | ‹told› isn't a character. Only characters can be told what to do.                           |
-| `tell.self`             | tip   | ‹told› is this character. Just write "‹said›".                                              |
-| `tell.secret`           | error | "‹name›" is ‹told›'s secret. Only ‹told› can use it.                                        |
-| `tell.unknown-meant`    | error | ‹told› doesn't know how to "‹said›". Did you mean "‹name›"?                                 |
-| `tell.unknown-like`     | error | ‹told› doesn't know how to "‹said›". Tell it one of its functions, or a step like "‹step›". |
-| `tell.rushed`           | tip   | Take off "and go", or ‹who› won't finish this before the next line.                         |
-| `tell.needs-step`       | error | ‹who› needs something to do.                                                                |
-| `tell.unknown`          | error | ‹told› doesn't know how to "‹said›". Tell it one of its functions.                          |
+| Code                    | Kind  | What it says                                                                                                      |
+| ----------------------- | ----- | ----------------------------------------------------------------------------------------------------------------- |
+| `tell.needs-step-like`  | error | ‹who› needs something to do, like "‹who› ‹step›".                                                                 |
+| `tell.one-at-a-time`    | error | One character at a time: tell ‹who› what to do, then ‹next› on the next line.                                     |
+| `tell.family-needs-all` | error | ‹told› is a family. Write "all ‹told› ‹said›" to tell every one of them.                                          |
+| `tell.all-not-family`   | error | "all" goes in front of a family's name, and ‹told› isn't a family. Write "‹told› ‹said›".                         |
+| `tell.not-character`    | error | ‹told› isn't a character. Only characters can be told what to do.                                                 |
+| `tell.self`             | tip   | ‹told› is this character. Just write "‹said›".                                                                    |
+| `tell.secret`           | error | "‹name›" is ‹told›'s secret. Only ‹told› can use it.                                                              |
+| `tell.their-property`   | error | Only ‹told›'s own script can set its ‹property›. Write a function there that does it, and tell ‹told› to do that. |
+| `tell.unknown-meant`    | error | ‹told› doesn't know how to "‹said›". Did you mean "‹name›"?                                                       |
+| `tell.unknown-like`     | error | ‹told› doesn't know how to "‹said›". Tell it one of its functions, or a step like "‹step›".                       |
+| `tell.rushed`           | tip   | Take off "and go", or ‹who› won't finish this before the next line.                                               |
+| `tell.needs-step`       | error | ‹who› needs something to do.                                                                                      |
+| `tell.unknown`          | error | ‹told› doesn't know how to "‹said›". Tell it one of its functions.                                                |
 
 ### Families
 
@@ -718,14 +720,16 @@ the same name.
 
 ### Properties
 
-| Code                   | Kind  | What it says                                                                                          |
-| ---------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
-| `property.always-zero` | error | ‹shown› is always 0. Measure to something else.                                                       |
-| `property.own-script`  | tip   | This is {‹id›}'s own script, so write "‹mine›".                                                       |
-| `property.family`      | error | {‹id›} is a family, so it isn't in one place. Give one of its members an ID of its own, and use that. |
-| `property.everywhere`  | error | {‹id›} is ‹kind›, so it isn't in one place. Use the ID of a thing in it.                              |
-| `property.wrong-owner` | error | "‹shown›" can't be read in this script.                                                               |
-| `property.many`        | error | {‹id›} is more than one thing, so it isn't in one place.                                              |
+| Code                   | Kind    | What it says                                                                                          |
+| ---------------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `property.always-zero` | error   | ‹shown› is always 0. Measure to something else.                                                       |
+| `property.not-set`     | warning | This doesn't change ‹shown›. Only a @variable can be set like this.                                   |
+| `property.set-with`    | warning | This doesn't change ‹shown›. Say what it becomes, like "‹shown› = ‹shown› + 1".                       |
+| `property.own-script`  | tip     | This is {‹id›}'s own script, so write "‹mine›".                                                       |
+| `property.family`      | error   | {‹id›} is a family, so it isn't in one place. Give one of its members an ID of its own, and use that. |
+| `property.everywhere`  | error   | {‹id›} is ‹kind›, so it isn't in one place. Use the ID of a thing in it.                              |
+| `property.wrong-owner` | error   | "‹shown›" can't be read in this script.                                                               |
+| `property.many`        | error   | {‹id›} is more than one thing, so it isn't in one place.                                              |
 
 ### Another script's variables
 

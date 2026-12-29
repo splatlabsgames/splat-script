@@ -14,8 +14,10 @@ import type { ScriptCondition } from "./conditions";
 import type { ScriptFileRead } from "./files";
 import type { SplatScript } from "./language";
 import {
+  readPropertyVariable,
   readTheirVariable,
   SCRIPT_RESULT_MARK,
+  scriptPropertyShown,
   scriptVariableShown,
 } from "./lexer";
 import {
@@ -1958,6 +1960,42 @@ export function scriptChoicesFor(
   );
 }
 
+/**
+ * The game's own word a line that sets a @variable begins as, when the rest
+ * of it doesn't fit: `@x = the answer to` …. The one with the most of its
+ * words there, and at least two after the "=".
+ */
+function wordBegun(
+  splat: SplatScript,
+  t: PhraseTables,
+  words: readonly PhraseToken[],
+  owner: ScriptOwner,
+): WordDef | undefined {
+  const wordOf = (token: PhraseToken | undefined) =>
+    token?.type === "word" ? token.value : undefined;
+  let best: { word: WordDef; length: number } | undefined;
+  for (const { word, tokens } of t.patterns) {
+    if (word.kind !== "remember" || !scriptWordReads(splat, word, owner))
+      continue;
+    const [first, second] = tokens;
+    if (first?.type !== "slot" || second?.type !== "word") continue;
+    if (second.value !== "=" || wordOf(words[1]) !== "is") continue;
+    const slot = tokens.findIndex(
+      (token, at) => at > 0 && token.type !== "word",
+    );
+    const length = slot < 0 ? tokens.length : slot;
+    const fits = tokens
+      .slice(2, length)
+      .every(
+        (token, at) =>
+          token.type === "word" && wordOf(words[at + 2]) === token.value,
+      );
+    if (fits && length >= 4 && length > (best?.length ?? 0))
+      best = { word, length };
+  }
+  return best?.word;
+}
+
 function readLine(
   splat: SplatScript,
   tokens: readonly PhraseToken[],
@@ -2142,6 +2180,25 @@ function readLine(
       const checked = t.hooks.matched?.(match);
       if (checked && "code" in checked) return hooked(checked);
       const wordId = checked ? checked.word : word.id;
+      // "add 2 to my health", "the {Hero}'s coins = 5": only @variables can
+      // be set, and a property looks like one. Nothing would happen.
+      const set = matched.args.variable;
+      const property =
+        checked || word.kind !== "remember" || set === undefined
+          ? undefined
+          : readPropertyVariable(set);
+      const def = splat.vocabulary.properties?.find(
+        ({ key }) => key === property?.property,
+      );
+      if (property && !def?.assignable)
+        note({
+          span: whole,
+          code:
+            def?.setByStep && property.who === "me"
+              ? "property.set-with"
+              : "property.not-set",
+          data: { shown: scriptPropertyShown(splat, property) },
+        });
       if (timed?.found) {
         const phrase = line.text
           .slice(0, (timed.forSpan?.start ?? line.end) - line.start)
@@ -2284,6 +2341,9 @@ function readLine(
       );
     const own = t.hooks.unmatched?.("remember", hookLine);
     if (own) return hooked(own);
+    const begun = wordBegun(splat, t, words, owner);
+    if (begun?.example !== undefined)
+      return report(whole, "remember.like", { example: begun.example });
     return report(whole, "remember.how", { shown }, `${shown} = 0`);
   }
   // A setting said the way other tools say it ("rotate 90").

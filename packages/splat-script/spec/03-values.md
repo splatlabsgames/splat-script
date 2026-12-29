@@ -551,3 +551,10 @@ The second way is for a property with a word of the game's in front of it.
 
 A property in quotes is only words. `say my health` says the number, and
 `say "my health"` says "my health". To put one among words, keep it in a variable first.
+Round brackets don't change that: `"(my health)"` shows its brackets, and gets the tip
+`words.function-plain`.
+
+A property isn't a variable, so `add 2 to my health` changes nothing. A reader warns
+of it: `property.set-with` when the game has a step that sets it, like
+`my health = my health + 2`, and `property.not-set` when it hasn't, or when it is
+another's.
