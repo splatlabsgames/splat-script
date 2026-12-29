@@ -187,7 +187,7 @@ test("grouped calls and unnamed test labels retain their meaning", () => {
 
 test("migration keeps give back nothing, which used to be read as empty words", () => {
   const source =
-    "learn to find\n  give back nothing\nend\nwhen I start\n  @x is find\nend";
+    "learn to look\n  give back nothing\nend\nwhen I start\n  @x is look\nend";
   const result = convertScript(source, {
     vocabulary: SPEC_GAME,
     reading: { owner: SPEC_OWNERS.person },

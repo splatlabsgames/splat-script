@@ -800,6 +800,26 @@ export function scriptTypeProblems(
       }
       if (core?.kind === "value") {
         const left = typeOfValue(core.left, locals);
+        // "if find @answer, "lamp"": a function alone, which never gives yes.
+        const called =
+          core.left !== null &&
+          typeof core.left === "object" &&
+          "result" in core.left &&
+          core.value === true
+            ? read.results.get(core.left.result)
+            : undefined;
+        if (called && (left === "number" || left === "words")) {
+          const id = scriptBuiltinOf(called.name);
+          note(
+            line,
+            undefined,
+            say("type.check-not-yes-no", {
+              name: id ? scriptBuiltinWritten(id) : called.name,
+              type: named(left),
+            }),
+            "warning",
+          );
+        }
         compared(
           left,
           core.op,
@@ -825,7 +845,9 @@ export function scriptTypeProblems(
           note(
             line,
             list,
-            say("type.in-not-list", { name: list, type: named(type) }),
+            type === "words"
+              ? say("type.in-words", { name: list })
+              : say("type.in-not-list", { name: list, type: named(type) }),
             "warning",
           );
         if (core.kind === "value_in") continue;

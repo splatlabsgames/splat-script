@@ -5,6 +5,16 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add thirteen built-in functions for words: `split`, `join`, `slice`, `letter`, `find`, `trim`, `pad left`, `pad right`, `format`, `copies`, `contains`, `starts with` and `ends with`. They get their values as a function of a script's own does, with commas, by place or by name, and with no `with` before them: `split @line, ","` and `split @line = "a,b", @char = ","`. `contains`, `find` and `slice` work on a list too. A function of a script's own can no longer be named exactly as one of them: `find the key` is fine, and `find` is the new error `learn.name-is-builtin`.
+
+- A function that gives back yes or no can be a check on its own: `if contains @answer, "lamp"`. `call.check-needs-is` is gone. A function in a check needs no brackets after `repeat until`, `whether` and `test … if` either, as it already didn't after `if`.
+
+- Words in quotes keep the spaces at their ends where they are a value of one of the new functions, so `join @parts, ", "` puts a comma and a space between the parts. Everywhere else they are left out as before. A text token says what was left out, in `spaces`.
+
+- Add the error `builtin.given` for one of the new functions written with `with`, or with a value too few or too many.
+
+- Warn with `type.check-not-yes-no` when a function that is a check on its own is known to give back a number or words, and with `type.in-words` for `"lamp" is in @answer` when `@answer` holds words. `is in` never looks inside words, and `contains` does.
+
 ## 0.7.0 (2026-12-29)
 
 - Add `the names in @prices` and `the values in @prices`, which give a record's names and its values as lists. Only a `@variable` or a path goes after them. A function of a script's own can no longer have a name that starts with `names in` or `values in`.

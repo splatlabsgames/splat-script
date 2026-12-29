@@ -23,7 +23,16 @@ export type ScriptToken =
       /** Written with "%" stuck to it, "30%". */
       percent: boolean;
     })
-  | (Place & { type: "text"; value: string })
+  | (Place & {
+      type: "text";
+      value: string;
+      /**
+       * The spaces just inside the quotes, which `value` leaves out: only
+       * the built-in functions that take their values with commas put them
+       * back (`join @parts, ", "`). Absent when there are none.
+       */
+      spaces?: { before: string; after: string };
+    })
   /**
    * A variable, "@answer": its name in small letters, without the "@". A
    * path, "@people.@who.met", is one too, with a name of its own kind (see

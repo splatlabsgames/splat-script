@@ -89,31 +89,50 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
          | file
+         | text-function given
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
+text-function = "split" | "join" | "slice" | "letter" | "find" | "trim"
+         | "pad" ( "left" | "right" ) | "format" | "copies" | "contains"
+         | ( "starts" | "ends" ) "with"
 ```
+
+[`given`](#using-one) is the values, with commas, as a function of your own gets them.
 
 <!-- table: builtins -->
 
-| Name          | Written                    | After it                                | Gives              | What it does                                                                                                                                       |
-| ------------- | -------------------------- | --------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `day_of_week` | `the day of the week`      | nothing                                 | a number           | Today's day of the week, as a number: 1 is Monday and 7 is Sunday.                                                                                 |
-| `date`        | `the date`                 | nothing                                 | words              | Today's date, in words, like “16 November 2026”.                                                                                                   |
-| `day`         | `the day`                  | nothing                                 | a number           | Today's day of the month, from 1 to 31.                                                                                                            |
-| `month`       | `the month`                | nothing                                 | a number           | This month, as a number: 1 is January and 12 is December.                                                                                          |
-| `year`        | `the year`                 | nothing                                 | a number           | This year, like 2026.                                                                                                                              |
-| `hour`        | `the hour`                 | nothing                                 | a number           | The hour of the day, from 0 (midnight) to 23 (11 at night).                                                                                        |
-| `random_one`  | `a random one of`          | one or more values                      | the value it picks | Pick one of the values at random, one of a list, like @jokes, or one of a family, like {Ghosts}. Every player in an online game gets the same one. |
-| `item`        | `item`                     | a place, `of`, a list                   | the value it picks | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                       |
-| `replace`     | `replace`                  | a value, `with`, a value, `in`, a value | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
-| `letters`     | `the number of letters in` | one value                               | a number           | How many letters some words have, spaces too.                                                                                                      |
-| `words_in`    | `the words in`             | one value                               | a list of words    | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
-| `names_in`    | `the names in`             | one `@variable`                         | a list of words    | A list of the names a record has, in its order.                                                                                                    |
-| `values_in`   | `the values in`            | one `@variable`                         | a list             | A list of the values a record holds, in its order, without their names.                                                                            |
-| `count`       | `the number of`            | one `@variable`                         | a number           | How many values a list has. Nothing has 0.                                                                                                         |
-| `bigger`      | `the bigger of`            | two or more values                      | a number           | The biggest of two or more numbers.                                                                                                                |
-| `smaller`     | `the smaller of`           | two or more values                      | a number           | The smallest of two or more numbers.                                                                                                               |
-| `remainder`   | `the remainder of`         | one number divided by another           | a number           | What's left over when one number is divided by another: the remainder of 7 / 3 is 1.                                                               |
+| Name          | Written                    | After it                                            | Gives              | What it does                                                                                                                                       |
+| ------------- | -------------------------- | --------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `day_of_week` | `the day of the week`      | nothing                                             | a number           | Today's day of the week, as a number: 1 is Monday and 7 is Sunday.                                                                                 |
+| `date`        | `the date`                 | nothing                                             | words              | Today's date, in words, like “16 November 2026”.                                                                                                   |
+| `day`         | `the day`                  | nothing                                             | a number           | Today's day of the month, from 1 to 31.                                                                                                            |
+| `month`       | `the month`                | nothing                                             | a number           | This month, as a number: 1 is January and 12 is December.                                                                                          |
+| `year`        | `the year`                 | nothing                                             | a number           | This year, like 2026.                                                                                                                              |
+| `hour`        | `the hour`                 | nothing                                             | a number           | The hour of the day, from 0 (midnight) to 23 (11 at night).                                                                                        |
+| `random_one`  | `a random one of`          | one or more values                                  | the value it picks | Pick one of the values at random, one of a list, like @jokes, or one of a family, like {Ghosts}. Every player in an online game gets the same one. |
+| `item`        | `item`                     | a place, `of`, a list                               | the value it picks | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                       |
+| `replace`     | `replace`                  | a value, `with`, a value, `in`, a value             | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
+| `letters`     | `the number of letters in` | one value                                           | a number           | How many letters some words have, spaces too.                                                                                                      |
+| `words_in`    | `the words in`             | one value                                           | a list of words    | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
+| `names_in`    | `the names in`             | one `@variable`                                     | a list of words    | A list of the names a record has, in its order.                                                                                                    |
+| `values_in`   | `the values in`            | one `@variable`                                     | a list             | A list of the values a record holds, in its order, without their names.                                                                            |
+| `count`       | `the number of`            | one `@variable`                                     | a number           | How many values a list has. Nothing has 0.                                                                                                         |
+| `bigger`      | `the bigger of`            | two or more values                                  | a number           | The biggest of two or more numbers.                                                                                                                |
+| `smaller`     | `the smaller of`           | two or more values                                  | a number           | The smallest of two or more numbers.                                                                                                               |
+| `remainder`   | `the remainder of`         | one number divided by another                       | a number           | What's left over when one number is divided by another: the remainder of 7 / 3 is 1.                                                               |
+| `split`       | `split`                    | `@line`, `@char`                                    | a list of words    | A list of the pieces of some words, cut at every “,”. Capitals don't matter when it looks. With “” to cut at, each letter is a piece.              |
+| `join`        | `join`                     | `@list`, `@char` (or not)                           | words              | The values of a list as words, with “, ” between them. Without it, nothing is between them.                                                        |
+| `slice`       | `slice`                    | `@line`, `@from`, `@to` (or not)                    | words, or a list   | Letters 2 to 4 of some words, or values 2 to 4 of a list. Without the last number, it goes on to the end. -1 is the last one.                      |
+| `letter`      | `letter`                   | `@line`, `@place`                                   | words              | The letter at a place in some words: 1 is the first, and -1 the last. Past the end, it's nothing.                                                  |
+| `find`        | `find`                     | `@line`, `@char`                                    | a number           | The place where “x” starts in some words, or the place of a value in a list: 1 is the first. When it isn't there, 0. Capitals don't matter.        |
+| `trim`        | `trim`                     | `@line`                                             | words              | Some words without the spaces at their start and end.                                                                                              |
+| `pad_left`    | `pad left`                 | `@line`, `@width`, `@char` (or not)                 | words              | Some words made 6 letters long, with “0” put in front as often as it takes: “000042”. Without it, spaces are put there.                            |
+| `pad_right`   | `pad right`                | `@line`, `@width`, `@char` (or not)                 | words              | Some words made 12 letters long, with spaces put after them. Another letter can be given to put there.                                             |
+| `format`      | `format`                   | `@number`, `@decimals` (or not), `@commas` (or not) | words              | A number as words, with 2 digits after its point: “2.50”. With yes after that, a comma goes between its thousands: “1,234,567”.                    |
+| `copies`      | `copies`                   | `@line`, `@times`                                   | words              | Some words, written 20 times in a row.                                                                                                             |
+| `contains`    | `contains`                 | `@line`, `@char`                                    | yes or no          | Whether “lamp” is somewhere in some words, or is one of a list's values. Capitals don't matter.                                                    |
+| `starts_with` | `starts with`              | `@line`, `@char`                                    | yes or no          | Whether some words begin with “go”. Capitals don't matter.                                                                                         |
+| `ends_with`   | `ends with`                | `@line`, `@char`                                    | yes or no          | Whether some words end with “?”. Capitals don't matter.                                                                                            |
 
 <!-- /table -->
 
@@ -143,6 +162,103 @@ The names are for tools, and never appear in a script. More exactly:
   game that has them.
 - The date and the hour are the real ones. Which time zone they are in is left to
   the game, and in a game played together everyone must get the same one.
+
+### Text functions
+
+The functions from `split` to `ends with` get their values as a function of your own
+does: with commas, in the order the table has them, or each by its name.
+`split @line, ","` is `split @line = @line, @char = ","`. No `with` goes before them:
+that is the error `builtin.given`, and so is a value too few or too many, or a name the
+function doesn't have.
+
+- **A value marked “(or not)” can be left out.** By name, any of them can. By place,
+  only the last ones.
+- **Places start at 1,** as `item` counts. A place below 0 counts back from the end, so
+  `-1` is the last. A place is rounded to a whole number.
+- **Looking doesn't care about capitals,** as `==` and `replace` don't. With no words
+  to look for, `contains`, `starts with` and `ends with` give no, and `find` gives 0.
+- **A letter** is what `the number of letters in` counts as one.
+- **Quotes keep the spaces at their ends here,** and nowhere else: `", "` is a comma
+  and a space. In a variable they are lost before the function gets it, as
+  [chapter 1](01-text.md#words-in-quotes) says.
+- **What they give fits a [kept value](03-values.md#what-a-variable-keeps):** 1000
+  letters, and 1000 values in a list.
+
+More exactly:
+
+- `split` gives the pieces between each `@char`, and an empty piece where two of them
+  touch. With `""` to cut at, each letter is a piece. Of nothing, it gives an empty list.
+- `join` writes each value of a list as words. Without `@char`, nothing is between
+  them. A record is joined as its values, and any other value is itself.
+- `slice` gives the letters from `@from` to `@to`, both counted in. Without `@to` it goes
+  on to the end. Of a list, it gives a list of those values. A place before the start
+  is the start, and one past the end is the end. With `@to` before `@from` it gives no
+  letters, or an empty list. Of nothing, it gives nothing.
+- `letter` gives nothing for a place the words don't have.
+- `find` gives where `@char` first starts. In a list, it gives the place of the first
+  value that [is the same](03-values.md#comparing).
+- `trim` takes the spaces off both ends. Nothing stays nothing.
+- `pad left` and `pad right` add `@char` until the words are `@width` letters long. Words
+  that are long enough stay as they are. Without `@char`, or with one that has no
+  letters, a space is added. One with more letters is added in turn, and cut where the
+  width is reached.
+- `format` gives a number as words. `@decimals` is how many digits follow its point,
+  from 0 to 6: a half is sent up, as [`rounded`](#filters) sends it, and zeros fill what
+  is missing. Without it, the number is as it would be shown. With `yes` for `@commas`, a
+  comma parts each three digits before the point.
+- `copies` rounds `@times` to a whole number. Below 1, it gives no letters.
+- `contains` asks a list whether one of its values is the same, and a record whether it
+  has that name, as [`is in`](05-checks.md#lists-and-families) does.
+- `contains`, `starts with` and `ends with` give yes or no, so each can be
+  [a check on its own](05-checks.md#a-function-on-its-own).
+
+<!-- script
+logs:
+  take and lamp
+  take, lamp
+  Lamp
+  Score: 000420
+  $1,234.50
+  ----------
+  It is a question.
+-->
+
+```splatscript
+when I start
+  @parts = split "take,lamp", ","
+  log "@parts"
+  @line = join @parts, ", "
+  log "@line"
+  @first = slice "lamp", 1, 1 then upper case
+  @rest = slice "lamp", 2
+  log "(@first)(@rest)"
+  @score = pad left 420, 6, "0"
+  log "Score: @score"
+  @price = format 1234.5, 2, yes
+  log "$(@price)"
+  @rule = copies "-", 10
+  log "@rule"
+  if ends with "Who goes there?", "?"
+    log "It is a question."
+  end
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+take and lamp
+take, lamp
+Lamp
+Score: 000420
+$1,234.50
+----------
+It is a question.
+```
+
+<!-- /gives -->
 
 <!-- script
 logs:
@@ -278,6 +394,9 @@ A name can't:
 
 - start with a word that [shapes a script](12-reference.md#reserved-words)
 - start with the words of a built-in function, or be a built-in filter
+- be the whole name of a [text function](#text-functions): `find the key` is fine, and
+  `find` is the error `learn.name-is-builtin`. With values, neither can `starts` or
+  `ends` be, as `starts with @a, @b` is the built-in
 - be too like a word the script's owner has, in the language or the game
 - end in `and go`
 - be used twice in a script
@@ -348,7 +467,8 @@ argument = [ VARIABLE "=" ] value
 ### Where functions go
 
 A function can be used with no brackets as the whole value after `=` or
-`give back`, as one side of a [check](05-checks.md), and as the number of rounds in
+`give back`, as one side of a [check](05-checks.md) or [the whole of
+one](05-checks.md#a-function-on-its-own), and as the number of rounds in
 brackets. In a sum or among other values it needs its brackets. In quotes it can only be part
 of [code](01-text.md#code-in-quotes) that starts with a variable or an ID:
 `"(@x + (double with 2))"`.

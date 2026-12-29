@@ -170,6 +170,9 @@ const GIVES: Readonly<Record<string, string>> = {
   values_in: "a list",
   json_of: "any value",
   lines_of: "a list of words",
+  split: "a list of words",
+  slice: "words, or a list",
+  yes_no: "yes or no",
 };
 
 const FOLLOWS: Record<ScriptBuiltinWord["values"], string> = {
@@ -181,7 +184,19 @@ const FOLLOWS: Record<ScriptBuiltinWord["values"], string> = {
   divide: "one number divided by another",
   of_list: "a place, `of`, a list",
   one_variable: "one `@variable`",
+  given: "",
 };
+
+/** `@line`, `@width`, and `@char` if wanted: what a "given" built-in takes. */
+function given(word: ScriptBuiltinWord): string {
+  return (word.params ?? [])
+    .map((param) =>
+      param.optional
+        ? `${code(`@${param.name}`)} (or not)`
+        : code(`@${param.name}`),
+    )
+    .join(", ");
+}
 
 function valuesTable(all: readonly ScriptBuiltinWord[]): string {
   const filters = all === SCRIPT_FILTERS;
@@ -196,7 +211,9 @@ function valuesTable(all: readonly ScriptBuiltinWord[]): string {
     all.map((word) => [
       code(word.id),
       code(word.words.join(" ")),
-      ...(filters ? [] : [FOLLOWS[word.values]]),
+      ...(filters
+        ? []
+        : [word.values === "given" ? given(word) : FOLLOWS[word.values]]),
       GIVES[word.id] ?? GIVES[String(word.type)] ?? "the value it picks",
       word.help,
     ]),

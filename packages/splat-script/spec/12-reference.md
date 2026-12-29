@@ -83,8 +83,12 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
          | file
+         | text-function given
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
+text-function = "split" | "join" | "slice" | "letter" | "find" | "trim"
+         | "pad" ( "left" | "right" ) | "format" | "copies" | "contains"
+         | ( "starts" | "ends" ) "with"
 
 filter   = "upper" "case" | "lower" "case" | "capitalize" | "reverse"
          | "rounded" [ "up" | "down" ] | plain { plain }
@@ -98,7 +102,7 @@ conjunction = negation { "and" negation }
 negation = "not" negation | "(" check ")" | part
 part     = ( compare | in | empty | chance | game-check ) - joined
 joined   = { piece } ( "and" | "or" ) { piece }
-compare  = variable | side operator side
+compare  = variable | call | side operator side
 operator = "==" | "!=" | "<" | "<=" | ">" | ">="
 side     = value [ WORD ]
 in       = [ "all" | "any" ] value ( "is" | "are" ) [ "not" ] "in"

@@ -127,6 +127,10 @@ is `a 1 in 3 chance`.
 Words that a player reads, and names that are plain text, go in double quotes on
 one line. Spaces just inside the quotes are left out: `" Hi "` is `"Hi"`.
 
+They are only kept where the quotes are a value of a
+[function given its values with commas](04-math-and-functions.md#text-functions):
+`join @parts, ", "` puts a comma and a space between the parts.
+
 A backslash keeps the next letter as it is:
 
 | Written | Shown as                                      |

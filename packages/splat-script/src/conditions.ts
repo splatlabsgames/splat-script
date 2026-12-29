@@ -505,6 +505,14 @@ function readValueCheck(
   // "if @door_open" alone: "if @door_open is yes".
   if (rest.length === 1 && lead.type === "variable" && !read)
     return done({ kind: "variable", name: lead.value, op: "eq", value: true });
+  // "if contains @answer, "lamp"" alone: what the function gave back is yes.
+  if (rest.length === 1 && lead.type === "result")
+    return done({
+      kind: "value",
+      left: { result: lead.value },
+      op: "eq",
+      value: true,
+    });
   const operator = rest[1];
   if (operator?.type !== "word" || !operator.comparison)
     return wrong("check.comparison-operator");

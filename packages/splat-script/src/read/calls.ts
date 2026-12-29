@@ -7,6 +7,7 @@ import type { ScriptFamilyRule, ScriptLearned, ScriptOwnCall } from "../ast";
 import {
   readScriptBuiltin,
   scriptBuiltinFile,
+  scriptBuiltinMiswritten,
   scriptBuiltinName,
   scriptBuiltinNamed,
   scriptFilterNamed,
@@ -390,7 +391,10 @@ export abstract class CallReader extends StatementReader {
       const read = builtin
         ? { name: scriptBuiltinName(builtin.id), values: builtin.values }
         : this.readCallOf(resolved, this.knownByLength, line);
-      if (read === undefined)
+      const miswritten =
+        read === undefined ? scriptBuiltinMiswritten(resolved) : undefined;
+      if (miswritten) fail(this.say(miswritten.code, miswritten.data));
+      else if (read === undefined)
         fail(
           named(tokens)
             ? this.say("call.needs-with")
@@ -637,12 +641,9 @@ export abstract class CallReader extends StatementReader {
       const tokens = resolve(input);
       // "if sum with 1, 2 is 3 and double with 2 is over 3": each check
       // may start with a function, up to its "is" or "equals".
-      const joins = tokens.some((token) => isWordToken(token, "and"))
-        ? "and"
-        : "or";
       const out: PhraseToken[] = [];
       let part: PhraseToken[] = [];
-      const flush = () => {
+      const flush = (join?: PhraseToken) => {
         const from = isWordToken(part[0], "not") ? 1 : 0;
         const filters = (some: readonly PhraseToken[]) =>
           some.some((token) => isWordToken(token, "then"));
@@ -682,12 +683,39 @@ export abstract class CallReader extends StatementReader {
           named(part.slice(from)) ||
           filters(part.slice(from, to < 0 ? part.length : to))
         ) {
-          if (to < 0) fail(this.say("call.check-needs-is", { joins }));
+          // "if sum with 1 and 2 == 3": "and" where a comma goes.
+          const short =
+            to < 0 && isWordToken(join, "and")
+              ? this.knownByLength.find(
+                  (word) =>
+                    word.parts.every((each, index) =>
+                      isWordToken(part[from + index], each),
+                    ) &&
+                    isWordToken(part[from + word.parts.length], "with") &&
+                    part
+                      .slice(from + word.parts.length + 1)
+                      .filter((token) => !isWordToken(token, ",")).length <
+                      word.params.length,
+                )
+              : undefined;
+          if (short)
+            fail(
+              this.say("call.values-commas", {
+                usage: `"${short.name} with ${short.params.map((param) => `@${param}`).join(", ")}"`,
+              }),
+            );
+          // "if contains @answer, "lamp"": a check on its own, true when
+          // the function gives back yes.
+          else if (to < 0) part = bare(part, from, part.length);
           else {
             const before = part.length;
             part = bare(part, from, to);
             if (rightAt !== undefined) rightAt -= before - part.length;
           }
+        } else {
+          // "if contains with @answer, "lamp"": written as a kid's own.
+          const miswritten = scriptBuiltinMiswritten(part.slice(from));
+          if (miswritten) fail(this.say(miswritten.code, miswritten.data));
         }
         if (rightAt !== undefined) part = bare(part, rightAt, part.length);
         out.push(...part);
@@ -696,7 +724,7 @@ export abstract class CallReader extends StatementReader {
       const rest = tokens.slice(out.length);
       rest.forEach((token) => {
         if (isWordToken(token, "and") || isWordToken(token, "or")) {
-          flush();
+          flush(token);
           out.push(token);
         } else part.push(token);
       });
@@ -707,16 +735,41 @@ export abstract class CallReader extends StatementReader {
     let tokens = resolve(line.tokens).map(quotedCode);
     const lead = wordOf(tokens[0]);
     const second = wordOf(tokens[1]);
+    // Where a line's check starts: after "if", "else if", "repeat until",
+    // "@x = whether" and "test "…" if". 0 when it has none.
+    const testIf =
+      lead === "test"
+        ? tokens.findIndex((token) => isWordToken(token, "if")) + 1
+        : 0;
+    const checkAt =
+      lead === "if"
+        ? 1
+        : (lead === "else" && second === "if") ||
+            (lead === "repeat" && second === "until")
+          ? 2
+          : tokens[0]?.type === "variable" &&
+              second === "is" &&
+              isWordToken(tokens[2], "whether")
+            ? 3
+            : testIf;
     if (
+      checkAt === 0 &&
       // "@x is sum with 1, 2".
-      (tokens[0]?.type === "variable" && second === "is") ||
-      // "give back sum with 1, 2".
-      ((lead === "give" || lead === "gives") && second === "back")
+      ((tokens[0]?.type === "variable" && second === "is") ||
+        // "give back sum with 1, 2".
+        ((lead === "give" || lead === "gives") && second === "back"))
     ) {
       // "@x is "hi" then upper case": a value and its filters.
       const value = tokens.slice(2);
       const listed = writtenList(line, value);
-      if (named(value) || value.some((token) => isWordToken(token, "then")))
+      const miswritten = named(value)
+        ? undefined
+        : scriptBuiltinMiswritten(value);
+      if (miswritten) fail(this.say(miswritten.code, miswritten.data));
+      else if (
+        named(value) ||
+        value.some((token) => isWordToken(token, "then"))
+      )
         tokens = bare(tokens, 2, tokens.length);
       // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
       else if (listed) {
@@ -742,11 +795,10 @@ export abstract class CallReader extends StatementReader {
           ];
         }
       }
-    } else if (lead === "if" || (lead === "else" && second === "if")) {
-      const offset = lead === "if" ? 1 : 2;
+    } else if (checkAt > 0) {
       tokens = [
-        ...tokens.slice(0, offset),
-        ...resolveCondition(tokens.slice(offset)),
+        ...tokens.slice(0, checkAt),
+        ...resolveCondition(tokens.slice(checkAt)),
       ];
     } else {
       // "say @baker.hello", as "say "(@baker.hello)"", and "say my health",

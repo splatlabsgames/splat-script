@@ -514,6 +514,7 @@ the same name.
 | `learn.name-plain`        | error   | A function's name is plain words, like "learn to greet". Its @values come after "with".                                |
 | `learn.needs-name`        | error   | "learn to" needs a name for the new function, like "learn to greet".                                                   |
 | `learn.name-builtin`      | error   | "‹name›" is one of Splat Script's own words, so a function's name can't start with it. Pick another name.              |
+| `learn.name-is-builtin`   | error   | "‹name›" is one of Splat Script's own functions. Pick another name.                                                    |
 | `learn.filter-needs-name` | error   | A filter needs a name after "filter", like "learn the filter shout with @words".                                       |
 | `learn.filter-builtin`    | error   | "‹name›" is one of Splat Script's own filters. Pick another name.                                                      |
 | `learn.values-commas`     | error   | Part a function's @values with commas, not "and", like "learn to ‹name› with @count, @message".                        |
@@ -573,24 +574,23 @@ the same name.
 
 ### Using functions
 
-| Code                    | Kind    | What it says                                                                                                                                                    |
-| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `call.takes-nothing`    | error   | "‹name›" takes nothing: write just "‹name›".                                                                                                                    |
-| `call.no-such-value`    | error   | "‹name›" has no @‹given›. Its values are ‹values›.                                                                                                              |
-| `call.value-twice`      | error   | @‹name› is given twice.                                                                                                                                         |
-| `call.needs-too`        | error   | "‹name›" needs ‹values› too.                                                                                                                                    |
-| `call.needs-with`       | error   | After a function's name comes "with" and its values, like "(double with 2)".                                                                                    |
-| `call.unknown-function` | error   | I don't know a function called "‹name›". Brackets hold math, like (2 + 2), or a function, like (double with 2).                                                 |
-| `call.check-needs-is`   | error   | Compare what a function gives back with ==, !=, \<, \<=, \>, or \>=, like "if sum with 1, 2 == 3". Its values are parted by commas: "‹joins›" joins two checks. |
-| `call.values-commas`    | error   | The values for ‹usage› are parted by commas, not "and".                                                                                                         |
-| `call.values-named`     | error   | Give every value its name, like "@‹name› = 2", or give them all in order with no names.                                                                         |
-| `call.values-kinds`     | error   | The values for ‹usage› are numbers, words in quotes or @variables, with commas between.                                                                         |
-| `call.needs-values`     | error   | "‹name›" needs ‹things›: ‹values›. Write ‹usage› with values in their place.                                                                                    |
-| `call.family-secret`    | error   | "‹name›" is the family's secret. Only the family's script can use it.                                                                                           |
-| `call.shared-secret`    | error   | "‹name›" is another script's secret. Only that script can use it.                                                                                               |
-| `call.idle-step`        | warning | "‹name›" has a step ‹owner› can't do, so it does nothing here: ‹steps›.                                                                                         |
-| `call.idle-steps`       | warning | "‹name›" has steps ‹owner› can't do, so they do nothing here: ‹steps›.                                                                                          |
-| `call.gives-nothing`    | warning | "‹name›" doesn't give anything back, so this gets nothing. Add a "give back" line to it.                                                                        |
+| Code                    | Kind    | What it says                                                                                                    |
+| ----------------------- | ------- | --------------------------------------------------------------------------------------------------------------- |
+| `call.takes-nothing`    | error   | "‹name›" takes nothing: write just "‹name›".                                                                    |
+| `call.no-such-value`    | error   | "‹name›" has no @‹given›. Its values are ‹values›.                                                              |
+| `call.value-twice`      | error   | @‹name› is given twice.                                                                                         |
+| `call.needs-too`        | error   | "‹name›" needs ‹values› too.                                                                                    |
+| `call.needs-with`       | error   | After a function's name comes "with" and its values, like "(double with 2)".                                    |
+| `call.unknown-function` | error   | I don't know a function called "‹name›". Brackets hold math, like (2 + 2), or a function, like (double with 2). |
+| `call.values-commas`    | error   | The values for ‹usage› are parted by commas, not "and".                                                         |
+| `call.values-named`     | error   | Give every value its name, like "@‹name› = 2", or give them all in order with no names.                         |
+| `call.values-kinds`     | error   | The values for ‹usage› are numbers, words in quotes or @variables, with commas between.                         |
+| `call.needs-values`     | error   | "‹name›" needs ‹things›: ‹values›. Write ‹usage› with values in their place.                                    |
+| `call.family-secret`    | error   | "‹name›" is the family's secret. Only the family's script can use it.                                           |
+| `call.shared-secret`    | error   | "‹name›" is another script's secret. Only that script can use it.                                               |
+| `call.idle-step`        | warning | "‹name›" has a step ‹owner› can't do, so it does nothing here: ‹steps›.                                         |
+| `call.idle-steps`       | warning | "‹name›" has steps ‹owner› can't do, so they do nothing here: ‹steps›.                                          |
+| `call.gives-nothing`    | warning | "‹name›" doesn't give anything back, so this gets nothing. Add a "give back" line to it.                        |
 
 ### Where functions go
 
@@ -609,17 +609,18 @@ the same name.
 
 ### Built-in functions
 
-| Code                    | Kind  | What it says                                                                                            |
-| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------- |
-| `builtin.takes-nothing` | error | "‹name›" takes nothing after it.                                                                        |
-| `builtin.needs-one`     | error | "‹name›" needs one value after it. Write it like "‹example›".                                           |
-| `builtin.list-and-or`   | error | The values after "‹name›" are parted by commas, never "and" or "or". Write it like "‹example›".         |
-| `builtin.needs-values`  | error | "‹name›" needs values after it, with commas between. Write it like "‹example›".                         |
-| `builtin.needs-two`     | error | "‹name›" needs two or more values after it, with commas between. Write it like "‹example›".             |
-| `builtin.of-list`       | error | "‹name›" needs a place in the list, "of" and the list, like "item 2 of @months".                        |
-| `builtin.one-variable`  | error | "‹name›" needs one @variable after it. Write it like "‹example›".                                       |
-| `builtin.replace`       | error | "‹name›" needs what to find, "with" what to put there, and "in" which words. Write it like "‹example›". |
-| `builtin.divide`        | error | "‹name›" needs one number divided by another. Write it like "‹example›".                                |
+| Code                    | Kind  | What it says                                                                                                    |
+| ----------------------- | ----- | --------------------------------------------------------------------------------------------------------------- |
+| `builtin.takes-nothing` | error | "‹name›" takes nothing after it.                                                                                |
+| `builtin.needs-one`     | error | "‹name›" needs one value after it. Write it like "‹example›".                                                   |
+| `builtin.list-and-or`   | error | The values after "‹name›" are parted by commas, never "and" or "or". Write it like "‹example›".                 |
+| `builtin.needs-values`  | error | "‹name›" needs values after it, with commas between. Write it like "‹example›".                                 |
+| `builtin.needs-two`     | error | "‹name›" needs two or more values after it, with commas between. Write it like "‹example›".                     |
+| `builtin.of-list`       | error | "‹name›" needs a place in the list, "of" and the list, like "item 2 of @months".                                |
+| `builtin.one-variable`  | error | "‹name›" needs one @variable after it. Write it like "‹example›".                                               |
+| `builtin.replace`       | error | "‹name›" needs what to find, "with" what to put there, and "in" which words. Write it like "‹example›".         |
+| `builtin.given`         | error | "‹name›" gets its values right after it, parted by commas, with no "with": ‹values›. Write it like "‹example›". |
+| `builtin.divide`        | error | "‹name›" needs one number divided by another. Write it like "‹example›".                                        |
 
 ### Filters
 
@@ -782,6 +783,8 @@ the same name.
 | `type.things-not-compared`    | error            | Things can't be under or over each other: only numbers can. Check them with == or !=.                                       |
 | `type.never-equal`            | error            | This checks whether ‹left› is ‹right›, which is never true.                                                                 |
 | `type.in-not-list`            | error or warning | @‹name› holds ‹type›, not a list. "is in" checks whether a list has a value.                                                |
+| `type.in-words`               | error            | @‹name› holds words, not a list, and "is in" never looks inside words. To look inside them, write "contains @‹name›, …".    |
+| `type.check-not-yes-no`       | error            | "‹name›" gives back ‹type›, not yes or no, so this check is never true. Compare what it gives back, with == or \>.          |
 | `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                              |
 | `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                       |
 | `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                             |

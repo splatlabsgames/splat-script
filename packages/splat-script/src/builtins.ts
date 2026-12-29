@@ -14,6 +14,7 @@ import {
   type ScriptValueArg,
 } from "./phrases";
 import type { ScriptProblemData } from "./problems";
+import { callValues } from "./read/statement-helpers";
 import type { ScriptType } from "./types";
 import {
   isNothing,
@@ -21,11 +22,14 @@ import {
   isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
+  scriptListIndex,
+  scriptNameIndex,
   scriptNumber,
   scriptValueText,
   type ScriptListItem,
   type ScriptValue,
 } from "./values";
+import { SCRIPT_VALUE_MAX_LETTERS } from "./words";
 
 export type ScriptBuiltinId =
   | "date"
@@ -45,6 +49,20 @@ export type ScriptBuiltinId =
   | "remainder"
   | "item"
   | "count"
+  // Given their values as a kid's own function is: `split @line, ","`.
+  | "split"
+  | "join"
+  | "slice"
+  | "letter"
+  | "find"
+  | "trim"
+  | "pad_left"
+  | "pad_right"
+  | "format"
+  | "copies"
+  | "contains"
+  | "starts_with"
+  | "ends_with"
   // In a game with files on (SCRIPT_FILE_BUILTINS).
   | "json_of"
   | "text_of"
@@ -66,7 +84,9 @@ export type ScriptBuiltinId =
 /**
  * What comes after a built-in's words: nothing; one value; two or more (or
  * one or more); `… with … in …`; a sum divided, `@count / 3`; a position
- * "of" a list, `2 of @months`; or one @variable, `@months`.
+ * "of" a list, `2 of @months`; one @variable, `@months`; or its values as
+ * a kid's own function gets them, with commas, by place or by name
+ * (`split @line, ","`, `split @line = "a,b", @char = ","`).
  */
 type BuiltinValues =
   | "none"
@@ -76,7 +96,15 @@ type BuiltinValues =
   | "replace"
   | "divide"
   | "of_list"
-  | "one_variable";
+  | "one_variable"
+  | "given";
+
+/** A value a "given" built-in takes: its name, without the "@". */
+export type ScriptBuiltinParam = {
+  name: string;
+  /** May be left out. The ones that may come last. */
+  optional?: true;
+};
 
 /** One built-in function: its words, what follows them, and its help. */
 export type ScriptBuiltinWord = {
@@ -84,11 +112,26 @@ export type ScriptBuiltinWord = {
   /** Its words, in small letters. */
   words: readonly string[];
   values: BuiltinValues;
+  /** The values a "given" built-in takes, in order. */
+  params?: readonly ScriptBuiltinParam[];
   /** What it gives back, when that's always the same. */
   type?: ScriptType;
   example: string;
   help: string;
 };
+
+/** What the built-ins that look for some words in others take. */
+const LINE_AND_CHAR: readonly ScriptBuiltinParam[] = [
+  { name: "line" },
+  { name: "char" },
+];
+
+/** What "pad left" and "pad right" take: the fill may be left out. */
+const PAD_VALUES: readonly ScriptBuiltinParam[] = [
+  { name: "line" },
+  { name: "width" },
+  { name: "char", optional: true },
+];
 
 /** Every built-in function. A longer one is checked before a shorter one it starts like. */
 export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
@@ -230,6 +273,130 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     type: "number",
     example: "@left = the remainder of @count / 3",
     help: "What's left over when one number is divided by another: the remainder of 7 / 3 is 1.",
+  },
+  {
+    id: "split",
+    words: ["split"],
+    values: "given",
+    params: LINE_AND_CHAR,
+    type: { list: "words" },
+    example: '@parts = split @line, ","',
+    help: "A list of the pieces of some words, cut at every “,”. Capitals don't matter when it looks. With “” to cut at, each letter is a piece.",
+  },
+  {
+    id: "join",
+    words: ["join"],
+    values: "given",
+    params: [{ name: "list" }, { name: "char", optional: true }],
+    type: "words",
+    example: '@line = join @parts, ", "',
+    help: "The values of a list as words, with “, ” between them. Without it, nothing is between them.",
+  },
+  {
+    id: "slice",
+    words: ["slice"],
+    values: "given",
+    params: [
+      { name: "line" },
+      { name: "from" },
+      { name: "to", optional: true },
+    ],
+    example: "@part = slice @word, 2, 4",
+    help: "Letters 2 to 4 of some words, or values 2 to 4 of a list. Without the last number, it goes on to the end. -1 is the last one.",
+  },
+  {
+    id: "letter",
+    words: ["letter"],
+    values: "given",
+    params: [{ name: "line" }, { name: "place" }],
+    type: "words",
+    example: "@first = letter @word, 1",
+    help: "The letter at a place in some words: 1 is the first, and -1 the last. Past the end, it's nothing.",
+  },
+  {
+    id: "find",
+    words: ["find"],
+    values: "given",
+    params: LINE_AND_CHAR,
+    type: "number",
+    example: '@place = find @word, "x"',
+    help: "The place where “x” starts in some words, or the place of a value in a list: 1 is the first. When it isn't there, 0. Capitals don't matter.",
+  },
+  {
+    id: "trim",
+    words: ["trim"],
+    values: "given",
+    params: [{ name: "line" }],
+    type: "words",
+    example: "@name = trim @line",
+    help: "Some words without the spaces at their start and end.",
+  },
+  {
+    id: "pad_left",
+    words: ["pad", "left"],
+    values: "given",
+    params: PAD_VALUES,
+    type: "words",
+    example: '@shown = pad left @score, 6, "0"',
+    help: "Some words made 6 letters long, with “0” put in front as often as it takes: “000042”. Without it, spaces are put there.",
+  },
+  {
+    id: "pad_right",
+    words: ["pad", "right"],
+    values: "given",
+    params: PAD_VALUES,
+    type: "words",
+    example: "@shown = pad right @name, 12",
+    help: "Some words made 12 letters long, with spaces put after them. Another letter can be given to put there.",
+  },
+  {
+    id: "format",
+    words: ["format"],
+    values: "given",
+    params: [
+      { name: "number" },
+      { name: "decimals", optional: true },
+      { name: "commas", optional: true },
+    ],
+    type: "words",
+    example: "@shown = format @price, 2",
+    help: "A number as words, with 2 digits after its point: “2.50”. With yes after that, a comma goes between its thousands: “1,234,567”.",
+  },
+  {
+    id: "copies",
+    words: ["copies"],
+    values: "given",
+    params: [{ name: "line" }, { name: "times" }],
+    type: "words",
+    example: '@rule = copies "-", 20',
+    help: "Some words, written 20 times in a row.",
+  },
+  {
+    id: "contains",
+    words: ["contains"],
+    values: "given",
+    params: LINE_AND_CHAR,
+    type: "yes_no",
+    example: '@found = contains @answer, "lamp"',
+    help: "Whether “lamp” is somewhere in some words, or is one of a list's values. Capitals don't matter.",
+  },
+  {
+    id: "starts_with",
+    words: ["starts", "with"],
+    values: "given",
+    params: LINE_AND_CHAR,
+    type: "yes_no",
+    example: '@going = starts with @answer, "go"',
+    help: "Whether some words begin with “go”. Capitals don't matter.",
+  },
+  {
+    id: "ends_with",
+    words: ["ends", "with"],
+    values: "given",
+    params: LINE_AND_CHAR,
+    type: "yes_no",
+    example: '@asked = ends with @answer, "?"',
+    help: "Whether some words end with “?”. Capitals don't matter.",
   },
 ];
 
@@ -413,6 +580,14 @@ export function scriptBuiltinWants(
     case "replace":
     case "letters":
     case "words_in":
+    case "split":
+    case "letter":
+    case "trim":
+    case "pad_left":
+    case "pad_right":
+    case "copies":
+    case "starts_with":
+    case "ends_with":
       return "words";
     default:
       return undefined;
@@ -445,8 +620,37 @@ export function scriptBuiltinNameClash(
     .split(/\s+/)
     .filter((part) => !SKIPPED_WORDS.has(part));
   return [...SCRIPT_BUILTINS, ...(files ? SCRIPT_FILE_BUILTINS : [])]
-    .find((word) => matched(word).every((part, index) => part === words[index]))
+    .find(
+      (word) =>
+        // One given its values with commas is told from a kid's own by
+        // what follows its words, so only its whole name is taken.
+        word.values !== "given" &&
+        matched(word).every((part, index) => part === words[index]),
+    )
     ?.words.join(" ");
+}
+
+/**
+ * The built-in given its values with commas (`find @word, "x"`) that a
+ * kid's own function has the whole name of. `takesValues` when the kid's
+ * takes some: "starts with @a, @b" would then be read as the built-in's.
+ */
+export function scriptBuiltinSameName(
+  name: string,
+  takesValues = false,
+): string | undefined {
+  const written = name
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((part) => !SKIPPED_WORDS.has(part))
+    .join(" ");
+  return SCRIPT_BUILTINS.find(
+    (word) =>
+      word.values === "given" &&
+      (word.words.join(" ") === written ||
+        (takesValues && word.words.join(" ") === `${written} with`)),
+  )?.words.join(" ");
 }
 
 function isWord(token: PhraseToken | undefined, value: string) {
@@ -472,8 +676,56 @@ export function scriptBuiltinNamed(
       // number of {Robots}" and "the number of "Small box" on my shelf"
       // are other words.
       (word.values !== "one_variable" ||
-        tokens[matched(word).length]?.type === "variable"),
+        tokens[matched(word).length]?.type === "variable") &&
+      // "find @word, "x"": a value comes next. "find the key with @x" is
+      // a kid's own function.
+      (word.values !== "given" || startsValue(tokens[matched(word).length])),
   );
+}
+
+/** Whether a token can be a value, or a function in brackets that gives one. */
+function startsValue(token: PhraseToken | undefined): boolean {
+  return token?.type === "group" || tokenValue(token) !== undefined;
+}
+
+/**
+ * The built-in given its values with commas whose words `tokens` start
+ * with, when no value comes next: its name alone, or with "with" after it
+ * as a kid's own function has. For saying how it is written.
+ */
+export function scriptBuiltinMiswritten(
+  tokens: readonly PhraseToken[],
+): { code: string; data: ScriptProblemData } | undefined {
+  const word = SCRIPT_BUILTINS.find(
+    (each) =>
+      each.values === "given" &&
+      matched(each).every((part, index) => isWord(tokens[index], part)),
+  );
+  if (!word) return undefined;
+  const next = tokens[matched(word).length];
+  return next === undefined || isWord(next, "with")
+    ? { code: "builtin.given", data: givenData(word) }
+    : undefined;
+}
+
+/** A "given" built-in's name, its values and its example, for a message. */
+function givenData(word: ScriptBuiltinWord): ScriptProblemData {
+  const params = word.params ?? [];
+  const needed = params.filter((param) => !param.optional);
+  const names = (some: readonly ScriptBuiltinParam[]) =>
+    some.map((param) => `@${param.name}`);
+  const listed = (some: readonly string[]) =>
+    some.length > 1
+      ? `${some.slice(0, -1).join(", ")} and ${some.at(-1)}`
+      : (some[0] ?? "");
+  const optional = names(params.filter((param) => param.optional));
+  return {
+    name: word.words.join(" "),
+    values:
+      listed(names(needed)) +
+      (optional.length ? `, and ${listed(optional)} if you like` : ""),
+    example: word.example.replace(/^@\w+ = /, ""),
+  };
 }
 
 /** One value: undefined when the token can't be one. */
@@ -579,6 +831,53 @@ export function readScriptBuiltin(
           ? values([rest[0], rest[2], rest[4]])
           : undefined;
       return read ? { id: word.id, values: read } : wrong("builtin.replace");
+    }
+    case "given": {
+      const params = word.params ?? [];
+      const least = params.filter((param) => !param.optional).length;
+      const given = () => ({
+        error: say("builtin.given", givenData(word)),
+        code: "builtin.given",
+        data: givenData(word),
+      });
+      // Words in quotes get back the spaces at their ends: `", "`.
+      const read = callValues(
+        rest.map((token) =>
+          token.type === "text" && token.spaces
+            ? {
+                ...token,
+                value: token.spaces.before + token.value + token.spaces.after,
+              }
+            : token,
+        ),
+      );
+      if (!read) return given();
+      if (!read.names)
+        return read.values.length >= least &&
+          read.values.length <= params.length
+          ? {
+              id: word.id,
+              values: params.map((_, index) => read.values[index] ?? NOTHING),
+            }
+          : given();
+      // By name, in any order: one that may be left out is nothing.
+      const names = read.names;
+      const known = names.every(
+        (name, index) =>
+          params.some((param) => param.name === name) &&
+          names.indexOf(name) === index,
+      );
+      const all = params.every(
+        (param) => param.optional || names.includes(param.name),
+      );
+      return known && all
+        ? {
+            id: word.id,
+            values: params.map(
+              (param) => read.values[names.indexOf(param.name)] ?? NOTHING,
+            ),
+          }
+        : given();
     }
     case "divide": {
       const sum =
@@ -823,5 +1122,197 @@ export function scriptBuiltinValue(
       if (isScriptRecord(list)) return list.record.length;
       return isNothing(list) ? 0 : 1;
     }
+    case "split": {
+      const [line = NOTHING, char = NOTHING] = values;
+      if (isNothing(line)) return [];
+      const letters = Array.from(scriptValueText(line));
+      const cut = lettersOf(char);
+      if (!cut.length) return letters.slice(0, SCRIPT_LIST_MOST);
+      const parts: string[] = [];
+      let from = 0;
+      for (let at = placeIn(letters, cut, 0); at >= 0;) {
+        parts.push(letters.slice(from, at).join(""));
+        from = at + cut.length;
+        at = placeIn(letters, cut, from);
+      }
+      parts.push(letters.slice(from).join(""));
+      return parts.slice(0, SCRIPT_LIST_MOST);
+    }
+    case "join": {
+      const [list = NOTHING, char = NOTHING] = values;
+      const each = isScriptRecord(list)
+        ? list.record.map(([, one]) => one)
+        : isScriptList(list)
+          ? list
+          : isNothing(list)
+            ? []
+            : [list];
+      return cutWords(each.map(wordsOf).join(wordsOf(char)));
+    }
+    case "slice": {
+      const [line = NOTHING, from = NOTHING, to = NOTHING] = values;
+      if (isNothing(line)) return NOTHING;
+      const all: readonly ScriptListItem[] | string[] = isScriptList(line)
+        ? line
+        : Array.from(scriptValueText(line));
+      const first = Math.max(1, placeFrom(from, all.length));
+      const last = isNothing(to)
+        ? all.length
+        : Math.min(all.length, placeFrom(to, all.length));
+      const part = last < first ? [] : all.slice(first - 1, last);
+      return isScriptList(line)
+        ? (part as ScriptListItem[])
+        : (part as string[]).join("");
+    }
+    case "letter": {
+      const [line = NOTHING, place = NOTHING] = values;
+      const letters = lettersOf(line);
+      return letters[placeFrom(place, letters.length) - 1] ?? NOTHING;
+    }
+    case "find": {
+      const [line = NOTHING, char = NOTHING] = values;
+      if (isScriptList(line)) return scriptListIndex(line, char) + 1;
+      return placeIn(lettersOf(line), lettersOf(char), 0) + 1;
+    }
+    case "trim": {
+      const [line = NOTHING] = values;
+      return isNothing(line) ? NOTHING : scriptValueText(line).trim();
+    }
+    case "pad_left":
+    case "pad_right": {
+      const [line = NOTHING, width = NOTHING, char = NOTHING] = values;
+      const letters = lettersOf(line);
+      const fill = lettersOf(char);
+      if (!fill.length) fill.push(" ");
+      const most = Math.min(
+        SCRIPT_VALUE_MAX_LETTERS,
+        Math.round(scriptNumber(width)),
+      );
+      const added: string[] = [];
+      while (letters.length + added.length < most)
+        added.push(fill[added.length % fill.length]!);
+      return id === "pad_left"
+        ? [...added, ...letters].join("")
+        : [...letters, ...added].join("");
+    }
+    case "format": {
+      const [number = NOTHING, decimals = NOTHING, commas = NOTHING] = values;
+      return formatted(
+        scriptNumber(number),
+        isNothing(decimals)
+          ? undefined
+          : Math.min(6, Math.max(0, Math.round(scriptNumber(decimals)))),
+        commas === true,
+      );
+    }
+    case "copies": {
+      const [line = NOTHING, times = NOTHING] = values;
+      const letters = lettersOf(line);
+      const count = Math.round(scriptNumber(times));
+      if (!letters.length || count <= 0) return "";
+      const all: string[] = [];
+      for (
+        let made = 0;
+        made < count && all.length < SCRIPT_VALUE_MAX_LETTERS;
+        made += 1
+      )
+        all.push(...letters);
+      return all.slice(0, SCRIPT_VALUE_MAX_LETTERS).join("");
+    }
+    case "contains": {
+      const [line = NOTHING, char = NOTHING] = values;
+      // As "is in": a list has a value, and a record has a name.
+      if (isScriptList(line)) return scriptListIndex(line, char) >= 0;
+      if (isScriptRecord(line))
+        return (
+          (typeof char === "string" || typeof char === "number") &&
+          scriptNameIndex(line, char) >= 0
+        );
+      return placeIn(lettersOf(line), lettersOf(char), 0) >= 0;
+    }
+    case "starts_with":
+    case "ends_with": {
+      const [line = NOTHING, char = NOTHING] = values;
+      const letters = lettersOf(line);
+      const wanted = lettersOf(char);
+      if (!wanted.length || wanted.length > letters.length) return false;
+      const from = id === "starts_with" ? 0 : letters.length - wanted.length;
+      return sameLetters(letters, wanted, from);
+    }
   }
+}
+
+/** A value as words: nothing has none. */
+function wordsOf(value: ScriptValue): string {
+  return isNothing(value) ? "" : scriptValueText(value);
+}
+
+/** A value's letters, one by one, as "the number of letters in" counts them. */
+function lettersOf(value: ScriptValue): string[] {
+  return Array.from(wordsOf(value));
+}
+
+/** Words cut to as many letters as a variable keeps. */
+function cutWords(words: string): string {
+  const letters = Array.from(words);
+  return letters.length > SCRIPT_VALUE_MAX_LETTERS
+    ? letters.slice(0, SCRIPT_VALUE_MAX_LETTERS).join("")
+    : words;
+}
+
+/** Whether `wanted` is in `letters` at `from`. Capitals don't matter. */
+function sameLetters(
+  letters: readonly string[],
+  wanted: readonly string[],
+  from: number,
+): boolean {
+  return wanted.every(
+    (letter, index) =>
+      letters[from + index]?.toLowerCase() === letter.toLowerCase(),
+  );
+}
+
+/**
+ * Where `wanted` first is in `letters`, at `from` or after it (from 0), or
+ * -1. With nothing to look for, it is nowhere.
+ */
+function placeIn(
+  letters: readonly string[],
+  wanted: readonly string[],
+  from: number,
+): number {
+  if (!wanted.length) return -1;
+  for (let at = from; at + wanted.length <= letters.length; at += 1)
+    if (sameLetters(letters, wanted, at)) return at;
+  return -1;
+}
+
+/** A place as it is counted from 1: one below 0 counts back from the end. */
+function placeFrom(place: ScriptValue, length: number): number {
+  const at = Math.round(scriptNumber(place));
+  return at < 0 ? length + at + 1 : at;
+}
+
+/**
+ * A number as words: with so many digits after its point, a half sent up
+ * as "rounded" sends it, and commas between its thousands.
+ */
+function formatted(
+  number: number,
+  decimals: number | undefined,
+  commas: boolean,
+): string {
+  let written: string;
+  if (decimals === undefined) written = String(number);
+  else {
+    const exact = Number(`${number}e${decimals}`);
+    const rounded = Number.isFinite(exact)
+      ? Number(`${Math.round(exact)}e-${decimals}`)
+      : Math.round(number * 10 ** decimals) / 10 ** decimals;
+    written = (Object.is(rounded, -0) ? 0 : rounded).toFixed(decimals);
+  }
+  if (!commas) return written;
+  const [whole = "", part] = written.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return part === undefined ? grouped : `${grouped}.${part}`;
 }

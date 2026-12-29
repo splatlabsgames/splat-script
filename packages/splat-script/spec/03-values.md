@@ -463,7 +463,7 @@ logs:
 -->
 
 ```splatscript
-learn to join with @first, @second
+learn to pair with @first, @second
   local @line = @first
   @line = "(@line), (@second)"
   give back @line
@@ -471,7 +471,7 @@ end
 
 when I start
   @line = 1
-  @names = join with "Ann", "Bo"
+  @names = pair with "Ann", "Bo"
   log "@names"
   log "\@line is still @line"
 end

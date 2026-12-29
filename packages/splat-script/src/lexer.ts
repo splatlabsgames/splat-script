@@ -1244,9 +1244,14 @@ function lexLine(
         tokens.push({ type: "broken", line, start: index, end });
         return;
       }
+      const inside = unescapeWords(text.slice(index + 1, close));
+      const value = inside.trim();
+      const before = inside.slice(0, inside.length - inside.trimStart().length);
+      const after = value === "" ? "" : inside.slice(inside.trimEnd().length);
       tokens.push({
         type: "text",
-        value: unescapeWords(text.slice(index + 1, close)).trim(),
+        value,
+        ...(before || after ? { spaces: { before, after } } : {}),
         line,
         start: index,
         end: close + 1,

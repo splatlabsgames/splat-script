@@ -334,6 +334,7 @@ export {
   SCRIPT_FILTERS,
   scriptBuiltinName,
   scriptBuiltinNameClash,
+  scriptBuiltinSameName,
   scriptBuiltinNamed,
   scriptBuiltinOf,
   scriptBuiltinType,
@@ -344,7 +345,11 @@ export {
   scriptFilterNames,
   scriptFilterWords,
 } from "./builtins";
-export type { ScriptBuiltinId, ScriptBuiltinWord } from "./builtins";
+export type {
+  ScriptBuiltinId,
+  ScriptBuiltinParam,
+  ScriptBuiltinWord,
+} from "./builtins";
 
 export {
   readScriptCondition,

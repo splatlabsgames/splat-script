@@ -3,7 +3,11 @@
  * that would clash with Splat Script's own words.
  */
 import type { ScriptLearned } from "../ast";
-import { scriptBuiltinNameClash, scriptFilterWords } from "../builtins";
+import {
+  scriptBuiltinNameClash,
+  scriptBuiltinSameName,
+  scriptFilterWords,
+} from "../builtins";
 import type { SplatScript } from "../language";
 import { lexScript } from "../lexer";
 import {
@@ -55,6 +59,15 @@ export function readLearnHeader(
   if (clash)
     return {
       error: scriptSaid(splat, "learn.name-builtin", { name: clash }),
+    };
+  // "find @word, "x"" is Splat Script's own, and so is "starts with @a, @b".
+  const same = scriptBuiltinSameName(
+    nameParts.join(" "),
+    at < tokens.length - 1,
+  );
+  if (same)
+    return {
+      error: scriptSaid(splat, "learn.name-is-builtin", { name: same }),
     };
   // "learn the filter shout with @words": a filter, used as "then shout".
   const filter = nameParts[0] === "filter";

@@ -163,6 +163,8 @@ export const SCRIPT_MESSAGES = {
     '"${name}" needs one @variable after it. Write it like "${example}".',
   "builtin.replace":
     '"${name}" needs what to find, "with" what to put there, and "in" which words. Write it like "${example}".',
+  "builtin.given":
+    '"${name}" gets its values right after it, parted by commas, with no "with": ${values}. Write it like "${example}".',
   "builtin.divide":
     '"${name}" needs one number divided by another. Write it like "${example}".',
   "needs.seconds": "how many seconds",
@@ -250,6 +252,8 @@ export const SCRIPT_MESSAGES = {
     '"learn to" needs a name for the new function, like "learn to greet".',
   "learn.name-builtin":
     "\"${name}\" is one of Splat Script's own words, so a function's name can't start with it. Pick another name.",
+  "learn.name-is-builtin":
+    '"${name}" is one of Splat Script\'s own functions. Pick another name.',
   "learn.filter-needs-name":
     'A filter needs a name after "filter", like "learn the filter shout with @words".',
   "learn.filter-builtin":
@@ -305,8 +309,6 @@ export const SCRIPT_MESSAGES = {
     '"(${code})" shows just as it\'s written. To show its answer, keep it in a @variable first, like "@answer = ${code}", and write "(@answer)" here. For a plain "(", write \\(.',
   "words.path-plain":
     '"${path}" shows all of ${variable}, and then "${rest}". To show what is inside it, put round brackets around it: "(${path})".',
-  "call.check-needs-is":
-    'Compare what a function gives back with ==, !=, <, <=, >, or >=, like "if sum with 1, 2 == 3". Its values are parted by commas: "${joins}" joins two checks.',
   "call.values-commas":
     'The values for ${usage} are parted by commas, not "and".',
   "call.values-named":
@@ -587,6 +589,10 @@ export const SCRIPT_MESSAGES = {
     "This checks whether ${left} is ${right}, which is never true.",
   "type.in-not-list":
     '@${name} holds ${type}, not a list. "is in" checks whether a list has a value.',
+  "type.in-words":
+    '@${name} holds words, not a list, and "is in" never looks inside words. To look inside them, write "contains @${name}, …".',
+  "type.check-not-yes-no":
+    '"${name}" gives back ${type}, not yes or no, so this check is never true. Compare what it gives back, with == or >.',
   "type.math-on-thing": "@${name} holds ${type}, and math is for numbers.",
   "type.wants-numbers": "numbers",
   "type.wants-words-numbers": "words and numbers",

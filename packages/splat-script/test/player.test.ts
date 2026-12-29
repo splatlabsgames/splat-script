@@ -672,10 +672,10 @@ test("functions run 16 deep, and one past that is skipped", () => {
 test("give back nothing gives back nothing, not empty words", () => {
   const { variables } = kept(
     lines(
-      "learn find",
+      "learn look",
       "  give back nothing",
       "end",
-      atStart("@found = find", "@none = whether @found == nothing"),
+      atStart("@found = look", "@none = whether @found == nothing"),
     ),
   );
   assert.equal(variables.found, null);
