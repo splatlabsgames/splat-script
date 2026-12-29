@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color `the words in`, which splits words into a list.
+
 ## 0.2.0 (2026-12-28)
 
 - Color symbolic comparison and binding operators consistently, use bare block endings, and remove retired phrase and multiline-setting grammar rules.
