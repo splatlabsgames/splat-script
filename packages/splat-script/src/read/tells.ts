@@ -380,9 +380,13 @@ export abstract class TellReader extends CallReader {
       });
     const own = partTarget?.words ?? target.words ?? [];
     // Telling itself, it can use every function this script can, as written
-    // now (the game's list of its functions is from when it was last saved).
+    // now (the game's list of its functions is from when it was last saved),
+    // but a library's: only a script that imports one can use it, and a
+    // telling can come from any.
     const functions: readonly (ScriptLearned & { parts: string[] })[] = self
-      ? this.knownByLength
+      ? this.knownByLength.filter(
+          (word) => !this.context.imported?.has(word.name),
+        )
       : byLength([
           ...own,
           ...(this.context.sharedWords ?? []).filter(

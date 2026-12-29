@@ -8,7 +8,7 @@ This is all of the grammar, gathered from the other chapters. A script is a
 <!-- table: grammar -->
 
 ```ebnf
-script   = { rule | function | setting }
+script   = { import } { rule | function | setting }
 rule     = [ note ] event NEWLINE { block } end
 note     = "log" | "debug"
 event    = "when" ( TEXT | check | duration passed | game-words )
@@ -23,6 +23,8 @@ name     = ( plain - ( "to" | reserved ) ) { plain }
 plain    = WORD - "with"
 takes    = VARIABLE { "," VARIABLE }
 
+import   = [ note ] "import" TEXT NEWLINE
+
 block    = if end | repeat | step NEWLINE
 if       = [ note ] "if" check NEWLINE { block }
            { [ note ] "else" "if" check NEWLINE { block } }
@@ -36,12 +38,13 @@ setting  = [ note ] ( "my" game-words
          | "i" game-words
          | ID game-words ) NEWLINE
 
-step       = [ note ] ( own-step | tell | game-step | setting-step )
+step       = [ note ] ( own-step | local | tell | game-step | setting-step )
+local      = "local" VARIABLE "=" piece { piece }
 game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
-own-start  = "wait" | "trigger" | "test" | "log" | "debug"
+own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
            | VARIABLE "=" ( "whether" | "random" "number" )
@@ -112,7 +115,9 @@ own-step = "wait" [ "for" ] duration
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
+         | exit
          | send
+exit     = "exit" [ TEXT [ "," sum ] | sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
 unit     = "second" | "seconds" | "sec" | "secs" | "s"
@@ -155,35 +160,38 @@ What is past a limit is brought back to it, or cut off, with a warning such as
 `lex.too-many-lines` or `lex.too-many-letters`, and only what is before the limit
 is read.
 
-A game may allow more lines and letters in a script. The rest are the same in
+A game may allow more lines and letters in a script, and may keep the size of a
+`@variable`'s value lower. The rest are the same in
 every game, so that a script reads the same everywhere.
 
 <!-- table: limits -->
 
-| What                                 | Limit         |
-| ------------------------------------ | ------------- |
-| Lines in a script                    | 500           |
-| Letters in a script                  | 20000         |
-| Letters in a `@variable`'s name      | 60            |
-| Letters in an ID                     | 40            |
-| Brackets inside each other in math   | 20            |
-| Letters of words a `@variable` holds | 60            |
-| A number a `@variable` holds         | -9999 to 9999 |
-| Values in a list                     | 200           |
-| Functions inside each other          | 4             |
-| `repeat N times`                     | 1 to 20       |
-| `every`, seconds                     | 0.5 to 30     |
-| `after`, seconds                     | 0.5 to 120    |
-| `wait`, seconds                      | 0 to 30       |
-| `for` after a mode, seconds          | 0.5 to 30     |
-| `over`, seconds                      | 0.1 to 30     |
-| `set item`, the place                | 1 to 200      |
-| The ends of a random number          | -9999 to 9999 |
-| `{percent}`, usually                 | 1 to 99       |
-| `{count}`, usually                   | 1 to 99       |
-| Letters of `{text}`, usually         | 1 to 60       |
-| Answers to pick from                 | 2 to 6        |
-| Letters in an answer                 | 30            |
+| What                                      | Limit                   |
+| ----------------------------------------- | ----------------------- |
+| Lines in a script                         | 500                     |
+| Letters in a script                       | 20000                   |
+| Letters in a `@variable`'s name           | 60                      |
+| Letters in an ID                          | 40                      |
+| Brackets inside each other in math        | 20                      |
+| Letters of words a `@variable` holds      | 1000                    |
+| A number a `@variable` holds              | -999999999 to 999999999 |
+| Values in a list                          | 1000                    |
+| Letters in a `@variable`'s value, as JSON | 100000                  |
+| Functions inside each other               | 16                      |
+| `repeat N times`                          | 1 to 20                 |
+| `every`, seconds                          | 0.5 to 30               |
+| `after`, seconds                          | 0.5 to 120              |
+| `wait`, seconds                           | 0 to 30                 |
+| `for` after a mode, seconds               | 0.5 to 30               |
+| `over`, seconds                           | 0.1 to 30               |
+| `set item`, the place                     | 1 to 1000               |
+| The code of an `exit`                     | -1 to 255               |
+| The ends of a random number               | -999999999 to 999999999 |
+| `{percent}`, usually                      | 1 to 99                 |
+| `{count}`, usually                        | 1 to 99                 |
+| Letters of `{text}`, usually              | 1 to 60                 |
+| Answers to pick from                      | 2 to 6                  |
+| Letters in an answer                      | 30                      |
 
 <!-- /table -->
 

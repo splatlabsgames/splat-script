@@ -51,7 +51,7 @@ const WRONG_SHAPE = new Set([
 
 const pages = specPages(SPEC);
 const grammar = readSpecGrammar(specGrammar(pages));
-const village = createSplatScript(SPEC_GAME);
+const village = createSplatScript(SPEC_GAME, { features: ["import", "exit"] });
 const arena = createSplatScript(ARENA_VOCABULARY);
 
 const allows = (source: string) =>
@@ -70,13 +70,21 @@ test("every rule of the grammar is used, and every one used is there", () => {
 });
 
 for (const [file, page] of pages)
-  for (const { at, owner, scripts, skipsGrammar } of specScripts(file, page)) {
+  for (const { at, owner, scripts, libraries, skipsGrammar } of specScripts(
+    file,
+    page,
+  )) {
     if (skipsGrammar) continue;
     test(`${at} fits the grammar if it reads`, () => {
-      for (const { source } of scripts) {
+      const sources = [
+        ...scripts.map(({ source }) => source),
+        ...libraries.values(),
+      ];
+      for (const source of sources) {
         const { problems } = village.parseStrict(source, {
           owner: SPEC_OWNERS[owner as SpecOwner],
           ids: SPEC_IDS,
+          sources: (name) => libraries.get(name),
         });
         const wrong = problems.find(({ code }) => WRONG_SHAPE.has(code!));
         const errors = problems.some(({ severity }) => severity === "error");

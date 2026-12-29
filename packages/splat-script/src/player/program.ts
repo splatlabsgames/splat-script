@@ -7,8 +7,10 @@
  * the script and its owner, so each is made once.
  */
 import type {
+  ParsedScript,
   ScriptCommand,
   ScriptCounter,
+  ScriptLibrary,
   ScriptOwnCall,
   ScriptOwnWord,
   ScriptRepeat,
@@ -19,9 +21,11 @@ import type {
 import { type ScriptBuiltinId, scriptBuiltinOf } from "../builtins";
 import type { ScriptCondition, ScriptConditionExpression } from "../conditions";
 import { scriptIdKey, scriptThingKey } from "../ids";
+import { scriptLibrarySources, type ScriptSources } from "../imports";
 import type { SplatScript } from "../language";
 import { scriptOwnVariables } from "../parse";
 import type { ScriptArgs, ScriptValueArg } from "../phrases";
+import type { ScriptProblem } from "../problems";
 import { scriptLearns } from "../read/names";
 import { scriptRuleKey, scriptTriggerKey } from "../read/statement-helpers";
 import type { ScriptScopes } from "../reading";
@@ -181,6 +185,11 @@ export type ScriptProgram = {
    * the shared script's, or one another script told it to do) is skipped.
    */
   allowed: ReadonlySet<string>;
+  /**
+   * The problems that stop the whole game, when it has any (its own, or
+   * those of a script it is given): then it has no rules, and does nothing.
+   */
+  stops?: readonly ScriptProblem[];
   /** The modes and steps it uses anywhere. */
   uses: ReadonlySet<string>;
   /**
@@ -742,6 +751,41 @@ type CompiledFunctions = {
   names: ReadonlyMap<string, { fn: number; params: string[] }>;
 };
 
+/** The functions a script can call, by name: which they are in `functions`. */
+type FunctionNames = Map<string, { fn: number; params: string[] }>;
+
+/**
+ * Makes the functions of the libraries a script imports ready to run, after
+ * those in `code`, and gives the ones it can call. Each library is linked
+ * once, against its own functions and imports: a call in one never finds a
+ * function of the script that imports it.
+ */
+function linkLibraries(
+  libraries: readonly ScriptLibrary[],
+  code: (readonly ScriptInstruction[])[],
+  linked: Map<string, FunctionNames>,
+): FunctionNames {
+  const callable: FunctionNames = new Map();
+  for (const { name, words, imports } of libraries) {
+    let names = linked.get(name);
+    if (!names) {
+      names = linkLibraries(imports, code, linked);
+      const from = code.length;
+      for (const [index, word] of words.entries())
+        names.set(word.name, { fn: from + index, params: word.params });
+      for (const word of words) code.push(compile(word.body, [], [], names));
+      linked.set(name, names);
+    }
+    // (Two libraries' functions with one name: a line can't call either.)
+    for (const word of words) {
+      const known = names.get(word.name)!;
+      if (!word.secret && !callable.has(word.name))
+        callable.set(word.name, known);
+    }
+  }
+  return callable;
+}
+
 /** The marks that part a program's key (see ScriptPrograms.program). */
 const KEY_MARKS = /[\u0000-\u0008]/;
 
@@ -811,7 +855,7 @@ export class ScriptPrograms {
   /** The words each owner can use, by scriptOwnerKey: worked out once. */
   private readonly allowed = new Kept<ReadonlySet<string>>(MOST_PROGRAMS);
   /** The shared script's functions, as they are read and as they run. */
-  private readonly sharedWords = new Kept<ScriptOwnWord[]>(MOST_SHARED);
+  private readonly sharedRead = new Kept<ParsedScript>(MOST_SHARED);
   private readonly sharedCode = new Kept<CompiledFunctions>(MOST_SHARED);
   private readonly families = new Kept<ReturnType<ScriptPrograms["read"]>>(
     MOST_FAMILIES,
@@ -827,6 +871,8 @@ export class ScriptPrograms {
       before: scriptOwnerKey(owner),
       after: "",
     }),
+    /** The scripts others can import, by name. */
+    private readonly sources?: ScriptSources,
   ) {
     this.ownWords = new Set(
       splat.words.filter((word) => word.own).map((word) => word.id),
@@ -851,14 +897,31 @@ export class ScriptPrograms {
   }
 
   private read(source: string, owner: ScriptOwner, scopes: ScriptScopes) {
-    return this.splat.parse(source, { owner, scopes });
+    return this.splat.parse(source, { owner, scopes, sources: this.sources });
   }
 
-  /** The functions the shared script makes, read once. */
-  private wordsOf(shared: NonNullable<ScriptProgramWith["shared"]>) {
-    return this.sharedWords.of(
-      `${scriptOwnerKey(shared.owner)}\n${shared.source}`,
-      () => this.read(shared.source, shared.owner, { lends: true }).words,
+  /**
+   * The libraries a script needs, for the keys of what is made from it: ""
+   * for one that imports nothing, so its key is what it always was.
+   */
+  private librariesKey(source: string | undefined): string {
+    const libraries = source
+      ? scriptLibrarySources(this.splat, source, this.sources)
+      : [];
+    return libraries.length ? `\n\u0006${JSON.stringify(libraries)}` : "";
+  }
+
+  private sharedKey(shared: NonNullable<ScriptProgramWith["shared"]>) {
+    return (
+      `${scriptOwnerKey(shared.owner)}\n${shared.source}` +
+      this.librariesKey(shared.source)
+    );
+  }
+
+  /** The shared script, for the functions it makes, read once. */
+  private readShared(shared: NonNullable<ScriptProgramWith["shared"]>) {
+    return this.sharedRead.of(this.sharedKey(shared), () =>
+      this.read(shared.source, shared.owner, { lends: true }),
     );
   }
 
@@ -866,18 +929,24 @@ export class ScriptPrograms {
     shared: NonNullable<ScriptProgramWith["shared"]>,
     words: readonly ScriptOwnWord[],
   ): CompiledFunctions {
-    return this.sharedCode.of(
-      `${scriptOwnerKey(shared.owner)}\n${shared.source}`,
-      () => {
-        const names = new Map(
-          words.map((word, fn) => [word.name, { fn, params: word.params }]),
-        );
-        return {
-          code: words.map((word) => compile(word.body, [], [], names)),
-          names,
-        };
-      },
-    );
+    return this.sharedCode.of(this.sharedKey(shared), () => {
+      const code: (readonly ScriptInstruction[])[] = [];
+      const inside = linkLibraries(
+        this.readShared(shared).imports ?? [],
+        code,
+        new Map(),
+      );
+      const from = code.length;
+      const names = new Map(
+        words.map((word, index) => [
+          word.name,
+          { fn: from + index, params: word.params },
+        ]),
+      );
+      const known = new Map([...inside, ...names]);
+      for (const word of words) code.push(compile(word.body, [], [], known));
+      return { code, names };
+    });
   }
 
   /** Whether a setting is a `my @x is …`. */
@@ -920,8 +989,11 @@ export class ScriptPrograms {
     given: ScriptProgramWith = {},
   ): ScriptProgram {
     // A script that can call the shared script's functions is keyed by them.
+    // (One that makes none still counts when it stops the game.)
     const shared =
-      given.shared && scriptLearns(given.shared.source)
+      given.shared &&
+      (scriptLearns(given.shared.source) ||
+        this.splat.stops(given.shared.source, this.sources).length > 0)
         ? given.shared
         : undefined;
     const learns = shared?.source;
@@ -937,7 +1009,8 @@ export class ScriptPrograms {
       (learns && KEY_MARKS.test(learns)) ||
       (family && KEY_MARKS.test(family))
         ? `\n\u0004${source.length}` + (family ? `,${learns?.length ?? 0}` : "")
-        : "");
+        : "") +
+      [source, learns, family].map((each) => this.librariesKey(each)).join("");
     return this.programs.of(key, () => {
       const program = this.make(source, owner, hashText(key), {
         shared,
@@ -950,6 +1023,28 @@ export class ScriptPrograms {
     });
   }
 
+  /** The program of a script that stops the game: it does nothing. */
+  private idle(
+    owner: ScriptOwner,
+    key: number,
+    stops: readonly ScriptProblem[],
+  ): ScriptProgram {
+    return {
+      owner,
+      key,
+      stops,
+      setup: [],
+      rules: [],
+      functions: [],
+      tellable: new Map(),
+      tracks: false,
+      listens: new Set(),
+      heard: new Map(),
+      allowed: this.allowedWords(owner),
+      uses: new Set(),
+    };
+  }
+
   private make(
     source: string,
     owner: ScriptOwner,
@@ -957,13 +1052,15 @@ export class ScriptPrograms {
     { shared, family, lends }: ScriptProgramWith,
   ): ScriptProgram {
     const scopes: ScriptScopes = {
-      ...(shared ? { shared: this.wordsOf(shared) } : {}),
+      ...(shared ? { shared: this.readShared(shared).words } : {}),
       ...(lends ? { lends } : {}),
     };
     // The family's script, read as this owner's.
     const ofFamily = family
       ? this.families.of(
-          `${scriptOwnerKey(owner)}\n${shared?.source ?? ""}\u0000${family}`,
+          `${scriptOwnerKey(owner)}\n${shared?.source ?? ""}\u0000${family}` +
+            this.librariesKey(shared?.source) +
+            this.librariesKey(family),
           () => this.read(family, owner, { ...scopes, isFamily: true }),
         )
       : undefined;
@@ -979,6 +1076,12 @@ export class ScriptPrograms {
           }
         : {}),
     });
+    const stops = [
+      ...parsed.problems,
+      ...(ofFamily?.problems ?? []),
+      ...(shared ? this.readShared(shared).problems : []),
+    ].filter((problem) => problem.stops);
+    if (stops.length) return this.idle(owner, key, stops);
     const familyWords = ofFamily?.words ?? [];
     // The shared functions call only each other; the script's own can call
     // the family's and the shared too, its own winning when they share a
@@ -986,10 +1089,18 @@ export class ScriptPrograms {
     const common = shared
       ? this.functionsOf(shared, parsed.sharedWords)
       : { code: [], names: new Map() };
-    const familyAt = (index: number) => common.code.length + index;
-    const ownAt = (index: number) =>
-      common.code.length + familyWords.length + index;
-    const names = new Map(common.names);
+    const functions = [...common.code];
+    const linked = new Map<string, FunctionNames>();
+    const ofLibraries = linkLibraries(parsed.imports ?? [], functions, linked);
+    const familyLibraries = linkLibraries(
+      ofFamily?.imports ?? [],
+      functions,
+      linked,
+    );
+    const before = functions.length;
+    const familyAt = (index: number) => before + index;
+    const ownAt = (index: number) => before + familyWords.length + index;
+    const names = new Map([...common.names, ...ofLibraries]);
     familyWords.forEach((word, index) => {
       if (!word.secret)
         names.set(word.name, { fn: familyAt(index), params: word.params });
@@ -999,7 +1110,7 @@ export class ScriptPrograms {
     );
     // The family's own code calls its secret functions too, and the
     // owner's functions in place of the family's others.
-    const familyNames = new Map(common.names);
+    const familyNames = new Map([...common.names, ...familyLibraries]);
     familyWords.forEach((word, index) =>
       familyNames.set(word.name, { fn: familyAt(index), params: word.params }),
     );
@@ -1007,11 +1118,10 @@ export class ScriptPrograms {
       if (!familyWords.some((each) => each.secret && each.name === word.name))
         familyNames.set(word.name, { fn: ownAt(index), params: word.params });
     });
-    const functions = [
-      ...common.code,
+    functions.push(
       ...familyWords.map((word) => compile(word.body, [], [], familyNames)),
       ...parsed.words.map((word) => compile(word.body, [], [], names)),
-    ];
+    );
     const tellable = new Map<string, { fn: number; params: string[] }>();
     if (shared)
       for (const word of parsed.sharedWords) {

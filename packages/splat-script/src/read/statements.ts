@@ -14,6 +14,8 @@ import type {
 import { scriptBuiltinNamed } from "../builtins";
 import { readScriptCondition } from "../conditions";
 import { scriptIdKey, scriptThingShown } from "../ids";
+import { isExitOff } from "../exits";
+import { isImportLine } from "../imports";
 import { readPropertyVariable, scriptPropertyShown } from "../lexer";
 import {
   firstWord,
@@ -22,6 +24,7 @@ import {
   isLookLine,
   isWordToken,
   type ScriptLine,
+  scriptLineIndent,
 } from "../lines";
 import {
   isEventWithoutWhen,
@@ -34,6 +37,7 @@ import {
   scriptTreeHead,
   type ScriptTreeNode,
 } from "../tree";
+import { NOTHING } from "../values";
 import { scriptWordFits, scriptWordOf } from "../words";
 import { ControlReader } from "./control";
 import { builtinClash, readLearnHeader } from "./names";
@@ -93,6 +97,15 @@ export class Parser extends ControlReader {
       }
       const line = node.line.read;
       if (node.line.cut || line.broken || line.tokens.length === 0) continue;
+      // What is wrong with one is said by imports.ts.
+      if (isImportLine(this.splat, line, true)) {
+        this.logDoesNothing(line, "import");
+        continue;
+      }
+      if (line.local) {
+        this.error(line, this.say("local.outside-function"));
+        continue;
+      }
       if (isLookLine(this.splat, line)) {
         // Nothing runs before a line at the top: no functions or filters.
         if (
@@ -339,8 +352,8 @@ export class Parser extends ControlReader {
       }
       hadLines = true;
       if (block && !tipped && line.tokens.length > 0) {
-        // A logged line is as far in as its "log".
-        const at = line.loggedAt ?? line.text.start;
+        // A logged line is as far in as its "log", or its "local".
+        const at = scriptLineIndent(line);
         if (indent === undefined) indent = at;
         else if (at < indent) {
           // Indents don't change what a line belongs to, so it may not be
@@ -358,8 +371,9 @@ export class Parser extends ControlReader {
           });
         }
       }
-      if (line.broken) continue;
+      if (line.broken || isImportLine(this.splat, line, false)) continue;
       if (!this.triggerValuesFit(line)) continue;
+      if (line.local && !this.localFits(line)) continue;
       if (node.kind === "repeat") {
         body.push(...this.parseRepeat(node));
         continue;
@@ -446,6 +460,8 @@ export class Parser extends ControlReader {
         if (own) body.push(line.logged ? { ...own, log: line.text.text } : own);
         continue;
       }
+      // (Said already: readScriptImports.)
+      if (isExitOff(this.splat, line)) continue;
       const secret = this.secretNamed(line.tokens);
       if (secret) {
         this.error(
@@ -503,16 +519,41 @@ export class Parser extends ControlReader {
         if (this.inLearn)
           body.push({
             type: "return",
-            value: call.args.value ?? "",
+            value: call.args.value ?? NOTHING,
             line: line.number,
             ...logged,
           });
         else this.error(line, this.say("give-back.outside-function"));
         continue;
       }
+      if (call && line.local) {
+        call.args = { ...call.args, local: true };
+        this.locals.add(call.args.variable!);
+      }
       if (call) body.push({ type: "command", ...call, ...logged });
     }
     return { body, hadLines };
+  }
+
+  /**
+   * Whether a "local @line = …" can go here, after saying why not: in a
+   * function, on a line that sets a plain @variable the function hasn't
+   * already as one of its @values or a "repeat"'s.
+   */
+  private localFits(line: ScriptLine): boolean {
+    const [into, sets] = line.tokens;
+    const name = into?.type === "variable" ? into.value : undefined;
+    const problem = !this.inLearn
+      ? this.say("local.outside-function")
+      : name === undefined || !/^[a-z0-9_]+$/i.test(name)
+        ? this.say("local.not-plain")
+        : sets?.type !== "word" || !sets.binding
+          ? this.say("local.needs-set", { name })
+          : this.ownNames.includes(name)
+            ? this.say("local.taken", { name })
+            : undefined;
+    if (problem) this.error(line, problem);
+    return !problem;
   }
 
   /**
@@ -552,8 +593,12 @@ export class Parser extends ControlReader {
     this.inSharedWord = this.context.lends === true;
     this.inLearn = true;
     this.repeatDepth = 0;
+    this.ownNames = [...head.params];
+    this.locals = new Set();
     const { body, hadLines } = this.readBody(node.body);
+    const locals = [...this.locals];
     this.closeWith(node.end, { word: "learn", header });
+    this.ownNames = [];
     this.inSharedWord = false;
     this.inLearn = false;
     if (!node.end)
@@ -568,6 +613,7 @@ export class Parser extends ControlReader {
     return {
       name: head.name,
       params: head.params,
+      ...(locals.length ? { locals } : {}),
       body,
       line: header.number,
       written,

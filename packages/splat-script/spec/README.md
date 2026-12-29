@@ -19,12 +19,12 @@ still change, and this changes with it.
 2. [Shape](02-shape.md): rules, functions, blocks and what ends them
 3. [Values](03-values.md): kinds of value, lists, variables
 4. [Math and functions](04-math-and-functions.md): sums, built-in functions,
-   filters, functions of your own
+   filters, functions of your own, libraries
 5. [Checks](05-checks.md): what an `if` can ask
 6. [Steps](06-steps.md): every step the language has itself
 7. [Triggers](07-triggers.md): how scripts talk to each other
 8. [Timing](08-timing.md): how a move speeds up and slows down
-9. [Running](09-running.md): when rules start, what waits, limits
+9. [Running](09-running.md): when rules start, what waits, limits, features
 10. [Vocabulary](10-vocabulary.md): the words a game adds
 11. [Problems](11-problems.md): errors, warnings, tips and their codes
 12. [Reference](12-reference.md): the whole grammar and every limit

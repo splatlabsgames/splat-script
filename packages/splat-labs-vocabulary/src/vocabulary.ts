@@ -133,7 +133,9 @@ export const SPLAT_LABS_COLORS: ColorsDef = {
 
 export const SPLAT_LABS = defineVocabulary({
   name: "splat-labs",
-  limits: { lines: 500, characters: 20_000 },
+  // Variables are saved with a game, and sent to everyone in an online one, so
+  // one holds less here than it can elsewhere: enough for a few hundred things.
+  limits: { lines: 500, characters: 20_000, value: 40_000 },
   entities: SPLAT_LABS_ENTITIES,
   properties: SPLAT_LABS_PROPERTIES,
   propertySteps: SPLAT_LABS_PROPERTY_STEPS,

@@ -21,6 +21,12 @@ export function migrationExecutionTree(value: unknown): unknown {
       },
     });
   }
+  // Before 0.5, "give back nothing" was read as empty words.
+  if (
+    (record.type === "return" || record.op === "return") &&
+    record.value === ""
+  )
+    return migrationExecutionTree({ ...record, value: null });
   return Object.fromEntries(
     Object.entries(record)
       .filter(

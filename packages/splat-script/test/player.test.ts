@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { createSplatScript, defineVocabulary } from "../src/index";
 import {
+  createScriptLog,
   createScriptPlayer,
   type ScriptStage,
   type ScriptStageTurn,
@@ -556,4 +557,121 @@ test("a game with a loop of its own steps one script at a time", () => {
     ({ state, variables } = takeScriptWrites(turn.state, variables));
   }
   assert.deepEqual(variables, { n: 3 });
+});
+
+/** What a script's shared variables hold once its start rule has run. */
+function kept(source: string, value = 100_000) {
+  const reports: string[] = [];
+  const log = createScriptLog();
+  log.listen((line) => reports.push(line.text));
+  const stage = createScriptPlayer(
+    createSplatScript({ ...TOY.vocabulary, limits: { value } }),
+    { log },
+  ).stage([{ id: "Top", owner: TOY_OWNER, source }]);
+  for (let tick = 0; tick < 15; tick += 1) stage.step();
+  return { variables: stage.variables, reports };
+}
+
+const atStart = (...text: string[]) =>
+  lines("after 0.5 seconds", ...text.map((line) => `  ${line}`), "end");
+
+test("a variable holds big numbers, long words and long lists", () => {
+  const { variables } = kept(
+    atStart(
+      "@big = 999999999 + 5",
+      "@small = 0 - 999999999 - 5",
+      "@score = 9999 + 1",
+      `@words = "${"a".repeat(50)}"`,
+      ...Array(5).fill('@words = "(@words)(@words)"'),
+      '@many = the words in "a b c d e f g h i j"',
+      ...Array(8).fill("add @many to @many"),
+    ),
+  );
+  assert.equal(variables.big, 999_999_999);
+  assert.equal(variables.small, -999_999_999);
+  assert.equal(variables.score, 10_000);
+  assert.equal(variables.words, "a".repeat(1000));
+  // 10 values doubled till they are 640. Doubling again would be past 1000.
+  assert.equal((variables.many as string[]).length, 640);
+});
+
+test("functions run 16 deep, and one past that is skipped", () => {
+  const chain = (deep: number) =>
+    lines(
+      ...Array.from({ length: deep }, (_, index) =>
+        lines(
+          `learn step${String.fromCharCode(97 + index)}`,
+          index + 1 < deep
+            ? `  give back step${String.fromCharCode(98 + index)}`
+            : '  give back "the bottom"',
+          "end",
+        ),
+      ),
+      atStart("@end = stepa"),
+    );
+  assert.equal(kept(chain(16)).variables.end, "the bottom");
+  assert.equal(kept(chain(17)).variables.end, null);
+});
+
+test("give back nothing gives back nothing, not empty words", () => {
+  const { variables } = kept(
+    lines(
+      "learn find",
+      "  give back nothing",
+      "end",
+      atStart("@found = find", "@none = whether @found == nothing"),
+    ),
+  );
+  assert.equal(variables.found, null);
+  assert.equal(variables.none, true);
+});
+
+test("a value too big for a variable isn't kept, and the log says so", () => {
+  const { variables, reports } = kept(
+    lines(
+      'my @own = "ok"',
+      atStart(
+        '@list = "one", "two"',
+        'add "three" to @list',
+        '@list = "something much longer than that"',
+        '@own = "something much longer than that"',
+      ),
+    ),
+    20,
+  );
+  // ["one","two"] is 13 letters, and with "three" it would be 21.
+  assert.deepEqual(variables.list, ["one", "two"]);
+  // A list given whole is cut to what fits, as one of too many values is.
+  assert.deepEqual(
+    kept(atStart('@list = "one", "two", "three", "four"'), 20).variables.list,
+    ["one", "two"],
+  );
+  assert.deepEqual(
+    kept(atStart('@list = "one", "two", "three", "four"'), 21).variables.list,
+    ["one", "two", "three"],
+  );
+  assert.equal(reports.length, 3);
+  assert.match(
+    reports[0]!,
+    /too much for @list: 21 letters, and a variable holds 20\. It wasn't changed$/,
+  );
+});
+
+test("the log tells what a script logged from what the player says", () => {
+  const log = createScriptLog();
+  const said: string[] = [];
+  const remarks: string[] = [];
+  log.listen((line) => (line.said ? said : remarks).push(line.text));
+  const stage = createScriptPlayer(TOY, { log }).stage([
+    {
+      id: "Top",
+      owner: TOY_OWNER,
+      source: atStart('log "Hi"', "@n = 2 / 0", "log @n"),
+    },
+  ]);
+  for (let tick = 0; tick < 15; tick += 1) stage.step();
+  assert.deepEqual(said, ["Hi", "@n is 0"]);
+  assert.ok(
+    remarks.includes("Dividing by 0 can't be done, so that part gives 0."),
+  );
 });

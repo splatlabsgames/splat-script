@@ -160,7 +160,8 @@ There are two kinds, and which one a name means depends on whose it is:
 
 `@name` in a script means the first of these that there is:
 
-1. a value of the function that is running, or of a `repeat for` it is inside
+1. a `local` variable or a value of the function that is running, or of a
+   `repeat for` it is inside
 2. the script's own variable
 3. the shared one
 
@@ -201,6 +202,62 @@ Baker sees 1
 
 <!-- /gives -->
 
+### A function's own
+
+`local` in front of a line that gives a variable a value makes the variable the
+function's own. Any other variable with that name is left alone.
+
+<!-- script
+logs:
+  Ann, Bo
+  @line is still 1
+-->
+
+```splatscript
+learn to join with @first, @second
+  local @line = @first
+  @line = "(@line), (@second)"
+  give back @line
+end
+
+when I start
+  @line = 1
+  @names = join with "Ann", "Bo"
+  log "@names"
+  log "\@line is still @line"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Ann, Bo
+@line is still 1
+```
+
+<!-- /gives -->
+
+- It is there from that line until the function ends, for the rest of the
+  function's lines. Each call makes a new one.
+- **Only that function has it.** A function it calls neither sees nor changes it.
+  The [values a function takes](04-math-and-functions.md#functions-of-your-own)
+  are not hidden that way.
+- The line's own value is worked out first, so `local @x = @x + 1` starts from the
+  variable it hides.
+- It goes in front of any line that begins `@name =`. In front of another line it
+  is the error `local.needs-set`, and with `shared` or `my` it is
+  `local.not-plain`.
+- A value the function takes, and one of a `repeat for`, is the function's
+  already: `local.taken`.
+- Outside a function it is the error `local.outside-function`.
+
+`local` is only read this way in front of a variable, so a function's name can
+start with it.
+
+### When it is set
+
 A script sees what it set at once. [Chapter 9](09-running.md#when-others-see-it)
 says when other scripts do.
 
@@ -212,10 +269,16 @@ already holds something as it is.
 
 A value is made to fit when it is kept:
 
-- A number is kept from -9999 to 9999: one past an end is that end. It is rounded
-  to 6 decimal places, so `0.1 + 0.2` is `0.3`.
-- Words are cut to 60 letters.
-- A list is cut to 200 values.
+- A number is kept from -999999999 to 999999999: one past an end is that end. It is
+  rounded to 6 decimal places, so `0.1 + 0.2` is `0.3`.
+- Words are cut to 1000 letters.
+- A list is cut to 1000 values.
+
+A value has a size too: how many letters it has when it is written as JSON. The
+most is 100000. When a line gives a variable a list that is bigger, the list is cut
+to the values that fit. Any other change that would make a value too big, like `add`
+or `set item`, isn't made. The script's log says so either way. A game can set this lower, for one that sends its variables
+to other players.
 
 A game holds at least 100 shared variables. Past what it holds, a line that would
 make a new one does nothing.

@@ -31,17 +31,24 @@ import {
   type WordDef,
 } from "./words";
 
-/** How long a script can be. */
+/** How long a script can be, and how much one of its variables can hold. */
 export type ScriptLimits = {
   /** The most lines a script can have: reading stops there. */
   lines: number;
   /** The most letters a script can have, line ends counted. */
   characters: number;
+  /**
+   * The most letters one @variable's value can have, written as JSON. A
+   * change that would pass it isn't made. A game that saves its variables, or
+   * sends them to other players, can want fewer than the usual.
+   */
+  value: number;
 };
 
 export const SCRIPT_DEFAULT_LIMITS: ScriptLimits = {
   lines: 500,
   characters: 20_000,
+  value: 100_000,
 };
 
 /**
@@ -323,7 +330,7 @@ export type ColorsDef = {
 export type Vocabulary = {
   /** The game it is for, as a short name: "splat-labs". Its own message codes start with it. */
   name: string;
-  /** How long a script can be. Absent: SCRIPT_DEFAULT_LIMITS. */
+  /** How long a script can be, and a variable's value. Absent: SCRIPT_DEFAULT_LIMITS. */
   limits?: Partial<ScriptLimits>;
   /** The things every script can name: `{Hero}`, `{Game}`. */
   entities?: readonly EntityDef[];

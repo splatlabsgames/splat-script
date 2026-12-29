@@ -86,6 +86,8 @@ export type ScriptCoreArgs = {
   timing?: ScriptTiming;
   /** A `@variable`'s name, without the "@". */
   variable?: string;
+  /** "local" in front: the @variable is its function's alone. */
+  local?: true;
   /** A thing's or place's ID, as written in its braces. */
   id?: string;
   /**

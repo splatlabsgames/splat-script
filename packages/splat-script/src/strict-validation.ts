@@ -98,7 +98,9 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
         "strict.header.then",
         "An if header ends at its condition; remove then.",
       );
-    if (/^(?:(?:shared|my)\s+)?@\w+\s+goes\s+(?:up|down)\b/i.test(trimmed))
+    if (
+      /^(?:(?:shared|my|local)\s+)?@\w+\s+goes\s+(?:up|down)\b/i.test(trimmed)
+    )
       add(
         line,
         start,
@@ -106,7 +108,7 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
         "strict.assignment.increment",
         "Write the new value explicitly, for example @count = @count + 1.",
       );
-    if (/^(?:(?:shared|my)\s+)?@\w+\s+starts\s+at\b/i.test(trimmed))
+    if (/^(?:(?:shared|my|local)\s+)?@\w+\s+starts\s+at\b/i.test(trimmed))
       add(
         line,
         start,
@@ -115,7 +117,7 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
         "Initial values use =, for example @count = 0.",
       );
     const assignment =
-      /^(?:(?:secret\s+)?(?:(?:shared|my)\s+)?@\w+|(?:my|level|game)\s+[a-z][\w -]*)\s+is\b/i.exec(
+      /^(?:(?:secret\s+)?(?:(?:shared|my|local)\s+)?@\w+|(?:my|level|game)\s+[a-z][\w -]*)\s+is\b/i.exec(
         trimmed,
       );
     if (assignment)

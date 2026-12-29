@@ -5,6 +5,10 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Limit one variable's value to 40,000 letters, written as JSON, since variables are saved with a game and sent to its players.
+
+- A list holds up to 1000 values, not 200.
+
 ## 0.2.0 (2026-12-28)
 
 - Keep literal game events such as `when the game is over` distinct from value comparison operators.

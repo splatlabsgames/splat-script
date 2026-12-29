@@ -10,6 +10,7 @@ import type {
   ScriptOwnWord,
   ScriptRule,
 } from "./ast";
+import type { ScriptSources } from "./imports";
 import type { SplatScript } from "./language";
 import type { ScriptLexed } from "./lexer";
 import type { ScriptLine } from "./lines";
@@ -121,6 +122,13 @@ export type ScriptReadContext = {
   /** The script's own owner's ID, if it has one. */
   self?: string;
   scopes?: ScriptScopes;
+  /**
+   * The scripts it can import, by name. Absent: none, so every "import" is
+   * an error.
+   */
+  sources?: ScriptSources;
+  /** The libraries read so far, by name. For the language's own files. */
+  libraries?: Map<string, ParsedScript>;
   /** Every trigger in the game's scripts, for the tips. */
   triggers?: ScriptTriggerIndex;
   /**
@@ -265,7 +273,10 @@ export type ScriptReview = {
   rules: readonly ScriptRule[];
   /** The functions it makes. */
   words: readonly ScriptOwnWord[];
-  /** The functions it can call from the scripts it shares with: its family's, then the rest. */
+  /**
+   * The functions it can call from other scripts: its family's, then those
+   * it imports, then the rest.
+   */
   outerWords: readonly ScriptOwnWord[];
   /** The rules, and each function as a rule, for a check that walks every step. */
   everyBody: readonly ScriptRule[];

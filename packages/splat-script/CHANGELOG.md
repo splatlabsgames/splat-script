@@ -5,6 +5,26 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add `local @name = …`, a variable that belongs to its function. The functions it calls don't see it, and any other variable with that name is left alone.
+
+- Add `import "treasure"`, which lets a script use the functions of another script, a library. It is off unless the game turns it on: `createSplatScript(VOCABULARY, { features: ["import"] })`. Reading a script then takes `sources`, which gives a library's text by its name, and so does `createScriptPlayer`.
+
+- Add `exit "It broke", 1`, which ends the game from a script, with words to say and a code. It is off unless the game turns on the `exit` feature. Its player then needs an `exit` option, which is given the words and code, and a stage has them in `stage.ended`.
+
+- Add `stage.idle`, which is true when no rule is running and no timer is still to come. A game with no events of its own is over then.
+
+- Mark the log lines a script asked for: `said` is true on what `log` writes, and absent on what the player says about a step.
+
+- Add errors that stop the whole game. A problem with `stops: "game"` means no script may run: an import that can't be found, goes in a circle, isn't written right or is turned off, or an `exit` in a game without it. `splat.stops(source, sources)` finds them before a game starts, and a stage throws `ScriptStopsGameError`, which has the scripts and their problems.
+
+- Add `the words in`, which splits words at their spaces into a list: `@parts = the words in "take lamp"`.
+
+- Raise the limits. A variable holds a number from -999,999,999 to 999,999,999 (was 9,999 either way), words of up to 1000 letters (was 60) and a list of up to 1000 values (was 200), and functions can be 16 deep inside each other (was 4).
+
+- Limit the size of one variable's value to 100,000 letters, written as JSON. A list that is too big is cut to fit when it is put in a variable. Any other change past the limit isn't made. The log says so either way. A game can set `limits.value` lower.
+
+- Fix `give back nothing`, which gave back empty words.
+
 ## 0.4.0 (2026-12-28)
 
 - Keep literal game events such as `when the game is over` distinct from value comparison operators.

@@ -50,6 +50,7 @@ export function runSteps(turn: Turn): void {
   const { state, parts } = turn;
   while (
     state.run &&
+    !state.ended &&
     !turn.busy() &&
     !turn.yielded &&
     !turn.full &&
@@ -92,6 +93,7 @@ function runInstruction(
         return;
       }
       run.step += 1;
+      if (instruction.args.local) turn.makeLocal(instruction.args.variable!);
       if (instruction.log !== undefined && turn.logging)
         turn.loggedStep(instruction, instruction.log);
       else turn.apply(instruction.word, instruction.args);

@@ -5,7 +5,11 @@
  * isn't exported from this one is private, and can change at any time.
  */
 export { createSplatScript, SCRIPT_SYNTAX_VERSION } from "./language";
-export type { SplatScript } from "./language";
+export type { ScriptLanguageOptions, SplatScript } from "./language";
+export { SCRIPT_EXIT_CODES } from "./exits";
+export type { ScriptEnding } from "./exits";
+export { SCRIPT_FEATURES } from "./imports";
+export type { ScriptFeature, ScriptSources } from "./imports";
 export { strictSyntaxProblems } from "./strict-validation";
 export type { StrictSyntaxProblem } from "./strict-validation";
 
@@ -350,6 +354,7 @@ export type {
   ScriptLearned,
   ScriptLinePart,
   ScriptOwnCall,
+  ScriptLibrary,
   ScriptOwnWord,
   ScriptRepeat,
   ScriptRepeatTimes,

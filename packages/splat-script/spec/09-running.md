@@ -409,10 +409,26 @@ lost. It must allow at least these:
 | Steps of all scripts together in a tick                 | 5000     |
 | Things done to the world by one script in a tick        | 20       |
 | Shared variables                                        | 100      |
-| Functions inside each other                             | 4        |
+| Functions inside each other                             | 16       |
 | Triggers inside each other                              | 8        |
 
 The others are in [chapter 12](12-reference.md#limits).
+
+## Features
+
+Some of the language reaches outside a script. Each such part is a **feature**,
+which a game can turn on or off:
+
+| Feature  | What it is                                                                                    |
+| -------- | --------------------------------------------------------------------------------------------- |
+| `import` | [Libraries](04-math-and-functions.md#libraries), which come from wherever the game keeps them |
+| `exit`   | [Ending the game](06-steps.md#exit) from a script                                             |
+
+- Every feature must be off until the game turns it on.
+- A script that uses one that is off has the error `feature.off`, which
+  [stops the game](11-problems.md#errors-that-stop-the-game). The line must not be
+  skipped: the game may not work without it.
+- A script can't turn a feature on, or ask whether it is.
 
 ## Saved execution state
 

@@ -52,7 +52,8 @@ export type ScriptPlayer<Game extends ScriptGame = ScriptGame> = {
   /**
    * A whole cast of scripts run together, in the order given. The simplest
    * way to run scripts: the rest of this is for a game that keeps its
-   * scripts' states itself.
+   * scripts' states itself. Throws a ScriptStopsGameError when a script has
+   * a problem that stops the game (ScriptProblem.stops).
    */
   stage(
     cast: readonly ScriptCastMember<Game>[],
@@ -60,7 +61,10 @@ export type ScriptPlayer<Game extends ScriptGame = ScriptGame> = {
   ): ScriptStage<Game>;
   /**
    * A script made ready to run; the same text for the same owner is read
-   * only once. `given`: the scripts it shares functions with.
+   * only once. `given`: the scripts it shares functions with. One with a
+   * problem that stops the game has it in `stops`, and does nothing: a game
+   * that steps its scripts itself must not start then (SplatScript.stops
+   * finds it out for a whole game first).
    */
   program(
     source: string,
@@ -130,7 +134,7 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
     together: undefined,
     cast: undefined,
   };
-  const programs = new ScriptPrograms(splat, game.ownerMarks);
+  const programs = new ScriptPrograms(splat, game.ownerMarks, game.sources);
   /** Programs whose script has gone wrong, so each is reported only once. */
   const wrong = new WeakSet<ScriptProgram>();
 
@@ -139,8 +143,13 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
     before: ScriptState | undefined,
     world: ScriptWorld,
   ) => {
+    // A script that has ended the game does nothing more.
+    if (before?.ended)
+      return { state: before, notes: game.notes?.(world) ?? {} };
     try {
-      return runTurn(parts, program, before, world);
+      const done = runTurn(parts, program, before, world);
+      if (done.state.ended) game.exit?.(done.state.ended, world);
+      return done;
     } catch (error) {
       if (game.onError) game.onError(error, world);
       else if (!wrong.has(program)) {
@@ -231,10 +240,18 @@ function missingParts(splat: SplatScript, game: ScriptPlayerOptions) {
  */
 function optionProblems(
   splat: SplatScript,
-  { steps, checks, properties }: ScriptPlayerOptions,
+  { steps, checks, properties, sources, exit }: ScriptPlayerOptions,
 ): string[] {
   const { vocabulary } = splat;
   const problems: string[] = [];
+  if (splat.features.has("import") && !sources)
+    problems.push(
+      `sources: the "import" feature is on, so say where a library's text comes from.`,
+    );
+  if (splat.features.has("exit") && !exit)
+    problems.push(
+      `exit: the "exit" feature is on, so say how a script ends the game.`,
+    );
   const words = new Map(splat.words.map((word) => [word.id, word]));
   for (const id of Object.keys(steps ?? {})) {
     const word = words.get(id);

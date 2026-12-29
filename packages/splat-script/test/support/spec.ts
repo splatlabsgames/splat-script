@@ -26,7 +26,8 @@
  *   spec-grammar.test.ts).
  *
  * A line of the block that says `# {Baker}'s script` starts another
- * script: the block is then several, by whose they are.
+ * script: the block is then several, by whose they are. One that says
+ * `# The library "treasure"` starts a script the others can import.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -37,6 +38,8 @@ export type SpecScript = {
   owner: string;
   /** Its scripts, by whose they are. One that doesn't say is "Me". */
   scripts: readonly { who: string; source: string }[];
+  /** The scripts they can import, by name. */
+  libraries: ReadonlyMap<string, string>;
   /** Each note, as "error lex.open-quote on 2". */
   problems: readonly string[];
   logs?: readonly { seconds?: number; text: string }[];
@@ -47,6 +50,7 @@ export type SpecScript = {
 const BLOCK =
   /(?:<!-- script([\s\S]*?)-->\s*)?```splatscript\n([\s\S]*?)^```$/gm;
 const WHOSE = /^# \{([^}]+)\}'s script$/;
+const LIBRARY = /^# The library "([^"]+)"$/;
 const KEYS = new Set(["owner", "problems", "logs", "seconds", "skips"]);
 
 /** The specification's pages, by file name, in order. */
@@ -74,7 +78,7 @@ export function specScripts(file: string, page: string): SpecScript[] {
     return {
       at,
       owner: said.get("owner")?.[0] ?? "person",
-      scripts: scriptsOf(match[2]!),
+      ...scriptsOf(match[2]!),
       problems: problems
         .split(",")
         .map((each) => each.trim())
@@ -112,15 +116,30 @@ function logOf(line: string): { seconds?: number; text: string } {
     : { text: line };
 }
 
-function scriptsOf(block: string): { who: string; source: string }[] {
-  const scripts: { who: string; lines: string[] }[] = [];
+function scriptsOf(block: string): Pick<SpecScript, "scripts" | "libraries"> {
+  const scripts: { who: string; library?: true; lines: string[] }[] = [];
   for (const line of block.replace(/\n$/, "").split("\n")) {
     const whose = WHOSE.exec(line);
+    const library = LIBRARY.exec(line);
     if (whose) scripts.push({ who: whose[1]!, lines: [] });
+    else if (library)
+      scripts.push({ who: library[1]!, library: true, lines: [] });
     else {
       if (!scripts.length) scripts.push({ who: "Me", lines: [] });
       scripts.at(-1)!.lines.push(line);
     }
   }
-  return scripts.map(({ who, lines }) => ({ who, source: lines.join("\n") }));
+  const read = scripts.map(({ who, library, lines }) => ({
+    who,
+    library,
+    source: lines.join("\n"),
+  }));
+  return {
+    scripts: read
+      .filter(({ library }) => !library)
+      .map(({ who, source }) => ({ who, source })),
+    libraries: new Map(
+      read.filter(({ library }) => library).map((one) => [one.who, one.source]),
+    ),
+  };
 }

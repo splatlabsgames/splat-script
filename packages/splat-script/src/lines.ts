@@ -45,7 +45,19 @@ export type ScriptLine = {
   logged?: true;
   /** Where a logged line's "log" starts: how far in the line is written. */
   loggedAt?: number;
+  /**
+   * Written with "local" in front, which isn't in its tokens or text: the
+   * @variable it sets is its function's alone.
+   */
+  local?: true;
+  /** Where the line's "local" starts. */
+  localAt?: number;
 };
+
+/** How far in a line is written, with any "log" or "local" in front of it. */
+export function scriptLineIndent(line: ScriptLine): number {
+  return line.loggedAt ?? line.localAt ?? line.text.start;
+}
 
 /** A line's first word, if it starts with one. */
 export function firstWord(line: ScriptLine): string | undefined {
@@ -238,6 +250,17 @@ export function compareWords(tokens: readonly PhraseToken[]): PhraseToken[] {
   });
 }
 
+/** Where a line's "local" is, when it leads a @variable. */
+function localLead(tokens: readonly PhraseToken[]): number | undefined {
+  const [lead, next, after] = tokens;
+  if (!isWordToken(lead, "local")) return undefined;
+  const leads =
+    next?.type === "variable" ||
+    ((isWordToken(next, "my") || isWordToken(next, "shared")) &&
+      after?.type === "variable");
+  return leads ? lead!.start : undefined;
+}
+
 /** Groups the lexer's tokens into lines. */
 export function groupLines(
   splat: SplatScript,
@@ -276,8 +299,16 @@ export function groupLines(
       rest !== undefined &&
       rest.type !== "text";
     if (logged) lineTokens = lineTokens.slice(1);
+    // "local @line = …": the line that sets @line, read without the word.
+    const localAt = broken ? undefined : localLead(lineTokens);
+    if (localAt !== undefined) lineTokens = lineTokens.slice(1);
     lineTokens = scopedVariables(lineTokens);
-    const from = logged ? rest.start : first?.start;
+    const from =
+      localAt === undefined
+        ? logged
+          ? rest.start
+          : first?.start
+        : lineTokens[0]?.start;
     const line: ScriptLine = {
       number: token.line,
       tokens: lineTokens,
@@ -288,6 +319,7 @@ export function groupLines(
         end,
       },
       ...(logged ? { logged: true, loggedAt: lead.start } : {}),
+      ...(localAt === undefined ? {} : { local: true, localAt }),
     };
     // A deeper line under a line that ends in a comma carries it on ("my
     // shot speed is fast," / "  size is small", or a long trigger's values
@@ -318,7 +350,8 @@ export function groupLines(
       before &&
       !broken &&
       !before.broken &&
-      line.text.start > before.text.start &&
+      line.text.start >
+        (before.local ? scriptLineIndent(before) : before.text.start) &&
       (firstWord(before) === "my"
         ? commaEnded || firstWord(line) === "and"
         : commaEnded && !scriptHeadLine(before))

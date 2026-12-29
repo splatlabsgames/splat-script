@@ -35,6 +35,7 @@ export type ScriptBuiltinId =
   | "random_one"
   | "replace"
   | "letters"
+  | "words_in"
   | "bigger"
   | "smaller"
   | "remainder"
@@ -160,6 +161,14 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     type: "number",
     example: '@length = the number of letters in "Hello"',
     help: "How many letters some words have, spaces too.",
+  },
+  {
+    id: "words_in",
+    words: ["the", "words", "in"],
+    values: "one",
+    type: { list: "words" },
+    example: '@parts = the words in "take lamp"',
+    help: "A list of the words in some text, split at the spaces: “take” and “lamp”.",
   },
   {
     // After "the number of letters in", which starts the same way. Only a
@@ -338,6 +347,7 @@ export function scriptBuiltinWants(
     case "reverse":
     case "replace":
     case "letters":
+    case "words_in":
       return "words";
     default:
       return undefined;
@@ -643,6 +653,14 @@ export function scriptBuiltinValue(
       return isNothing(values[0] ?? NOTHING)
         ? 0
         : Array.from(scriptValueText(values[0])).length;
+    case "words_in":
+      // Nothing has no words. Commas and full stops stay on theirs.
+      return isNothing(values[0] ?? NOTHING)
+        ? []
+        : scriptValueText(values[0])
+            .split(/\s+/)
+            .filter((word) => word !== "")
+            .slice(0, SCRIPT_LIST_MOST);
     case "bigger":
       return Math.max(...values.map(scriptNumber));
     case "smaller":

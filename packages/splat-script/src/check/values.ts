@@ -186,7 +186,7 @@ export function misspeltVariables(
   setElsewhere: readonly string[] = [],
 ): ScriptProblem[] {
   const sets = new Set<string>([
-    ...words.flatMap((word) => word.params),
+    ...words.flatMap((word) => [...word.params, ...(word.locals ?? [])]),
     ...setElsewhere,
   ]);
   /** "shared @x" and a character's own @x are the same name here. */

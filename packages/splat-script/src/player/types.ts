@@ -11,6 +11,7 @@
  *       effect: { kind: "open"; id: string };
  *     };
  */
+import type { ScriptEnding } from "../exits";
 import type { ScriptArgs } from "../phrases";
 import type { ScriptListItem, ScriptPointer, ScriptValue } from "../values";
 import type { ScriptInstruction, ScriptProgram } from "./program";
@@ -357,6 +358,8 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   toldLast?: { token: string; cut?: string };
   /** Triggers it heard, still to start. */
   heard?: ScriptEvent<Game>[];
+  /** It ended the game, with `exit`: no script runs from here on. */
+  ended?: ScriptEnding;
 } & Part<Game, "state", None> &
   Partial<Part<Game, "waits", None>>;
 

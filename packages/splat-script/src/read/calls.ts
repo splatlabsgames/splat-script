@@ -290,6 +290,10 @@ export abstract class CallReader extends StatementReader {
                   isWordToken(token, word.parts[index + 1]),
                 ),
             );
+        if (own && this.inTwoLibraries(own.name, line)) {
+          failed = true;
+          return 0;
+        }
         if (own) {
           calls.push({
             type: "call",
@@ -645,6 +649,8 @@ export abstract class CallReader extends StatementReader {
         isWordToken(tokens[index], part),
       );
       if (!named) continue;
+      if (words === this.knownByLength && this.inTwoLibraries(word.name, line))
+        return null;
       const rest = tokens.slice(parts.length);
       const usage =
         word.params.length === 0

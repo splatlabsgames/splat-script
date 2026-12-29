@@ -28,7 +28,7 @@
  * read, with the game's own checks among them (see ReviewHook); and
  * red-lines.ts takes out the lines with red notes, so they never run.
  */
-import type { ParsedScript, ScriptOwnWord } from "./ast";
+import type { ParsedScript, ScriptLibrary, ScriptOwnWord } from "./ast";
 import {
   idProblems,
   propertyProblems,
@@ -44,6 +44,7 @@ import {
   wordLoops,
 } from "./check/steps";
 import { mathNotes, mathPlaced, misspeltVariables } from "./check/values";
+import { readScriptImports } from "./imports";
 import type { SplatScript } from "./language";
 import { commentStart } from "./lexer";
 import { isLearnLine } from "./lines";
@@ -197,12 +198,16 @@ export function parseScript(
       return {
         setup: [],
         rules: [],
-        problems: strictProblems.map((problem) => ({
-          ...problem,
-          ...(suggestions.has(problem.line)
-            ? { suggestion: suggestions.get(problem.line) }
-            : {}),
-        })),
+        problems: [
+          ...strictProblems.map((problem) => ({
+            ...problem,
+            ...(suggestions.has(problem.line)
+              ? { suggestion: suggestions.get(problem.line) }
+              : {}),
+          })),
+          // It won't run, and the game can't start either.
+          ...splat.stops(source, context.sources),
+        ],
         words: [],
         sharedWords: [],
       };
@@ -225,6 +230,98 @@ export function parseScript(
       sharedWords: [],
     };
   }
+}
+
+/** What a script's `import` lines bring in, and every problem with them. */
+type Imported = {
+  libraries: ScriptLibrary[];
+  problems: ScriptProblem[];
+};
+
+/**
+ * Reads the libraries a script imports, each as this owner's: once for all
+ * the scripts that import it, however they come to.
+ */
+function readLibraries(
+  splat: SplatScript,
+  source: string,
+  owner: ScriptOwner,
+  context: ScriptReadContext,
+): Imported {
+  const { imports, problems } = readScriptImports(
+    splat,
+    source,
+    context.sources,
+  );
+  const read = context.libraries ?? new Map<string, ParsedScript>();
+  const libraries: ScriptLibrary[] = [];
+  const lines = source.split("\n");
+  for (const { name, source: text, line } of imports) {
+    let parsed = read.get(name);
+    if (!parsed) {
+      parsed = parseScript(splat, text, owner, {
+        sources: context.sources,
+        libraries: read,
+        // A step in one can be any owner's who imports it.
+        scopes: { lends: true },
+      });
+      read.set(name, parsed);
+    }
+    libraries.push({
+      name,
+      words: parsed.words,
+      imports: parsed.imports ?? [],
+    });
+    const written = lines[line - 1] ?? "";
+    const warn = (code: string, data: Record<string, string | number>) =>
+      problems.push({
+        line,
+        start: written.length - written.trimStart().length,
+        end: written.trimEnd().length,
+        severity: "warning",
+        ...scriptSaid(splat, code, data),
+      });
+    const wrong = parsed.problems.find(({ severity }) => severity === "error");
+    if (wrong)
+      warn("import.has-errors", {
+        name,
+        line: wrong.line,
+        why: wrong.message,
+      });
+    if (parsed.rules.length || parsed.setup.length)
+      warn("import.only-functions", { name });
+  }
+  return { libraries, problems };
+}
+
+/** What each library's functions call by name: its own, or an import's. */
+function libraryScopes(libraries: readonly ScriptLibrary[]) {
+  const scopes = new Map<
+    ScriptOwnWord,
+    (name: string) => ScriptOwnWord | undefined
+  >();
+  // One can come by several ways: it is the same functions each time.
+  const done = new Set<ScriptLibrary["words"]>();
+  const add = ({ words, imports }: ScriptLibrary) => {
+    if (done.has(words)) return;
+    done.add(words);
+    const within = new Map(
+      [...importedWords(imports), ...words].map((word) => [word.name, word]),
+    );
+    for (const word of words) scopes.set(word, (name) => within.get(name));
+    imports.forEach(add);
+  };
+  libraries.forEach(add);
+  return scopes;
+}
+
+/** The functions a script can call from the libraries it imports. */
+function importedWords(libraries: readonly ScriptLibrary[]): ScriptOwnWord[] {
+  const found = new Map<string, ScriptOwnWord>();
+  for (const { words } of libraries)
+    for (const word of words)
+      if (!word.secret && !found.has(word.name)) found.set(word.name, word);
+  return [...found.values()];
 }
 
 /** The language's own checks, in the order they run. */
@@ -264,9 +361,24 @@ function readScript(
   // Its family's functions come between its own and the shared ones: its
   // own win over the family's, and the family's over the shared.
   const familyWords = scopes.family?.words ?? [];
+  // Those it imports win over the shared ones, and nothing else.
+  const { libraries, problems: importProblems } = readLibraries(
+    splat,
+    source,
+    owner,
+    context,
+  );
+  const nearer = [...familyWords, ...ownBefore];
+  const imported = importedWords(libraries).filter(
+    (word) => !nearer.some((near) => near.name === word.name),
+  );
+  const sharedLeft = sharedAll.filter(
+    (word) => !imported.some((other) => other.name === word.name),
+  );
   const outerWords = [
     ...familyWords,
-    ...sharedAll.filter(
+    ...imported,
+    ...sharedLeft.filter(
       (word) => !familyWords.some((family) => family.name === word.name),
     ),
   ];
@@ -287,10 +399,29 @@ function readScript(
     ids: context.ids,
     self: context.self,
     sharedWords: sharedAll.filter((word) => !word.secret),
-    sharedSecrets: sharedAll.filter(
+    sharedSecrets: [
+      ...sharedAll,
+      ...libraries.flatMap((library) => library.words),
+    ].filter(
       (word) =>
         word.secret && !familyWords.some((family) => family.name === word.name),
     ),
+    ...(imported.length
+      ? {
+          imported: new Map(
+            imported
+              .filter(({ name }) => !ownNames.some((own) => own.name === name))
+              .map(({ name }) => [
+                name,
+                libraries
+                  .filter(({ words }) =>
+                    words.some((word) => word.name === name && !word.secret),
+                  )
+                  .map((library) => library.name),
+              ]),
+          ),
+        }
+      : {}),
     familySecrets: familyWords.filter((word) => word.secret),
     // The two run as one script, so this one can't make a function the
     // one before it has.
@@ -313,7 +444,12 @@ function readScript(
   const familyNames = (scopes.family?.variables ?? []).map(
     (variable) => variable.name,
   );
-  const loops = wordLoops(splat, words, outerWords);
+  // (A library's functions never call this script's.)
+  const loops = wordLoops(
+    splat,
+    words,
+    outerWords.filter((word) => !imported.includes(word)),
+  );
   const review: ScriptReview = {
     splat,
     owner,
@@ -364,6 +500,7 @@ function readScript(
         owner,
         lexed.lines,
         scopes.lends === true,
+        libraryScopes(libraries),
       ),
     ids: () =>
       context.ids
@@ -386,7 +523,7 @@ function readScript(
     types: () =>
       scriptTypeProblems(
         splat,
-        { setup, rules, words, sharedWords: sharedAll },
+        { setup, rules, words, sharedWords: [...sharedLeft, ...imported] },
         lexed.lines,
         owner,
         {
@@ -403,6 +540,7 @@ function readScript(
       .filter((hook) => hook.before === before)
       .flatMap((hook) => hook.check(review));
   const found: ScriptProblem[] = [
+    ...importProblems,
     ...CHECK_ORDER.flatMap((name) => [...hooked(name), ...checks[name]()]),
     ...hooked(undefined),
   ];
@@ -430,5 +568,6 @@ function readScript(
         body: red.lines.has(word.line) ? [] : withoutRedLines(word.body, red),
       })),
     sharedWords: sharedAll,
+    ...(libraries.length ? { imports: libraries } : {}),
   };
 }

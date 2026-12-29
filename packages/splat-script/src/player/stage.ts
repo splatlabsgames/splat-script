@@ -7,12 +7,14 @@
  * A game that keeps its scripts' states itself steps them one by one with
  * ScriptPlayer.step instead.
  */
+import type { ScriptEnding } from "../exits";
 import { scriptIdKey } from "../ids";
+import type { ScriptProblem } from "../problems";
 import type { ScriptPointer } from "../values";
 import { type ScriptOwner, scriptOwnerThing } from "../words";
 import type { ScriptPlayer } from "./player";
 import type { ScriptProgram, ScriptProgramWith } from "./program";
-import { scriptAllToldStatus } from "./run";
+import { scriptAllToldStatus, scriptIsIdle } from "./run";
 import {
   newScriptVariables,
   scriptHearing,
@@ -93,6 +95,18 @@ export type ScriptStageSees<Game extends ScriptGame = ScriptGame> =
 export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
   /** The tick the next `step` is, from 0. */
   readonly tick: number;
+  /**
+   * How a script ended the game, with `exit`: `step` gives no script a
+   * turn from then on. Undefined while it goes on.
+   */
+  readonly ended: ScriptEnding | undefined;
+  /**
+   * Nothing is under way, and no timer is still to come: nothing more
+   * happens unless your game does something, like starting a rule for an
+   * event. False before the first `step`. A game with no events of its own
+   * is over then.
+   */
+  readonly idle: boolean;
   /** The shared @variables now, by name without the "@". */
   readonly variables: Readonly<ScriptVariables<Game>>;
   /** Gives a shared @variable a value, for every script to read. */
@@ -108,7 +122,8 @@ export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
   /**
    * Puts a script on the stage, last in the order. For an ID that is there
    * already its script is changed, in its place, and starts afresh if it
-   * says something else.
+   * says something else. Throws a ScriptStopsGameError, and changes
+   * nothing, when its script stops the game.
    */
   add(member: ScriptCastMember<Game>): void;
   /** Takes a script off the stage, and forgets it. */
@@ -116,6 +131,33 @@ export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
   /** All there is to keep, for `saved`. */
   save(): ScriptStageSave<Game>;
 };
+
+/** A script of the game's that stops it all, and why. */
+export type ScriptStopping = {
+  /** Whose script it is, by ID. */
+  id: string;
+  problems: readonly ScriptProblem[];
+};
+
+/**
+ * The game can't start: a script has a problem that stops it all, like an
+ * import that isn't there. Its `scripts` say which, and what is wrong.
+ */
+export class ScriptStopsGameError extends Error {
+  constructor(readonly scripts: readonly ScriptStopping[]) {
+    super(
+      "This game can't start:\n" +
+        scripts
+          .flatMap(({ id, problems }) =>
+            problems.map(
+              ({ line, message }) => `- {${id}}, line ${line}: ${message}`,
+            ),
+          )
+          .join("\n"),
+    );
+    this.name = "ScriptStopsGameError";
+  }
+}
 
 const TICKS_PER_SECOND = 20;
 
@@ -140,6 +182,7 @@ export function createScriptStage(
   let variables: ScriptVariables =
     saved?.variables ?? newScriptVariables(random);
   let tick = saved?.tick ?? 0;
+  let idle = false;
   const before = new Map(
     Object.entries(saved?.states ?? {}).map(([id, state]) => [
       scriptIdKey(id),
@@ -147,6 +190,14 @@ export function createScriptStage(
     ]),
   );
 
+  /** Throws when some of a cast's scripts stop the game, naming them all. */
+  const checked = (members: readonly ScriptCastMember[]) => {
+    const stopping = members.flatMap(({ id, source, owner, given }) => {
+      const { stops } = player.program(source, owner, given);
+      return stops ? [{ id, problems: stops }] : [];
+    });
+    if (stopping.length) throw new ScriptStopsGameError(stopping);
+  };
   const add = (member: ScriptCastMember) => {
     const { id, owner } = member;
     const key = scriptIdKey(id);
@@ -162,6 +213,7 @@ export function createScriptStage(
     });
     before.delete(key);
   };
+  checked(cast);
   for (const member of cast) {
     if (on.has(scriptIdKey(member.id)))
       throw new Error(`Two scripts on the stage are {${member.id}}.`);
@@ -219,19 +271,40 @@ export function createScriptStage(
         one.state;
   };
 
+  /** What a script ended the game with, if one has. */
+  const ended = () => {
+    for (const { state } of on.values()) if (state?.ended) return state.ended;
+    return undefined;
+  };
+
   return {
     get tick() {
       return tick;
+    },
+    get ended() {
+      return ended();
+    },
+    get idle() {
+      return idle;
     },
     get variables() {
       return variables;
     },
     setVariable(name, value) {
       variables = { ...variables, [name]: value };
+      idle = false;
     },
     step(...[world]: [world?: (id: string) => object]) {
       const turns: ScriptStageTurn[] = [];
+      // Its clock goes on, for a game that waits for a tick to come.
+      if (ended()) {
+        tick += 1;
+        return turns;
+      }
       const others: ScriptCoreEffect[] = [];
+      const variablesBefore = variables;
+      /** A script's own @variables did. */
+      let changed = false;
       const outside = parts.cast;
       parts.cast = lookup;
       try {
@@ -252,23 +325,38 @@ export function createScriptStage(
             const written = takeScriptWrites(state, variables);
             variables = written.variables;
             const done = takeScriptEffects(written.state);
+            if (done.state.mine !== one.state?.mine) changed = true;
             one.state = done.state;
             const effects: ScriptStageTurn["effects"] = [];
             for (const effect of done.effects)
               if (isForOthers(effect)) others.push(effect);
               else effects.push(effect);
             turns.push({ id, state: done.state, effects, notes });
+            // `exit`: no other script has another turn.
+            if (done.state.ended) break;
           }
         });
       } finally {
         parts.cast = outside;
       }
       for (const effect of others) handOn(effect);
+      // A @variable that changed may start a "when @count == 3" next.
+      idle =
+        others.length === 0 &&
+        variables === variablesBefore &&
+        !changed &&
+        [...on.values()].every(
+          ({ program, state }) => state && scriptIsIdle(program, state),
+        );
       tick += 1;
       return turns;
     },
     state: (id) => on.get(scriptIdKey(id))?.state,
-    add,
+    add(member) {
+      checked([member]);
+      add(member);
+      idle = false;
+    },
     remove(id) {
       on.delete(scriptIdKey(id));
     },

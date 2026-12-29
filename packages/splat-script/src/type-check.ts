@@ -386,7 +386,7 @@ function walkScript(
   for (const word of parsed.words)
     walkStatements(
       word.body,
-      new Set([...own, ...word.params]),
+      new Set([...own, ...word.params, ...(word.locals ?? [])]),
       visitWithResults,
     );
 }
@@ -407,7 +407,8 @@ function functionGives(
   for (const word of [...(parsed.sharedWords ?? []), ...parsed.words]) {
     let type: ScriptSetType | undefined;
     let mixed = false;
-    walkStatements(word.body, new Set(word.params), (statement, locals) => {
+    const own = new Set([...word.params, ...(word.locals ?? [])]);
+    walkStatements(word.body, own, (statement, locals) => {
       if (statement.type !== "return") return;
       const one = valueType(statement.value, read, locals);
       if (one === undefined) return;

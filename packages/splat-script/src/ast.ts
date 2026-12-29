@@ -218,6 +218,8 @@ export type ScriptOwnWord = {
   name: string;
   /** Its @values' names, without the "@", in order. */
   params: string[];
+  /** The @variables its "local" lines make, which are its own too. */
+  locals?: string[];
   body: ScriptStatement[];
   line: number;
   /** Its name as the "learn" line writes it ("greet"). */
@@ -236,7 +238,7 @@ export type ScriptLearned = {
 };
 
 /** The most your own words can call each other, one inside another. */
-export const SCRIPT_WORD_DEPTH = 4;
+export const SCRIPT_WORD_DEPTH = 16;
 
 export type ScriptRule = {
   event: ScriptCall;
@@ -260,4 +262,16 @@ export type ParsedScript = {
    * ScriptScopes), secret ones too.
    */
   sharedWords: ScriptOwnWord[];
+  /** The libraries it imports, in order. Absent: none. */
+  imports?: readonly ScriptLibrary[];
+};
+
+/** A script another one imports: the functions it makes, and may use. */
+export type ScriptLibrary = {
+  /** Its name, as an "import" line writes it. */
+  name: string;
+  /** Its functions, secret ones too. */
+  words: readonly ScriptOwnWord[];
+  /** What it imports itself, for its own functions only. */
+  imports: readonly ScriptLibrary[];
 };

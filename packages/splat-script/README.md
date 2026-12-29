@@ -196,6 +196,40 @@ Everything else is a function that takes the instance first, like
 `blockSegments(robots, line)` and `scriptVariables(robots, source)`. The
 TypeScript types say what each one is for.
 
+## Imports, and errors that stop the game
+
+`import "treasure"` lets a script use the functions of another script, a library.
+It is off until you turn it on. Then you say what text each name stands for, such
+as a file's.
+
+```ts
+const importing = createSplatScript(ROBOTS, { features: ["import"] });
+const libraries = new Map([
+  ["manners", 'learn to be polite\n  log "Excuse me!"\nend'],
+]);
+const sources = (name: string) => libraries.get(name);
+
+const greeter = 'import "manners"\n\nwhen I power on\n  be polite\nend';
+importing.parse(greeter, { owner: roller, sources }).problems; // []
+```
+
+Most errors leave out one line. One with `stops: "game"`, such as an import that
+isn't found or is turned off, means the game must not start. Look for them in
+every script first:
+
+```ts
+robots.stops(greeter)[0]?.message; // "This game has import turned off."
+importing.stops(greeter, sources); // []
+```
+
+The player's [stage](#run-scripts-in-your-game) does it for you: it throws a
+`ScriptStopsGameError`, which has the scripts and their problems. For a game with
+imports, give `createScriptPlayer` the same `sources`.
+
+`exit "Goodbye!"` is off until you turn it on too, with `features: ["exit"]`. It
+ends the whole game from a script, so give `createScriptPlayer` an `exit`, which is
+handed the words and a code: 0 when all went well.
+
 ## Run scripts in your game
 
 The player is a second entry of this package. It does all that is the
@@ -504,7 +538,7 @@ pattern with no words. It throws with every problem it found, in one go.
 | `checks`        | What an `if` can ask in the game's words: `if I am docked`.         |
 | `thingKinds`    | The kinds of thing an ID can name.                                  |
 | `triggerValues` | What a rule's trigger brings with it.                               |
-| `limits`        | How long a script can be.                                           |
+| `limits`        | How long a script can be, and how big one variable's value.         |
 | `messages`      | The game's own messages, and other words for the language's.        |
 | `colors`        | Words the colors can't work out from the rest.                      |
 | `hooks`         | The game's own code, for rules that data can't say.                 |

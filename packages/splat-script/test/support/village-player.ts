@@ -5,10 +5,16 @@
  */
 import {
   createSplatScript,
+  SCRIPT_FEATURES,
   scriptIdKey,
   type ScriptPointer,
+  type SplatScript,
 } from "../../src/index";
-import { createScriptPlayer, type ScriptTurn } from "../../src/player/index";
+import {
+  createScriptPlayer,
+  type ScriptPlayerOptions,
+  type ScriptTurn,
+} from "../../src/player/index";
 import { SPEC_GAME, SPEC_OWNERS, type SpecOwner } from "../fixtures/spec-game";
 
 /** What a script in the village can see. */
@@ -39,7 +45,7 @@ const DOOR: ScriptPointer = {
 
 export const village = createSplatScript(SPEC_GAME);
 
-export const villagePlayer = createScriptPlayer<Village>(village, {
+const VILLAGE: ScriptPlayerOptions<Village> = {
   starts(turn) {
     if (!turn.fresh) return;
     turn.fire("when_start");
@@ -83,9 +89,25 @@ export const villagePlayer = createScriptPlayer<Village>(village, {
     find: (_turn, ref) =>
       scriptIdKey(ref) === scriptIdKey(DOOR.ref) ? DOOR : undefined,
   },
-});
+};
 
-const QUIET: VillageWorld = {
+export const villagePlayer = createScriptPlayer<Village>(village, VILLAGE);
+
+/** The same village with every feature on, whose scripts can import these. */
+function wholePlayer(libraries: ReadonlyMap<string, string>) {
+  const whole: SplatScript = createSplatScript(SPEC_GAME, {
+    features: SCRIPT_FEATURES,
+  });
+  return createScriptPlayer<Village>(whole, {
+    ...VILLAGE,
+    exit() {
+      // The stage stops by itself.
+    },
+    sources: (name) => libraries.get(name),
+  });
+}
+
+export const QUIET: VillageWorld = {
   health: 100,
   heroNear: false,
   heroTalks: false,
@@ -107,13 +129,16 @@ export function villageCast(scripts: readonly VillageScript[]) {
 export function playVillage(
   scripts: readonly VillageScript[],
   seconds: number,
+  /** The scripts they can import, by name. Absent: every feature is off. */
+  libraries?: ReadonlyMap<string, string>,
 ): { seconds: number; who: string; text: string }[] {
+  const player = libraries ? wholePlayer(libraries) : villagePlayer;
   const lines: { seconds: number; who: string; text: string }[] = [];
-  const stop = villagePlayer.log.listen(({ who, text, seconds }) =>
+  const stop = player.log.listen(({ who, text, seconds }) =>
     lines.push({ who: who.replace(/[{}]/g, ""), text, seconds }),
   );
   try {
-    const stage = villagePlayer.stage(villageCast(scripts), {
+    const stage = player.stage(villageCast(scripts), {
       random: () => 0.5,
     });
     while (stage.tick < seconds * 20) stage.step(() => QUIET);

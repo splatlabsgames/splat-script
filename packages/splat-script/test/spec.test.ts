@@ -24,16 +24,21 @@ import {
 const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
 
 const pages = specPages(SPEC);
-const splat = createSplatScript(SPEC_GAME);
+const splat = createSplatScript(SPEC_GAME, { features: ["import", "exit"] });
 const scripts = [...pages].flatMap(([file, page]) => specScripts(file, page));
 
 /** The notes on a script, as a page writes them. */
-function notes(source: string, owner: SpecOwner): string[] {
+function notes(
+  source: string,
+  owner: SpecOwner,
+  libraries: ReadonlyMap<string, string> = new Map(),
+): string[] {
   return splat
     .parseStrict(source, {
       owner: SPEC_OWNERS[owner],
       ids: SPEC_IDS,
       variableTypes: [],
+      sources: (name) => libraries.get(name),
     })
     .problems.map(
       ({ severity, code, line }) => `${severity} ${code} on ${line}`,
@@ -45,11 +50,13 @@ test("the specification has its pages, and scripts on them", () => {
   assert.ok(scripts.length > 40);
 });
 
-for (const { at, owner, scripts: cast, problems } of scripts)
+for (const { at, owner, scripts: cast, libraries, problems } of scripts)
   test(`${at} reads as the page says`, () => {
     assert.ok(Object.hasOwn(SPEC_OWNERS, owner), `${owner} owns scripts`);
     assert.deepEqual(
-      cast.flatMap(({ source }) => notes(source, owner as SpecOwner)),
+      cast.flatMap(({ source }) =>
+        notes(source, owner as SpecOwner, libraries),
+      ),
       problems,
     );
   });

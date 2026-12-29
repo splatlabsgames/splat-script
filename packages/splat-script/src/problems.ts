@@ -51,6 +51,12 @@ export type ScriptProblem = {
   message: string;
   /** What the line could say instead, for a one-click fix. */
   suggestion?: string;
+  /**
+   * An error that stops the whole game: none of its scripts may run, as
+   * they may need what is missing (an import that can't be loaded, a part of
+   * the language the game has turned off).
+   */
+  stops?: "game";
 };
 
 /**

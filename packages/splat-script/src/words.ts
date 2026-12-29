@@ -58,14 +58,15 @@ export const SCRIPT_CORE_ARG_LIMITS: Record<
   // A choice is one of its word's choices; it has no number.
   choice: { min: 0, max: 0 },
   variable: { min: 0, max: 0 },
-  // A number a variable holds.
-  value: { min: -9999, max: 9999 },
+  // A number a variable holds: with the 6 decimal places one keeps, the most
+  // that JavaScript still holds exactly.
+  value: { min: -999_999_999, max: 999_999_999 },
   // How many answers a question offers.
   answers: { min: 2, max: 6 },
   count: { min: 1, max: 99 },
   id: { min: 0, max: 0 },
   // The ends of a random number's range, like a number a variable holds.
-  range: { min: -9999, max: 9999 },
+  range: { min: -999_999_999, max: 999_999_999 },
 };
 
 /**
@@ -349,7 +350,7 @@ export function scriptOwnerThing(
 }
 
 /** The most letters a variable holds. */
-export const SCRIPT_VALUE_MAX_LETTERS = 60;
+export const SCRIPT_VALUE_MAX_LETTERS = 1000;
 /** The most letters one answer to pick from can have. */
 export const SCRIPT_ANSWER_MAX_LETTERS = 30;
 

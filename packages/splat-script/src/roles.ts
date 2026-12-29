@@ -582,6 +582,9 @@ function lineRoles(
   // "log" in front: a step of its own.
   if (read.logged && read.loggedAt !== undefined)
     fill(read.loggedAt, read.loggedAt + 3, "step");
+  // "local" in front: its function's, like "secret".
+  if (read.localAt !== undefined)
+    fill(read.localAt, read.localAt + "local".length, "learn");
   const tokens = read.tokens;
 
   /** A value token's own role; undefined for a word. */
@@ -751,6 +754,11 @@ function lineRoles(
             : "block";
     fill(first.start, first.end, role);
     return finish(t, line, roles, role);
+  }
+  if (firstWord === "import" && tokens[1]?.type === "text") {
+    fill(first.start, first.end, "learn");
+    tokens.slice(1).forEach(value);
+    return finish(t, line, roles, "learn");
   }
   if (firstWord === "learn" || firstWord === "secret") {
     let index = 0;

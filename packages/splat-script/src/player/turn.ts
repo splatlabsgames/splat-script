@@ -125,6 +125,8 @@ export type PlayerParts = {
   readonly eachKeys: ReadonlySet<string>;
   readonly modes: ReadonlySet<string>;
   readonly numberLimits: ScriptArgLimits;
+  /** The most letters one @variable's value has, written as JSON. */
+  readonly valueMost: number;
   readonly triggerInWords: RegExp;
   /** The things only the game's events bring: `trigger power-up`. */
   readonly brought: ReadonlySet<string>;
@@ -163,6 +165,7 @@ export function vocabularyParts(splat: SplatScript) {
       scriptWordOf(splat, "set_variable"),
       "value",
     ),
+    valueMost: splat.limits.value,
     // "trigger @count", "trigger 2nd value", "trigger name", "trigger
     // power-up" in words in quotes.
     triggerInWords: new RegExp(
@@ -210,6 +213,34 @@ export const EACH_MEMBERS = " members";
 
 export function isCountFrame(frame: ScriptFrame | undefined): boolean {
   return frame?.some(([name]) => name === COUNT_BY) === true;
+}
+
+/**
+ * A `local @line`'s entry in its function's frame, under a name no
+ * @variable can have: only the function it's in finds it there, not the
+ * ones it calls, which see its @values.
+ */
+const localName = (name: string) => ` local ${name}`;
+
+/**
+ * Where a function's name is kept: the innermost frame that has it, and
+ * the name of its entry there. Undefined when no function has it.
+ */
+function framePlace(
+  frames: readonly ScriptFrame[],
+  name: string,
+): { at: number; entry: string } | undefined {
+  const local = localName(name);
+  /** Still in the function running, or a repeat in it. */
+  let inside = true;
+  for (let at = frames.length - 1; at >= 0; at -= 1) {
+    const frame = frames[at]!;
+    if (inside && frame.some((entry) => entry[0] === local))
+      return { at, entry: local };
+    if (frame.some((entry) => entry[0] === name)) return { at, entry: name };
+    if (!isCountFrame(frame)) inside = false;
+  }
+  return undefined;
 }
 
 export function countPart(frame: ScriptFrame, part: string): number {
@@ -315,12 +346,13 @@ export class Turn {
     return this.parts.log.on();
   }
 
-  report(text: string): void {
+  report(text: string, said = false): void {
     if (!this.parts.log.on()) return;
     this.parts.log.write({
       who: this.world.who ?? "Script",
       text,
       seconds: this.tick / this.world.ticksPerSecond,
+      ...(said ? { said } : {}),
     });
   }
 
@@ -612,10 +644,9 @@ export class Turn {
     }
     // A function's own @values first, the innermost one's on top.
     const frames = this.state.locals ?? [];
-    for (let at = frames.length - 1; at >= 0; at -= 1) {
-      const own = frames[at]!.find((entry) => entry[0] === name);
-      if (own) return own[1];
-    }
+    const place = framePlace(frames, name);
+    if (place)
+      return frames[place.at]!.find((entry) => entry[0] === place.entry)![1];
     const { mine } = this.state;
     if (mine && Object.hasOwn(mine, name)) return mine[name]!;
     return this.sharedVariable(name);
@@ -671,7 +702,45 @@ export class Turn {
       : (storedVariable(this.world.variables, name) ?? NOTHING);
   }
 
+  /**
+   * A value to put in a @variable whole: made to fit (`kept`), and a list
+   * too big for one cut to the values there is room for.
+   */
+  assigned(name: string, given: ScriptValue): ScriptValue {
+    const value = this.kept(given);
+    if (!isScriptList(value)) return value;
+    // "[" and "]", less the comma the last value goes without.
+    let letters = 1;
+    const room = value.findIndex(
+      (one) =>
+        (letters += JSON.stringify(one).length + 1) > this.parts.valueMost,
+    );
+    if (room < 0) return value;
+    if (this.logging)
+      this.report(
+        `A list of ${value.length} is too much for ${this.shown(name)}, so it has the first ${room}`,
+      );
+    return value.slice(0, room);
+  }
+
+  /**
+   * Whether a @variable has room for a value. One that is too big is left
+   * out, and the log says so: cut short, it could be wrong without a sign.
+   */
+  fits(name: string, value: ScriptValue): boolean {
+    if (typeof value !== "string" && !isScriptList(value)) return true;
+    const letters = JSON.stringify(value).length;
+    const most = this.parts.valueMost;
+    if (letters <= most) return true;
+    if (this.logging)
+      this.report(
+        `That's too much for ${this.shown(name)}: ${letters} letters, and a variable holds ${most}. It wasn't changed`,
+      );
+    return false;
+  }
+
   setVariable(name: string, value: ScriptValue): void {
+    if (!this.fits(name, value)) return;
     const property = readPropertyVariable(name);
     if (property) {
       this.parts.properties[property.property]?.set?.(
@@ -708,17 +777,17 @@ export class Turn {
     }
     // A function's own @value changes only while the function runs.
     const frames = this.state.locals ?? [];
-    for (let at = frames.length - 1; at >= 0; at -= 1)
-      if (frames[at]!.some((entry) => entry[0] === name)) {
-        this.state.locals = frames.map((frame, index) =>
-          index === at
-            ? frame.map((entry): [string, ScriptValue] =>
-                entry[0] === name ? [name, value] : entry,
-              )
-            : frame,
-        );
-        return;
-      }
+    const place = framePlace(frames, name);
+    if (place) {
+      this.state.locals = frames.map((frame, index) =>
+        index === place.at
+          ? frame.map((entry): [string, ScriptValue] =>
+              entry[0] === place.entry ? [place.entry, value] : entry,
+            )
+          : frame,
+      );
+      return;
+    }
     // The script's own, when it has one by that name.
     const { mine } = this.state;
     if (mine && Object.hasOwn(mine, name)) {
@@ -726,6 +795,24 @@ export class Turn {
       return;
     }
     this.setSharedVariable(name, value);
+  }
+
+  /**
+   * `local @line = …`, before the line sets it: @line is the running
+   * function's own from here on. It begins as what @line is now, for a
+   * line that reads it too ("local @line = @line + 1").
+   */
+  makeLocal(name: string): void {
+    const frames = this.state.locals ?? [];
+    let at = frames.length - 1;
+    while (at >= 0 && isCountFrame(frames[at])) at -= 1;
+    if (at < 0) return;
+    const entry = localName(name);
+    if (frames[at]!.some((each) => each[0] === entry)) return;
+    const now = this.variable(name);
+    this.state.locals = frames.map((frame, index) =>
+      index === at ? [...frame, [entry, now]] : frame,
+    );
   }
 
   setSharedVariable(name: string, value: ScriptValue): void {

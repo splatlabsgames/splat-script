@@ -8,10 +8,20 @@ import type { ParsedScript } from "./ast";
 import { blocksToScript, scriptToBlocks, type ScriptBlocks } from "./blocks";
 import { SCRIPT_CORE_WORD_LIST } from "./core-words";
 import { formatScript } from "./format";
+import {
+  readScriptImports,
+  SCRIPT_FEATURES,
+  type ScriptFeature,
+  type ScriptSources,
+} from "./imports";
 import { lexScript, type ScriptLexed } from "./lexer";
 import { SCRIPT_MESSAGES } from "./messages";
 import { parseScript } from "./parse";
-import { fillScriptMessage, type ScriptProblemData } from "./problems";
+import {
+  fillScriptMessage,
+  type ScriptProblem,
+  type ScriptProblemData,
+} from "./problems";
 import type { ScriptReadContext } from "./reading";
 import { scriptRoles, type ScriptPartRole } from "./roles";
 import {
@@ -32,6 +42,8 @@ export type SplatScript<V extends Vocabulary = Vocabulary> = {
   readonly syntaxVersion: typeof SCRIPT_SYNTAX_VERSION;
   /** How long a script can be. */
   readonly limits: ScriptLimits;
+  /** The parts of the language that are turned on (ScriptLanguageOptions). */
+  readonly features: ReadonlySet<ScriptFeature>;
   /**
    * Every word a script can say, in the order a line is tried against
    * them: the language's own that the vocabulary doesn't place, then the
@@ -59,6 +71,13 @@ export type SplatScript<V extends Vocabulary = Vocabulary> = {
     source: string,
     reading: { owner: ScriptOwner } & ScriptReadContext,
   ): ParsedScript;
+  /**
+   * The problems in a script that stop the whole game: an import that can't
+   * be loaded, or a feature that is off. Look through every script of a
+   * game before it starts, and don't start it when any has one. (A player's
+   * stage does so by itself.) They don't depend on whose script it is.
+   */
+  stops(source: string, sources?: ScriptSources): ScriptProblem[];
   /** A script laid out the standard way: indents, blank lines, long lines wrapped. */
   format(source: string, owner: ScriptOwner): string;
   /**
@@ -81,14 +100,29 @@ export type SplatScript<V extends Vocabulary = Vocabulary> = {
   kept<T>(key: string, make: () => T): T;
 };
 
+export type ScriptLanguageOptions = {
+  /**
+   * The parts of the language that reach outside a script, to turn on
+   * (SCRIPT_FEATURES). A script that uses one that is off has an error that
+   * stops the game. Absent: all are off.
+   */
+  features?: readonly ScriptFeature[];
+};
+
 /**
  * Splat Script with a game's vocabulary. Throws when the vocabulary has a
  * problem, saying each one (see defineVocabulary).
  */
 export function createSplatScript<const V extends Vocabulary>(
   vocabulary: V,
+  { features = [] }: ScriptLanguageOptions = {},
 ): SplatScript<V> {
   defineVocabulary(vocabulary);
+  for (const feature of features)
+    if (!SCRIPT_FEATURES.includes(feature))
+      throw new Error(
+        `Splat Script has no feature called "${feature}". It has: ${SCRIPT_FEATURES.join(", ")}.`,
+      );
   const messages: Readonly<Record<string, string>> = {
     ...SCRIPT_MESSAGES,
     ...vocabulary.messages,
@@ -99,10 +133,11 @@ export function createSplatScript<const V extends Vocabulary>(
     vocabulary,
     syntaxVersion: SCRIPT_SYNTAX_VERSION,
     limits: { ...SCRIPT_DEFAULT_LIMITS, ...vocabulary.limits },
+    features: new Set(features),
     words: [
       ...SCRIPT_CORE_WORD_LIST.filter((word) => !placed.has(word.id)),
       ...(vocabulary.words ?? []),
-    ],
+    ].filter((word) => word.id !== "exit" || features.includes("exit")),
     message(code, data) {
       const words = messages[code];
       if (words === undefined)
@@ -114,6 +149,10 @@ export function createSplatScript<const V extends Vocabulary>(
       parseScript(splat, source, owner, context),
     parseStrict: (source, { owner, ...context }) =>
       parseScript(splat, source, owner, context),
+    stops: (source, sources) =>
+      readScriptImports(splat, source, sources).problems.filter(
+        (problem) => problem.stops,
+      ),
     format: (source, owner) => formatScript(splat, source, owner),
     roles: (source, callable) => scriptRoles(splat, source, callable),
     blocks: {

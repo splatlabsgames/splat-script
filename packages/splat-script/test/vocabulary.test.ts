@@ -124,9 +124,11 @@ test("limits are the vocabulary's, or the usual ones", () => {
   assert.deepEqual(createSplatScript({ name: "plain" }).limits, {
     lines: 500,
     characters: 20_000,
+    value: 100_000,
   });
   assert.deepEqual(createSplatScript(ROBOT_VOCABULARY).limits, {
     lines: 40,
     characters: 20_000,
+    value: 100_000,
   });
 });

@@ -5,6 +5,7 @@
  * isn't exported from this one is private, and can change at any time.
  */
 export { createScriptPlayer } from "./player";
+export { ScriptStopsGameError } from "./stage";
 export type { ScriptPlayer } from "./player";
 export type {
   ScriptCastMember,
@@ -13,6 +14,7 @@ export type {
   ScriptStageSave,
   ScriptStageSees,
   ScriptStageTurn,
+  ScriptStopping,
 } from "./stage";
 export {
   ScriptStateUpgradeError,

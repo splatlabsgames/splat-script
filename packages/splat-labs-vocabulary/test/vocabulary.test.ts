@@ -64,7 +64,11 @@ test("all of the Splat Labs vocabulary but its hooks is plain data", () => {
 
 test("Splat Script can be made with it", () => {
   assert.equal(splat.vocabulary, SPLAT_LABS);
-  assert.deepEqual(splat.limits, { lines: 500, characters: 20_000 });
+  assert.deepEqual(splat.limits, {
+    lines: 500,
+    characters: 20_000,
+    value: 40_000,
+  });
   // Every one of the language's own words is placed among the games'.
   assert.deepEqual(splat.words, SCRIPT_READ_WORDS);
 });

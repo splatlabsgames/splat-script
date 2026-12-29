@@ -8,6 +8,8 @@
  * here) says where it goes in its word list, who can say it, and how its
  * help reads. One a game leaves out is everyone's, and comes first.
  */
+import { SCRIPT_EXIT_CODES } from "./exits";
+import { SCRIPT_LIST_MOST } from "./values";
 import type { WordDef } from "./words";
 
 export type ScriptCoreWordId =
@@ -29,11 +31,12 @@ export type ScriptCoreWordId =
   | "set_random"
   | "goes_up_by"
   | "goes_down_by"
-  | "give_back";
+  | "give_back"
+  | "exit";
 
-export const SCRIPT_CORE_WORDS: Readonly<
-  Record<ScriptCoreWordId, WordDef<ScriptCoreWordId>>
-> = {
+export const SCRIPT_CORE_WORDS: {
+  readonly [Id in ScriptCoreWordId]: WordDef<Id>;
+} = {
   heard: {
     id: "heard",
     kind: "event",
@@ -152,7 +155,7 @@ export const SCRIPT_CORE_WORDS: Readonly<
     patterns: ["set item {count} of {variable} to {value}"],
     example: 'set item 2 of @months to "Feb"',
     help: "Change the value at one place in a list, counting from 1.",
-    limits: { count: { min: 1, max: 200 } },
+    limits: { count: { min: 1, max: SCRIPT_LIST_MOST } },
   },
   set_whether: {
     id: "set_whether",
@@ -199,6 +202,15 @@ export const SCRIPT_CORE_WORDS: Readonly<
     patterns: ["give back {value}", "gives back {value}"],
     example: "give back @a + @b",
     help: "In a function: hand a value to the line that ran it, and leave the function.",
+  },
+  // Only where the game turned the feature on (createSplatScript).
+  exit: {
+    id: "exit",
+    kind: "step",
+    patterns: ["exit", "exit {text}", "exit {text} , {count}", "exit {count}"],
+    example: 'exit "Goodbye!"',
+    help: "End the game at once. A number after the words, like exit “It broke”, 1, says how it went: 0 is well.",
+    limits: { text: { min: 1, max: 1000 }, count: SCRIPT_EXIT_CODES },
   },
 };
 

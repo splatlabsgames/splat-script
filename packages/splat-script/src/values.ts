@@ -58,7 +58,7 @@ export type ScriptList<Kind extends string = string> =
   readonly ScriptListItem<Kind>[];
 
 /** The most values a list holds. */
-export const SCRIPT_LIST_MOST = 200;
+export const SCRIPT_LIST_MOST = 1000;
 
 /** The things in a list, leaving out any words or numbers. */
 export function scriptListThings<Kind extends string>(

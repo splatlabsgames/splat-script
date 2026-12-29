@@ -3433,7 +3433,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     ...SCRIPT_CORE_WORDS.add_to_list,
     example: 'add "May" to @months',
     characters: EVERYONE,
-    help: "Put a value on the end of a list. A @variable holding nothing becomes a list. A list holds up to 200 values.",
+    help: "Put a value on the end of a list. A @variable holding nothing becomes a list. A list holds up to 1000 values.",
   },
   {
     ...SCRIPT_CORE_WORDS.remove_from_list,

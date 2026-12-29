@@ -99,6 +99,11 @@ export function callerProblems(
   lines: readonly string[],
   /** The script's functions are every script's to call. */
   lends: boolean,
+  /** What a library's function calls by each name: never this script's. */
+  inLibrary: ReadonlyMap<
+    ScriptOwnWord,
+    (name: string) => ScriptOwnWord | undefined
+  > = new Map(),
 ): ScriptProblem[] {
   const own = new Map(words.map((word) => [word.name, word]));
   const outer = new Map(outerWords.map((word) => [word.name, word]));
@@ -107,16 +112,19 @@ export function callerProblems(
   /** The steps a function runs, through the functions it calls. */
   const stepsOf = (
     word: ScriptOwnWord,
-    seen = new Set<string>(),
+    seen = new Set<ScriptOwnWord>(),
   ): ScriptCommand[] => {
-    if (seen.has(word.name)) return [];
-    seen.add(word.name);
+    if (seen.has(word)) return [];
+    seen.add(word);
+    const find =
+      inLibrary.get(word) ??
+      ((name: string) => own.get(name) ?? outer.get(name));
     const steps: ScriptCommand[] = [];
     const walk = (body: readonly ScriptStatement[]) => {
       for (const statement of body)
         if (statement.type === "command") steps.push(statement);
         else if (statement.type === "call") {
-          const called = own.get(statement.name) ?? outer.get(statement.name);
+          const called = find(statement.name);
           if (called) steps.push(...stepsOf(called, seen));
         } else if (statement.type === "repeat")
           walk([...(statement.until?.calls ?? []), ...statement.body]);

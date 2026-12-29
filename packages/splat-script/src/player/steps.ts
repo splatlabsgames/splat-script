@@ -131,8 +131,11 @@ function setOwnVariable(turn: Turn, args: ScriptArgs, secret: boolean): void {
   if (!name || name.startsWith(SHARED_VARIABLE) || readTheirVariable(name))
     return;
   const { state } = turn;
-  const value = turn.value(args.value);
-  state.mine = { ...state.mine, [name]: turn.kept(value) };
+  const value = turn.assigned(name, turn.value(args.value));
+  state.mine = {
+    ...state.mine,
+    [name]: turn.fits(name, value) ? value : (state.mine?.[name] ?? NOTHING),
+  };
   // Secret or not, as its latest "my" line says.
   const secrets = (state.secret ?? []).filter((other) => other !== name);
   if (secret) secrets.push(name);
@@ -145,8 +148,9 @@ function startVariable(turn: Turn, args: ScriptArgs): void {
   const name = args.variable.startsWith(SHARED_VARIABLE)
     ? args.variable.slice(SHARED_VARIABLE.length)
     : args.variable;
-  if (turn.sharedVariable(name) === NOTHING)
-    turn.setSharedVariable(name, turn.kept(turn.value(args.value)));
+  if (turn.sharedVariable(name) !== NOTHING) return;
+  const value = turn.assigned(name, turn.value(args.value));
+  if (turn.fits(name, value)) turn.setSharedVariable(name, value);
 }
 
 type CoreStep = (turn: Turn, args: ScriptArgs, written: ScriptArgs) => void;
@@ -156,7 +160,8 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
   wait: (turn, args) =>
     turn.wait(turn.picked(args.seconds ?? 1, args.secondsTo, "wait")),
   log(turn, args) {
-    if (turn.logging) turn.report(turn.filledIn(args.text ?? "").slice(0, 300));
+    if (turn.logging)
+      turn.report(turn.filledIn(args.text ?? "").slice(0, 300), true);
   },
   log_value(turn, args) {
     // "log @boss": what it holds, and for a thing, what it points at.
@@ -172,6 +177,7 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
       return;
     turn.report(
       `${turn.shownVariable(asked.variable)} is ${turn.loggedValue(turn.variableAsKept(asked.variable))}`,
+      true,
     );
   },
   test(turn, args) {
@@ -186,7 +192,10 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
   },
   set_variable(turn, args) {
     if (args.variable)
-      turn.setVariable(args.variable, turn.kept(turn.value(args.value)));
+      turn.setVariable(
+        args.variable,
+        turn.assigned(args.variable, turn.value(args.value)),
+      );
   },
   set_whether(turn, args) {
     // "@seen is whether I see {Hero}": yes or no, now.
@@ -211,6 +220,13 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
       args.variable,
       low + Math.floor(turn.roll("random") * (high - low + 1)),
     );
+  },
+  exit(turn, args) {
+    turn.state.ended = {
+      ...(args.text === undefined ? {} : { words: turn.filledIn(args.text) }),
+      // (Within its limits already.)
+      code: Math.round(args.count ?? 0),
+    };
   },
   goes_up_by: (turn, args) => goBy(turn, args, 1),
   goes_down_by: (turn, args) => goBy(turn, args, -1),

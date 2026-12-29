@@ -7,6 +7,8 @@
  * one tick, with all a game needs to read values and do things.
  */
 import type { ScriptCondition, ScriptConditionAtom } from "../conditions";
+import type { ScriptEnding } from "../exits";
+import type { ScriptSources } from "../imports";
 import type { ScriptWho } from "../lexer";
 import type { ScriptValueArg } from "../phrases";
 import type { ScriptLog, ScriptTests } from "./log";
@@ -273,6 +275,19 @@ export type ScriptPlayerOptions<Game extends ScriptGame = ScriptGame> = {
   notes?(world: ScriptWorld<Game>): ScriptNotesOf<Game>;
   /** Who a script is, for the triggers it sends. Absent: `world.who`. */
   sender?(turn: ScriptTurn<Game>): ScriptSender<Game>;
+  /**
+   * The scripts others can import, by name. Needed when the game's Splat
+   * Script has the "import" feature on.
+   */
+  sources?: ScriptSources;
+  /**
+   * A script ended the game with `exit`: say its words, and end it with its
+   * code, as the game does. Called once a turn is over, with all else it
+   * did still in its state. A stage has stopped by then; a game that steps
+   * its scripts itself must run none after it. Needed when the game's Splat
+   * Script has the "exit" feature on.
+   */
+  exit?(ending: ScriptEnding, world: ScriptWorld<Game>): void;
   /** How a script's owner is told apart in its programs' keys. */
   ownerMarks?: ScriptOwnerMarks;
   /**

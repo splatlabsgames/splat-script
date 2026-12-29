@@ -111,6 +111,29 @@ Two
 
 <!-- /gives -->
 
+### Errors that stop the game
+
+Leaving out one line, or one script, isn't always safe. A game may need what is
+missing, and it could look fine until much later. So these errors stop the
+**whole game**:
+
+| Code                                                         | When                                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------------- |
+| `feature.off`                                                | A script uses a [feature](09-running.md#features) that is off |
+| `import.not-found`, `import.circle`                          | A library can't be loaded                                     |
+| `import.library-stops`                                       | A library has one of these errors itself                      |
+| `import.needs-name`, `import.has-ending`, `import.not-first` | An `import` line isn't written right                          |
+
+- **No script in the game runs** when any of its scripts has one, or a library it
+  imports. That includes a line the game might never have reached, and the scripts
+  of a part of the game that hasn't begun.
+- They must be found before anything runs, so a game never stops halfway for one.
+- A reader must say that they stop the game, and not only that they are errors. The
+  package's problems have `stops: "game"`. It must give them for a script that has
+  structural errors too.
+- The problem's data has the name of the feature or library.
+- How a game shows it is left to the game. That it doesn't start isn't.
+
 ### Old wordings
 
 A line with a wording that the language or the game no longer has gets one error,
@@ -504,6 +527,36 @@ the same name.
 | `learn.empty`             | warning | "‹name›" has no steps yet. Add them before "end".                                                                      |
 | `learn.taken`             | error   | A script this one runs with already makes a function called "‹name›". Use that one, or give this one another name.     |
 | `learn.calls-itself`      | error   | "‹name›" ends up calling itself, so it would never finish. A function can't use itself, even through another function. |
+
+### A function's own variables
+
+| Code                     | Kind  | What it says                                                                                        |
+| ------------------------ | ----- | --------------------------------------------------------------------------------------------------- |
+| `local.outside-function` | error | "local" only goes inside a function, between "learn to …" and "end". Everywhere else, leave it out. |
+| `local.needs-set`        | error | "local" goes in front of a line that gives a variable a value, like "local @‹name› = 0".            |
+| `local.not-plain`        | error | "local" goes right in front of a plain @variable, like "local @count = 0".                          |
+| `local.taken`            | error | @‹name› already belongs to this function. Leave out "local" to change it, or pick another name.     |
+
+### Importing
+
+| Code                    | Kind    | What it says                                                                                     |
+| ----------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `import.needs-name`     | error   | Write one name in quotes after "import", like "import "treasure"".                               |
+| `import.has-ending`     | error   | Leave ".splatscript" out of the name: "import "‹name›"".                                         |
+| `import.not-first`      | error   | An "import" goes at the top of the script, above everything else.                                |
+| `import.not-found`      | error   | I can't find "‹name›" to import.                                                                 |
+| `import.circle`         | error   | These imports go round in a circle, so they would never finish: ‹circle›.                        |
+| `import.library-stops`  | error   | "‹name›" can't be imported because of line ‹line› of "‹library›": ‹why›                          |
+| `import.twice`          | warning | "‹name›" is imported already, so this line does nothing.                                         |
+| `import.only-functions` | warning | Only functions come in from "‹name›". Its rules and settings do nothing here.                    |
+| `import.has-errors`     | warning | "‹name›" has an error on line ‹line›, so some of it may not work: ‹why›                          |
+| `import.same-function`  | error   | "‹first›" and "‹second›" both have a function called "‹name›", so I can't tell which one to use. |
+
+### Features
+
+| Code          | Kind  | What it says                        |
+| ------------- | ----- | ----------------------------------- |
+| `feature.off` | error | This game has ‹feature› turned off. |
 
 ### Using functions
 

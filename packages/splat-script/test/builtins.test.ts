@@ -14,6 +14,7 @@ import {
   scriptBuiltinType,
   scriptBuiltinValue,
   scriptFilterWords,
+  SCRIPT_LIST_MOST,
 } from "../src/index";
 
 import { ROBOT_VOCABULARY } from "./fixtures/robot-vocabulary";
@@ -86,6 +87,22 @@ test("built-ins work out numbers and words", () => {
   assert.equal(value("letters", "rusty"), 5);
   // "replace "-" with "+" in "a-b-c"": what to find, what to put, and where.
   assert.equal(value("replace", "-", "+", "a-b-c"), "a+b+c");
+});
+
+test("the words in some text are a list, split at the spaces", () => {
+  const words = (value: string | number | null) =>
+    scriptBuiltinValue("words_in", [value], NOON, 0);
+  assert.deepEqual(words("take lamp"), ["take", "lamp"]);
+  assert.deepEqual(words("  Hello,   old\nman. "), ["Hello,", "old", "man."]);
+  assert.deepEqual(words(42), ["42"]);
+  assert.deepEqual(words(""), []);
+  assert.deepEqual(words("   "), []);
+  assert.deepEqual(words(null), []);
+  // Past what a list holds, the rest are left out.
+  assert.deepEqual(
+    words("a ".repeat(SCRIPT_LIST_MOST + 5)),
+    Array(SCRIPT_LIST_MOST).fill("a"),
+  );
 });
 
 test("a kid's function can't take a built-in's name", () => {

@@ -1,7 +1,8 @@
 # 6. Steps
 
 These are the words the language has itself. Every game has them, written like
-this, and they do the same thing in each.
+this, and they do the same thing in each. Only [`exit`](#exit) is one a game can
+have turned off.
 
 <!-- table: words -->
 
@@ -24,6 +25,7 @@ this, and they do the same thing in each.
 | `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`             |
 | `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100` |
 | `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                     |
+| `exit`             | `exit`, `exit {text}`, `exit {text} , {count}`, `exit {count}`                                                                                     | step          | `exit "Goodbye!"`                       |
 
 <!-- /table -->
 
@@ -41,7 +43,9 @@ own-step = "wait" [ "for" ] duration
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
+         | exit
          | send
+exit     = "exit" [ TEXT [ "," sum ] | sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
 unit     = "second" | "seconds" | "sec" | "secs" | "s"
@@ -232,6 +236,57 @@ spread out.
 
 Ends the [function](04-math-and-functions.md#functions-of-your-own) it is in, with
 a value. Outside a function it is the error `give-back.outside-function`.
+
+## `exit`
+
+Ends the whole game.
+
+| Written              | What it does                              |
+| -------------------- | ----------------------------------------- |
+| `exit`               | Ends the game, with the code 0            |
+| `exit "Goodbye!"`    | Says the words, then ends with the code 0 |
+| `exit "It broke", 1` | Says the words, then ends with the code 1 |
+| `exit 1`             | Ends with the code 1, and says nothing    |
+
+<!-- script
+logs:
+  before
+-->
+
+```splatscript
+when I start
+  log "before"
+  leave with 3
+  log "after"
+end
+
+learn to leave with @code
+  exit "Goodbye!", @code
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+before
+```
+
+<!-- /gives -->
+
+- **It ends at once.** No line after it runs, and no other script has another turn.
+  What the script did before it in the same turn still happens.
+- Variables in the words are filled in.
+- **The code** says how the game went, for whatever started it: 0 is well, and any
+  other number isn't. It is a whole number from -1 to 255. Another is brought back
+  to those. A game with no use for a code can leave it out.
+- It isn't winning or losing. A rule of the game's for when it is over doesn't
+  start.
+
+`exit` is a [feature](09-running.md#features): a game can have it turned off. A
+script with an `exit` then has the error `feature.off`, which stops the game, and a
+function's name may start with it.
 
 ## `log` and `test`
 

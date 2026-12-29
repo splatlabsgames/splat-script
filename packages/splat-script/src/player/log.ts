@@ -12,6 +12,11 @@ export type ScriptLogLine = {
   text: string;
   /** The game's time when it was written, in seconds. */
   seconds: number;
+  /**
+   * The script asked for this line, with `log`. Absent: the player says it, of
+   * what a step did or why it did nothing.
+   */
+  said?: true;
 };
 
 export type ScriptLogListener = (line: ScriptLogLine) => void;

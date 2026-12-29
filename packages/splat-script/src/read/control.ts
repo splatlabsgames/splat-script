@@ -188,10 +188,18 @@ export abstract class ControlReader extends TellReader {
 
     this.repeatDepth += 1;
     if (each) this.eachDepth += 1;
+    const outerNames = this.ownNames;
+    this.ownNames = [
+      ...outerNames,
+      ...[counter?.name, each?.name, each?.index].filter(
+        (name): name is string => name !== undefined,
+      ),
+    ];
     const { body, hadLines } = this.readBody(node.body, {
       word: "repeat",
       header,
     });
+    this.ownNames = outerNames;
     this.closeWith(node.end, { word: "repeat", header });
     this.repeatDepth -= 1;
     if (each) this.eachDepth -= 1;

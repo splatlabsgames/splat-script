@@ -40,6 +40,12 @@ export type ReaderContext = {
   sharedWords?: readonly ScriptLearned[];
   /** A shared script's secret functions, which this script can't use. */
   sharedSecrets?: readonly ScriptLearned[];
+  /**
+   * The functions calls can name that come from libraries, each with the
+   * names of the libraries that have it. More than one: a call can't say
+   * which it means.
+   */
+  imported?: ReadonlyMap<string, readonly string[]>;
   /** Its family's secret functions, which only the family's script can use. */
   familySecrets?: readonly ScriptLearned[];
   /**
@@ -101,6 +107,10 @@ export abstract class StatementReader {
   protected inSharedWord = false;
   /** Reading a function's steps: "give back" can go here. */
   protected inLearn = false;
+  /** That function's @values, and those of the "repeat"s being read in it. */
+  protected ownNames: string[] = [];
+  /** The @variables that function's "local" lines have made so far. */
+  protected locals = new Set<string>();
   /** The rule being read (scriptRuleKey), and its "when" line as written. */
   protected rule: { key: string; written: string } | undefined;
   /** The word of the rule being read's "when" line. */
@@ -281,6 +291,14 @@ export abstract class StatementReader {
       ...message,
       ...(suggestion === undefined ? {} : { suggestion }),
     });
+  }
+
+  /** Whether a function is one of two libraries', after saying so. */
+  protected inTwoLibraries(name: string, line: ScriptLine): boolean {
+    const [first, second] = this.context.imported?.get(name) ?? [];
+    if (first === undefined || second === undefined) return false;
+    this.error(line, this.say("import.same-function", { name, first, second }));
+    return true;
   }
 
   /** The shared or family script's secret function a line starts with, if it does. */

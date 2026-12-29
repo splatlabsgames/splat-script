@@ -30,8 +30,8 @@ come first. What each kind of value counts as is in
   `math.divides-by-zero`.
 - A sum that comes to more than a number can be gives 0.
 - What a sum comes to is made to fit as a
-  [kept number](03-values.md#what-a-variable-keeps) is: from -9999 to 9999, with
-  6 decimal places. Only the end of the whole sum is, not each part of it.
+  [kept number](03-values.md#what-a-variable-keeps) is: from -999999999 to
+  999999999, with 6 decimal places. Only the end of the whole sum is, not each part of it.
 - Words in quotes can't be in a sum: that is the error `math.words`. To put words
   together, write them in one pair of quotes. A percent can't be in one either.
 
@@ -106,6 +106,7 @@ many     = value { "," value }
 | `item`        | `item`                     | a place, `of`, a list                   | the value it picks | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                       |
 | `replace`     | `replace`                  | a value, `with`, a value, `in`, a value | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
 | `letters`     | `the number of letters in` | one value                               | a number           | How many letters some words have, spaces too.                                                                                                      |
+| `words_in`    | `the words in`             | one value                               | the value it picks | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
 | `count`       | `the number of`            | one `@variable`                         | a number           | How many values a list has. Nothing has 0.                                                                                                         |
 | `bigger`      | `the bigger of`            | two or more values                      | a number           | The biggest of two or more numbers.                                                                                                                |
 | `smaller`     | `the smaller of`           | two or more values                      | a number           | The smallest of two or more numbers.                                                                                                               |
@@ -121,11 +122,45 @@ The names are for tools, and never appear in a script. More exactly:
   the value itself. A place the list doesn't have gives nothing.
 - `replace` doesn't care about capitals when it looks for the words. With no
   words to look for, it changes nothing.
+- `the words in` splits words at their spaces, and any number of them together count
+  as one. Commas and full stops stay on the word they touch. Of nothing, or words
+  with only spaces in them, it gives an empty list.
 - `the number of @x` is 1 for a value that isn't a list, and 0 for nothing.
 - `the remainder of A / B` has the sign of A, and is 0 when B is 0.
 - `the bigger of` and `the smaller of` take each value as a number.
 - The date and the hour are the real ones. Which time zone they are in is left to
   the game, and in a game played together everyone must get the same one.
+
+<!-- script
+logs:
+  take
+  lamp
+  2
+-->
+
+```splatscript
+when I start
+  @parts = the words in "take  lamp"
+  @verb = item 1 of @parts
+  @noun = item 2 of @parts
+  log "@verb"
+  log "@noun"
+  @count = the number of @parts
+  log "@count"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+take
+lamp
+2
+```
+
+<!-- /gives -->
 
 ## Filters
 
@@ -238,12 +273,16 @@ A name can't:
 function runs, and change nothing outside it, even when a variable of the script
 has the same name.
 
+Put [`local`](03-values.md#a-functions-own) in front of a line that sets any other
+variable the function needs only for itself.
+
 A function sees the script's own and shared variables. It can also see the values
 of the function that called it. Scripts should not count on that: give a function
 what it needs.
 
 **`give back`** ends the function, and what follows it is what the call comes to.
-A function that ends without one gives back `nothing`. Using it as a value gets
+A function that ends without one gives back `nothing`, and so does
+`give back nothing`. Using it as a value gets
 the warning `call.gives-nothing`.
 
 **A filter** of your own takes one value, the one before `then`:
@@ -290,8 +329,8 @@ argument = [ VARIABLE "=" ] value
 - A call with arguments needs `with`, even for one value: `double with 3`.
 - Commas part the values. `and` can't: that is the error `call.values-commas`.
 - When two names fit, the longer one wins. When two functions have the same name,
-  the script's own comes before its family's, and that before one shared by the
-  game.
+  the script's own comes before its family's, then one it [imports](#libraries), and
+  last one shared by the game.
 
 ### Where functions go
 
@@ -322,10 +361,107 @@ A function can use another. It can't use itself, not even through another
 function: that is the error `learn.calls-itself`, and all the functions in the
 circle are left out.
 
-Functions can be at least 4 deep inside each other. One past what the player
+Functions can be at least 16 deep inside each other. One past what the player
 allows is skipped, and gives back `nothing`.
 
 ### Secret functions
 
 `secret learn` makes a function that only this script can use. Others can't
 [tell](06-steps.md#telling-others) its owner to do it.
+
+## Libraries
+
+A **library** is a script that others take functions from.
+
+<!-- script
+logs:
+  You found 25 coins!
+-->
+
+```splatscript
+import "treasure"
+
+when I start
+  @coins = reward with 10
+  log "You found @coins coins!"
+end
+
+# The library "treasure"
+import "luck"
+
+learn to reward with @level
+  give back 5 + (lucky number with @level)
+end
+
+# The library "luck"
+learn to lucky number with @most
+  give back @most * 2
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+You found 25 coins!
+```
+
+<!-- /gives -->
+
+`import` is a [feature](09-running.md#features): a game can have it turned off, and a
+reader must have it off until the game turns it on.
+
+**The name** is what the game makes of it, such as a file in the game's folder. It
+has no `.splatscript` at its end, which is the error `import.has-ending`.
+
+**Only functions come in.**
+
+- A library's rules and settings don't run. Importing one that has some gets the
+  warning `import.only-functions`.
+- Its [secret functions](#secret-functions) stay its own.
+- A library can import others. Its functions can use what it imports, and a script
+  that imports it can't.
+- A call inside a library means the library's own function, or one it imports. It
+  never means a function of the script that imports it, of a family, or one shared
+  by the game.
+- A step in a library may be any owner's, as in a function the game shares.
+- [Telling](06-steps.md#telling-others) someone to use a function never finds one
+  they import.
+
+**When two libraries have the same function,** a line that uses it is the error
+`import.same-function`. Importing both is fine, and so is a function of the
+script's own with that name.
+
+**An import that can't be loaded stops the game,** before anything runs.
+[Chapter 11](11-problems.md#errors-that-stop-the-game) says how. It is one that:
+
+- isn't found: `import.not-found`
+- leads back to itself through other libraries: `import.circle`
+- is in a library that can't be loaded, for either reason: `import.library-stops`
+- isn't above everything else in its script: `import.not-first`
+- has no name in quotes, or more after it: `import.needs-name`
+
+<!-- script
+problems: error import.not-found on 1
+-->
+
+```splatscript
+import "tresure"
+
+# The library "treasure"
+learn to reward
+  give back 5
+end
+```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `import.not-found` on line 1
+
+<!-- /gives -->
+
+A library with another kind of error still loads, without the lines that have one.
+Importing it gets the warning `import.has-errors`.

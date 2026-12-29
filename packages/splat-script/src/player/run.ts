@@ -150,6 +150,19 @@ function isQuiet(
   if (
     !parts.game.quiet ||
     program.tracks ||
+    isBusy(state) ||
+    program.listens.has("becomes_true")
+  )
+    return false;
+  const { tick } = world;
+  for (const [, dueAt] of state.every) if (tick >= dueAt) return false;
+  if (hasAfterToCome(program, state)) return false;
+  return parts.game.quiet(program, state, world);
+}
+
+/** Whether a rule is running or waiting, or has something to start for. */
+function isBusy(state: ScriptState): boolean {
+  return Boolean(
     state.run ||
     state.tracks ||
     state.waitUntilTick !== undefined ||
@@ -158,20 +171,33 @@ function isQuiet(
     state.telling ||
     state.heard ||
     state.paused ||
-    state.triggering ||
-    program.listens.has("becomes_true")
-  )
-    return false;
-  const { tick } = world;
-  for (const [, dueAt] of state.every) if (tick >= dueAt) return false;
-  if (
+    state.triggering,
+  );
+}
+
+/** An "after 3 seconds" that hasn't happened yet. */
+function hasAfterToCome(program: ScriptProgram, state: ScriptState): boolean {
+  return (
     program.listens.has("after") &&
     program.rules.some(
       (rule, index) => rule.event === "after" && !state.fired.includes(index),
     )
-  )
-    return false;
-  return parts.game.quiet(program, state, world);
+  );
+}
+
+/**
+ * Whether a script has nothing under way and no timer still to come: it
+ * does nothing more unless something happens to it.
+ */
+export function scriptIsIdle(
+  program: ScriptProgram,
+  state: ScriptState,
+): boolean {
+  return (
+    !isBusy(state) &&
+    state.every.length === 0 &&
+    !hasAfterToCome(program, state)
+  );
 }
 
 /** What took time and is now over. */

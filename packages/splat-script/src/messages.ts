@@ -410,6 +410,14 @@ export const SCRIPT_MESSAGES = {
     '"give back" needs a value after it, like "give back @count" or "give back @a + @b".',
   "give-back.outside-function":
     '"give back" only goes inside a function, between "learn to …" and "end".',
+  "local.outside-function":
+    '"local" only goes inside a function, between "learn to …" and "end". Everywhere else, leave it out.',
+  "local.needs-set":
+    '"local" goes in front of a line that gives a variable a value, like "local @${name} = 0".',
+  "local.not-plain":
+    '"local" goes right in front of a plain @variable, like "local @count = 0".',
+  "local.taken":
+    '@${name} already belongs to this function. Leave out "local" to change it, or pick another name.',
   "learn.name-and-go":
     "A function's name can't end in \"and go\": that's how a line says not to wait. Try another name.",
   "learn.twice":
@@ -456,6 +464,25 @@ export const SCRIPT_MESSAGES = {
     '"${name}" has a step ${owner} can\'t do, so it does nothing here: ${steps}.',
   "call.idle-steps":
     '"${name}" has steps ${owner} can\'t do, so they do nothing here: ${steps}.',
+  "feature.off": "This game has ${feature} turned off.",
+  "import.needs-name":
+    'Write one name in quotes after "import", like "import "treasure"".',
+  "import.has-ending":
+    'Leave ".splatscript" out of the name: "import "${name}"".',
+  "import.not-first":
+    'An "import" goes at the top of the script, above everything else.',
+  "import.not-found": 'I can\'t find "${name}" to import.',
+  "import.circle":
+    "These imports go round in a circle, so they would never finish: ${circle}.",
+  "import.library-stops":
+    '"${name}" can\'t be imported because of line ${line} of "${library}": ${why}',
+  "import.twice": '"${name}" is imported already, so this line does nothing.',
+  "import.only-functions":
+    'Only functions come in from "${name}". Its rules and settings do nothing here.',
+  "import.has-errors":
+    '"${name}" has an error on line ${line}, so some of it may not work: ${why}',
+  "import.same-function":
+    '"${first}" and "${second}" both have a function called "${name}", so I can\'t tell which one to use.',
   "learn.calls-itself":
     '"${name}" ends up calling itself, so it would never finish. A function can\'t use itself, even through another function.',
   "call.gives-nothing":

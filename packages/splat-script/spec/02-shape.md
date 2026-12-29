@@ -86,7 +86,7 @@ A rule starts with an **event**: a line that begins with `when`, `every` or
 `after`. The lines under it are its steps, down to its own bare `end`. Close it before starting the next rule or function.
 
 ```ebnf
-script   = { rule | function | setting }
+script   = { import } { rule | function | setting }
 rule     = [ note ] event NEWLINE { block } end
 note     = "log" | "debug"
 event    = "when" ( TEXT | check | duration passed | game-words )
@@ -153,6 +153,18 @@ name     = ( plain - ( "to" | reserved ) ) { plain }
 plain    = WORD - "with"
 takes    = VARIABLE { "," VARIABLE }
 ```
+
+## Imports
+
+A script can begin with the names of [libraries](04-math-and-functions.md#libraries),
+whose functions it uses.
+
+```ebnf
+import   = [ note ] "import" TEXT NEWLINE
+```
+
+They come before every rule, function and setting. `import` is a
+[feature](09-running.md#features), so a game can have it turned off.
 
 ## Blocks
 
@@ -334,12 +346,13 @@ A reader gives this problem:
 Every other line in a rule or a function is a **step**.
 
 ```ebnf
-step       = [ note ] ( own-step | tell | game-step | setting-step )
+step       = [ note ] ( own-step | local | tell | game-step | setting-step )
+local      = "local" VARIABLE "=" piece { piece }
 game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
-own-start  = "wait" | "trigger" | "test" | "log" | "debug"
+own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
            | VARIABLE "=" ( "whether" | "random" "number" )
@@ -356,7 +369,9 @@ one script can `tell` another to do is in
 [the same chapter](06-steps.md#telling-others). A `game-step` is a word of the
 game's, or a function of the script's own.
 [Chapter 10](10-vocabulary.md#matching-a-line) says how a line is matched to one.
-It can't start as one of the language's own does (`own-start`).
+It can't start as one of the language's own does (`own-start`), though `exit` is
+only one of those in a game that [has it](06-steps.md#exit). A `local` line is
+one that sets a variable, for a [function's own](03-values.md#a-functions-own).
 A game's word may start with a variable it sets, as in
 `@reply = the answer to "Ready?"`.
 
@@ -368,7 +383,7 @@ A step outside any rule or function is the error `step.outside-rule`, or
 `log` or `debug` in front of a rule, an `if`, a `repeat` or a step changes
 nothing about what the line does. It asks the game to write a note, for the one
 making the game, each time the line runs. What the note says is left to the
-game. In front of `else`, `end` or `learn` it does nothing, with the warning
+game. In front of `else`, `end`, `learn` or `import` it does nothing, with the warning
 `log.does-nothing`.
 
 When the next piece is words in quotes, or the line has only one value after it,

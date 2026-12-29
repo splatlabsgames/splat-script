@@ -33,13 +33,19 @@ const robots = createSplatScript(ROBOT_VOCABULARY);
 const ids = (words: readonly { id: string }[]) => words.map((word) => word.id);
 
 test("a game with no words of its own still has the language's", () => {
-  assert.deepEqual(ids(plain.words), ids(SCRIPT_CORE_WORD_LIST));
+  // "exit" is only there where the game turned it on.
+  const always = SCRIPT_CORE_WORD_LIST.filter((word) => word.id !== "exit");
+  assert.deepEqual(ids(plain.words), ids(always));
+  assert.deepEqual(
+    ids(createSplatScript(plain.vocabulary, { features: ["exit"] }).words),
+    ids(SCRIPT_CORE_WORD_LIST),
+  );
   assert.ok(isScriptCoreWord("wait"));
   assert.ok(!isScriptCoreWord("lift"));
   // With no way of telling owners apart, every word is everyone's.
   assert.deepEqual(
     ids(scriptWordsFor(plain, { traits: {} })),
-    ids(SCRIPT_CORE_WORD_LIST.filter((word) => !word.unlisted)),
+    ids(always.filter((word) => !word.unlisted)),
   );
 });
 
