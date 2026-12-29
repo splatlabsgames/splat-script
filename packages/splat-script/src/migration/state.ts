@@ -11,7 +11,6 @@ function continuationLayout(program: ScriptProgram) {
     rules: program.rules,
     functions: program.functions,
     tracks: program.tracks,
-    allowed: [...program.allowed].sort(),
     tellable: [...program.tellable].sort(([a], [b]) => a.localeCompare(b)),
   };
 }
@@ -94,7 +93,9 @@ export function migrateScriptState<Game extends ScriptGame>(
     throw new Error(
       "The saved script does not match the captured legacy program.",
     );
+  // The language may have gained words since, but not lost one.
   if (
+    ![...before.allowed].every((word) => after.allowed.has(word)) ||
     !migrationExecutionMatches(
       continuationLayout(before),
       continuationLayout(after),

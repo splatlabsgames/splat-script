@@ -24,7 +24,11 @@ export type ScriptToken =
       percent: boolean;
     })
   | (Place & { type: "text"; value: string })
-  /** A variable, "@answer": its name in small letters, without the "@". */
+  /**
+   * A variable, "@answer": its name in small letters, without the "@". A
+   * path, "@people.@who.met", is one too, with a name of its own kind (see
+   * paths.ts).
+   */
   | (Place & { type: "variable"; value: string })
   /**
    * A thing's or place's ID, "{Old well}": its name as written, without
@@ -124,6 +128,7 @@ export type StrictScriptLexProblem = {
     | "strict.malformed-operator"
     | "strict.open-quote"
     | "strict.bare-at"
+    | "strict.path-needs-name"
     | "strict.unexpected-character";
   message: string;
 };

@@ -13,6 +13,7 @@ import {
   isWordToken,
   type ScriptLine,
 } from "../lines";
+import { readPathVariable } from "../paths";
 import { type ScriptSaid, scriptSaid } from "../problems";
 import {
   scriptListedWords,
@@ -84,7 +85,7 @@ export function readLearnHeader(
           name: nameParts.join(" "),
         }),
       };
-    if (token.type !== "variable")
+    if (token.type !== "variable" || readPathVariable(token.value))
       return {
         error: scriptSaid(splat, "learn.values-variables", {
           name: nameParts.join(" "),

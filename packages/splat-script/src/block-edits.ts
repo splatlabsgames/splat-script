@@ -16,6 +16,7 @@ import {
 } from "./lexer";
 import { groupLines, scriptLogLead } from "./lines";
 import { scriptTokenVariables } from "./math";
+import { variablesRead } from "./paths";
 import { readScriptPhrase } from "./phrases";
 import type { ScriptProblem } from "./problems";
 import {
@@ -357,7 +358,9 @@ export function blockEndings(
 /** The @variables a script uses, by name, in the order they first appear. */
 export function scriptVariables(splat: SplatScript, source: string): string[] {
   const names = new Set<string>();
-  for (const name of scriptTokenVariables(lexScript(splat, source).tokens))
+  for (const name of scriptTokenVariables(
+    lexScript(splat, source).tokens,
+  ).flatMap(variablesRead))
     // "{Guard} @x" is the Guard's, not one of this script's, and "my
     // row" is worked out, not a @variable.
     if (!readTheirVariable(name) && !readPropertyVariable(name))

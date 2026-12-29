@@ -17,6 +17,7 @@ import type { ScriptType } from "./types";
 import {
   isNothing,
   isScriptList,
+  isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
   scriptNumber,
@@ -636,7 +637,11 @@ export function scriptBuiltinValue(
     case "random_one": {
       // A family is a list: one of its members.
       const choices = values.flatMap((value): ScriptValue[] =>
-        isScriptList(value) ? [...value] : [value],
+        isScriptList(value)
+          ? [...value]
+          : isScriptRecord(value)
+            ? value.record.map(([, one]) => one)
+            : [value],
       );
       if (!choices.length) return NOTHING;
       return choices[
@@ -717,6 +722,7 @@ export function scriptBuiltinValue(
     case "count": {
       const list = values[0] ?? NOTHING;
       if (isScriptList(list)) return list.length;
+      if (isScriptRecord(list)) return list.record.length;
       return isNothing(list) ? 0 : 1;
     }
   }

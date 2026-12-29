@@ -163,7 +163,7 @@ A reader gives this problem:
 ### Code in quotes
 
 A round bracket followed right away by a variable or an ID starts **code**:
-`(@coins + 1)`, `(@name then upper case)`, `({Baker}'s @loaves)`. It goes on to
+`(@coins + 1)`, `(@name then upper case)`, `({Baker}'s @loaves)`, `(@baker.hello)`. It goes on to
 the bracket that closes it. It is a [value](03-values.md) like any other, worked
 out just before the line runs, and what it comes to is shown in its place. Code
 works in quotes anywhere in a script.
@@ -252,8 +252,10 @@ My name is @coins (really)
 ## Variable names
 
 A variable's name is `@` and then letters, digits and `_`, with no space
-between: `@coins`, `@best_score`, `@2nd`. Capitals don't matter. `@` with no
-name after it is an error, and so are the names `@constructor` and `@__proto__`.
+between: `@coins`, `@best_score`, `@2nd`. Capitals don't matter. `@` with name after it is an error, and so are the names `@constructor` and `@__proto__`.
+
+A `.` right after a variable goes on to a name or a place inside it, as in
+`@people.Baker.met`. [Chapter 3](03-values.md#paths) has what can follow each dot., and so are the names `@constructor` and `@__proto__`.
 
 ## IDs
 

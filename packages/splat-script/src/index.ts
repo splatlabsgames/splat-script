@@ -94,11 +94,13 @@ export {
   isScriptList,
   isScriptNumeric,
   isScriptPointer,
+  isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
   scriptListHas,
   scriptListIndex,
   scriptListThings,
+  scriptNameIndex,
   scriptNumber,
   scriptPointer,
   scriptValueKidName,
@@ -112,10 +114,26 @@ export type {
   ScriptListItem,
   ScriptLiteral,
   ScriptPointer,
+  ScriptRecord,
+  ScriptRecordValue,
   ScriptValue,
   ScriptValueCompare,
   ScriptValueType,
 } from "./values";
+
+export {
+  SCRIPT_RECORD_DEPTH,
+  SCRIPT_RECORD_MOST,
+  scriptInside,
+  scriptKeyOf,
+  scriptValueJson,
+  scriptWith,
+  scriptWithout,
+} from "./records";
+export type { ScriptKey } from "./records";
+
+export { pathVariable, readPathVariable, variablesRead } from "./paths";
+export type { ScriptPath, ScriptPathStep } from "./paths";
 
 export {
   amountText,

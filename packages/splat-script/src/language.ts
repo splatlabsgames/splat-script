@@ -14,9 +14,11 @@ import {
   type ScriptFeature,
   type ScriptSources,
 } from "./imports";
-import { lexScript, type ScriptLexed } from "./lexer";
+import { variableOfScriptId } from "./ids";
+import { lexScript, scriptVariableShown, type ScriptLexed } from "./lexer";
 import { SCRIPT_MESSAGES } from "./messages";
 import { parseScript } from "./parse";
+import { readPathVariable } from "./paths";
 import {
   fillScriptMessage,
   type ScriptProblem,
@@ -110,6 +112,32 @@ export type ScriptLanguageOptions = {
 };
 
 /**
+ * A message's words and facts, with each @variable among the facts as a
+ * script writes it: one that stands for an ID, "open @door", is no `{door}`,
+ * and a path is "@people.@who", whatever its name is inside.
+ */
+function withNamesShown(
+  splat: SplatScript,
+  words: string,
+  data: ScriptProblemData = {},
+): [string, ScriptProblemData] {
+  const facts: Record<string, string | number> = { ...data };
+  let template = words;
+  for (const [key, fact] of Object.entries(data)) {
+    if (typeof fact !== "string") continue;
+    const held = variableOfScriptId(fact.replace(/^\{([^]*)\}$/, "$1"));
+    const name = held ?? (readPathVariable(fact) ? fact : undefined);
+    if (name === undefined) continue;
+    facts[key] = scriptVariableShown(splat, name);
+    const slot = `\${${key}}`;
+    template = template
+      .replaceAll(`{${slot}}`, slot)
+      .replaceAll(`@${slot}`, slot);
+  }
+  return [template, facts];
+}
+
+/**
  * Splat Script with a game's vocabulary. Throws when the vocabulary has a
  * problem, saying each one (see defineVocabulary).
  */
@@ -142,7 +170,7 @@ export function createSplatScript<const V extends Vocabulary>(
       const words = messages[code];
       if (words === undefined)
         throw new Error(`Splat Script has no message with the code "${code}".`);
-      return fillScriptMessage(words, data);
+      return fillScriptMessage(...withNamesShown(splat, words, data));
     },
     lex: (source) => lexScript(splat, source),
     parse: (source, { owner, ...context }) =>

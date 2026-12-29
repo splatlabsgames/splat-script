@@ -66,6 +66,7 @@ and empty lines are already gone.
 | `PERCENT`  | A number with a `%`                    |
 | `TEXT`     | Words in quotes                        |
 | `VARIABLE` | A variable's name, `@coins`            |
+| `NAME`     | A plain name right after a dot         |
 | `ID`       | An ID, `{Baker}`                       |
 | `SIGN`     | Any sign                               |
 | `NEWLINE`  | The end of a line                      |
@@ -359,7 +360,7 @@ own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
-piece      = WORD | NUMBER | PERCENT | TEXT | VARIABLE | ID | SIGN
+piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
 reserved   = "when" | "every" | "after" | "if" | "else" | "end" | "repeat"
            | "stop" | "learn" | "secret" | "my" | "not" | "and" | "or"
 ```

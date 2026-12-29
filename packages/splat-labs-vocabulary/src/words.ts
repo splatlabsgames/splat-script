@@ -314,6 +314,7 @@ export type ScriptWordId =
   | "add_to_list"
   | "remove_from_list"
   | "set_item"
+  | "remove_item"
   | "goes_up_by"
   | "goes_down_by"
   | "give_back"
@@ -3447,6 +3448,12 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     characters: EVERYONE,
     // The place is checked when the line runs: past the end changes nothing.
     help: "Change the value at a place in a list: item 1 is the first. Past the end of the list, nothing changes.",
+  },
+  {
+    ...SCRIPT_CORE_WORDS.remove_item,
+    example: "remove @people.Baker",
+    characters: EVERYONE,
+    help: "Take a name and its value out of a record, like remove @people.Baker, or what's at one place out of a list, like remove @months.2. If it isn't there, nothing changes.",
   },
   {
     ...SCRIPT_CORE_WORDS.set_whether,

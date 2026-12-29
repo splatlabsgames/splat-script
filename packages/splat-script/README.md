@@ -17,11 +17,11 @@ language on its own, so any game can host it. Learn the language at
 says exactly how a script is read and what it does when it runs.
 
 The language knows how a script is written: rules that start with `when`,
-steps, `if` and `repeat`, `@variables`, lists, math, functions and triggers.
-Your game tells it the rest in a **vocabulary**: who can have a script, the
-words they can say, and what they can ask about. From that you get a reader
-that checks scripts and explains every problem in plain words, a formatter,
-colors for an editor, and blocks.
+steps, `if` and `repeat`, `@variables`, lists, records, math, functions and
+triggers. Your game tells it the rest in a **vocabulary**: who can have a
+script, the words they can say, and what they can ask about. From that you get
+a reader that checks scripts and explains every problem in plain words, a
+formatter, colors for an editor, and blocks.
 
 The package has two halves. One **reads** scripts. The other, the **player**,
 [runs them in your game](#run-scripts-in-your-game). It is the player the

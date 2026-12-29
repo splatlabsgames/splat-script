@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add `remove @people.Baker`, which takes a name out of a record, or a place out of a list. It needs the records of the next `@splatlabsgames/splat-script`.
+
 ## 0.3.0 (2026-12-29)
 
 - Limit one variable's value to 40,000 letters, written as JSON, since variables are saved with a game and sent to its players.

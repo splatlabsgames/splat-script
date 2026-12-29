@@ -6,6 +6,7 @@
  * reader sees a value where it always saw one.
  */
 import { scriptOwnWords, type ScriptSay } from "./messages";
+import { prefixedVariable } from "./paths";
 import type { ScriptProblemData } from "./problems";
 import type {
   ScriptLexProblem,
@@ -301,7 +302,7 @@ export function foldScriptMath(
       return {
         variable:
           scope?.type === "word" && scope.value === "shared"
-            ? shared + variable.value
+            ? prefixedVariable(shared, variable.value)
             : variable.value,
       };
     }

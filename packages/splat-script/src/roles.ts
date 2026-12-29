@@ -28,6 +28,7 @@ import {
   triggerOwnSource,
 } from "./lexer";
 import { groupLines, isEndLine, scriptVariableLineWords } from "./lines";
+import { readPathVariable } from "./paths";
 import type { PhraseToken } from "./phrases";
 import { scriptPhraseTrace } from "./phrases";
 import { readLearnHeader } from "./read/names";
@@ -1203,6 +1204,10 @@ function variableParts(
   fill: (start: number, end: number, role: ScriptPartRole) => void,
 ) {
   const text = line.slice(token.start, token.end);
+  if (readPathVariable(token.value)) {
+    words(t, text, token.start, fill, "variable");
+    return;
+  }
   if (readTheirVariable(token.value)) {
     const at = text.indexOf("@");
     fill(token.start, token.start + Math.max(0, at), "id");
@@ -1280,7 +1285,7 @@ function words(
   other: ScriptPartRole,
 ) {
   const pattern =
-    /(\{[^{}]*\}(?:'s)?)|((?:shared\s+)?@[a-z0-9_]+)|(-?\d+(?:\.\d+)?%?)|([a-z][a-z'-]*)/gi;
+    /(\{[^{}]*\}(?:'s)?)|((?:shared\s+)?@[a-z0-9_]+(?:\.@?[a-z0-9_]+)*)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?%?)|([a-z][a-z'-]*)/gi;
   for (const match of text.matchAll(pattern)) {
     const start = offset + match.index;
     const end = start + match[0].length;
@@ -1293,14 +1298,16 @@ function words(
         : match[2]
           ? "variable"
           : match[3]
-            ? "number"
-            : WHO_WORDS.has(lower)
-              ? "who"
-              : t.propertyWords.has(lower)
-                ? "property"
-                : t.unitWords.has(lower)
-                  ? "number"
-                  : other,
+            ? "text"
+            : match[4]
+              ? "number"
+              : WHO_WORDS.has(lower)
+                ? "who"
+                : t.propertyWords.has(lower)
+                  ? "property"
+                  : t.unitWords.has(lower)
+                    ? "number"
+                    : other,
     );
   }
 }

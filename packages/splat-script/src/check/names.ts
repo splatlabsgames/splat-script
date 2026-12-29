@@ -15,6 +15,7 @@ import {
 } from "../lexer";
 import type { ScriptLine } from "../lines";
 import { scriptMathVariables } from "../math";
+import { variablesRead } from "../paths";
 import { editDistance, scriptAndList } from "../phrases";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "../problems";
 import type { ScriptIds, ScriptTriggerIndex } from "../reading";
@@ -302,10 +303,11 @@ export function propertyProblems(
     text.replace(/^./, (first) => first.toUpperCase());
   for (const token of tokens) {
     if (token.type !== "variable" && token.type !== "math") continue;
-    const names =
+    const names = (
       token.type === "variable"
         ? [token.value]
-        : scriptMathVariables(token.value);
+        : scriptMathVariables(token.value)
+    ).flatMap(variablesRead);
     for (const name of names) {
       const value = readPropertyVariable(name);
       if (!value) continue;

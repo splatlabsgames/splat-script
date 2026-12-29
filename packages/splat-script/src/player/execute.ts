@@ -6,9 +6,16 @@ import { SCRIPT_WORD_DEPTH, type ScriptCounter } from "../ast";
 import { scriptBuiltinValue } from "../builtins";
 import type { ScriptCondition } from "../conditions";
 import { variableOfScriptId } from "../ids";
-import { isScriptList, NOTHING, SCRIPT_LIST_MOST } from "../values";
-import type { ScriptListItem, ScriptValue } from "../values";
-import { scriptNumber } from "../values";
+import {
+  isScriptList,
+  isScriptRecord,
+  NOTHING,
+  SCRIPT_LIST_MOST,
+  type ScriptList,
+  scriptNumber,
+  type ScriptRecord,
+  type ScriptValue,
+} from "../values";
 import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
 import { conditionHolds, explainCondition } from "./conditions";
 import type { ScriptCheckPart, ScriptInstruction } from "./program";
@@ -238,15 +245,22 @@ function countFrame(
 
 /**
  * A "repeat for … in"'s own @variables for the round at `at` (from 0): the
- * value it's on, and its place in the list, from 1.
+ * value it's on, and its place in the list, from 1, or its name.
  */
 function eachNamed(
   name: string | undefined,
   index: string | undefined,
-  members: readonly ScriptListItem[],
+  members: ScriptList | ScriptRecord,
   at: number,
 ): ScriptFrame {
   const frame: ScriptFrame = [];
+  // A record: its name, and what is under it.
+  if (isScriptRecord(members)) {
+    const [key, value] = members.record[at] ?? ["", NOTHING];
+    if (name !== undefined) frame.push([name, value]);
+    if (index !== undefined) frame.push([index, key]);
+    return frame;
+  }
   if (name !== undefined) frame.push([name, members[at] ?? NOTHING]);
   if (index !== undefined) frame.push([index, at + 1]);
   return frame;
@@ -259,23 +273,32 @@ function eachNamed(
  */
 function startEach(turn: Turn, run: ScriptRun, repeat: Does<"repeat">): void {
   const { id, name, index } = repeat.each!;
-  const members = turn.members(id).slice(0, SCRIPT_LIST_MOST);
+  const found = turn.members(id);
+  // "repeat all" goes through things, and a record has none.
+  const members = isScriptRecord(found)
+    ? name === undefined
+      ? []
+      : found
+    : found.slice(0, SCRIPT_LIST_MOST);
+  const rounds = isScriptRecord(members)
+    ? members.record.length
+    : members.length;
   if (repeat.log !== undefined && turn.logging)
     turn.report(
       `${repeat.log}: ${
-        members.length === 0
+        rounds === 0
           ? "none, so skipped"
           : name !== undefined
-            ? `@${name} is ${scriptLogValue(members[0]!)}, time 1 of ${members.length}`
-            : `${members.length === 1 ? "1 of them" : `${members.length} of them`}, number 1`
+            ? `@${name} is ${scriptLogValue(eachNamed(name, undefined, members, 0)[0]![1])}, time 1 of ${rounds}`
+            : `${rounds} of them, number 1`
       }`,
     );
-  if (members.length === 0) {
+  if (rounds === 0) {
     run.step = repeat.end + 1;
     return;
   }
-  enterRepeat(turn, run, repeat, members.length, [
-    ...countFrame(EACH_COUNTER.name, 0, 1, members.length),
+  enterRepeat(turn, run, repeat, rounds, [
+    ...countFrame(EACH_COUNTER.name, 0, 1, rounds),
     [EACH_MEMBERS, members],
     ...eachNamed(name, index, members, 0),
   ]);
@@ -420,7 +443,9 @@ function countOn(
   const { each } = repeat;
   const members = frame.find(([name]) => name === EACH_MEMBERS)?.[1];
   const named = new Map(
-    each && members !== undefined && isScriptList(members)
+    each &&
+      members !== undefined &&
+      (isScriptList(members) || isScriptRecord(members))
       ? eachNamed(each.name, each.index, members, at)
       : [],
   );

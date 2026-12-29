@@ -60,6 +60,7 @@ import type {
   ScriptReview,
   ScriptTriggerIndex,
 } from "./reading";
+import { pathProblems } from "./check/paths";
 import { redLines, runsDespiteRed, withoutRedLines } from "./red-lines";
 import { retiredWordProblems } from "./retired";
 import { strictSyntaxProblems } from "./strict-validation";
@@ -482,8 +483,8 @@ function readScript(
       ...quotedCallTips(splat, parser.quotedCalls, words, outerWords),
       ...loops,
     ],
-    variables: () =>
-      misspeltVariables(
+    variables: () => [
+      ...misspeltVariables(
         splat,
         setup,
         everyBody,
@@ -491,6 +492,8 @@ function readScript(
         words,
         familyNames,
       ),
+      ...pathProblems(splat, setup, rules, words, lexed.lines),
+    ],
     callers: () =>
       callerProblems(
         splat,

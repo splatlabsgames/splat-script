@@ -13,6 +13,7 @@ export type SpecToken = {
     | "PERCENT"
     | "TEXT"
     | "VARIABLE"
+    | "NAME"
     | "ID"
     | "SIGN"
     | "NEWLINE";
@@ -25,8 +26,10 @@ const SAME_WORDS: Readonly<Record<string, string>> = {
   whenever: "when",
   towards: "toward",
 };
+// (A dot is a path's when it is right after a piece of one. A number's own
+// dot is read with the number, and a sentence's is in quotes.)
 const PIECE =
-  /(?<space>[^\S\n]+)|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare>==|!=|<=|>=|[=<>])|(?<sign>[-+*/×÷(),])|(?<other>.)/gu;
+  /(?<=[A-Za-z0-9_")])(?<dot>\.)(?<name>[A-Za-z0-9_]*)(?=["@(]|(?<=[A-Za-z0-9_]))|(?<space>[^\S\n]+)|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare>==|!=|<=|>=|[=<>])|(?<sign>[-+*/×÷(),])|(?<other>.)/gu;
 
 /** A script as the grammar's tokens, one `NEWLINE` after each line. */
 export function specTokens(source: string): SpecToken[] {
@@ -81,7 +84,14 @@ function lineTokens(line: string): SpecToken[] {
   for (const { groups, index } of line.matchAll(PIECE)) {
     const piece = groups!;
     const last = tokens.at(-1);
-    if (piece.text !== undefined)
+    if (piece.dot !== undefined) {
+      sign(".");
+      if (piece.name)
+        tokens.push({
+          type: /^\d+$/.test(piece.name) ? "NUMBER" : "NAME",
+          value: piece.name,
+        });
+    } else if (piece.text !== undefined)
       tokens.push({ type: "TEXT", value: piece.text });
     else if (piece.id !== undefined)
       tokens.push({ type: "ID", value: piece.id });
@@ -122,7 +132,7 @@ function lineTokens(line: string): SpecToken[] {
 function endsValue(token: SpecToken | undefined): boolean {
   return (
     token !== undefined &&
-    (["NUMBER", "PERCENT", "VARIABLE", "ID"].includes(token.type) ||
+    (["NUMBER", "PERCENT", "VARIABLE", "NAME", "ID"].includes(token.type) ||
       token.value === ")")
   );
 }

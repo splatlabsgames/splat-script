@@ -14,6 +14,7 @@ import {
   type LineText,
   type PhraseToken,
 } from "./phrases";
+import { prefixedVariable } from "./paths";
 import type { ScriptToken } from "./tokens";
 import { scriptListedWords, scriptReadWords } from "./words";
 
@@ -225,7 +226,10 @@ export function scopedVariables(tokens: PhraseToken[]): PhraseToken[] {
       before?.type === "word" &&
       before.value === "shared"
     ) {
-      out.push({ ...token, value: SHARED_VARIABLE + token.value });
+      out.push({
+        ...token,
+        value: prefixedVariable(SHARED_VARIABLE, token.value),
+      });
       return;
     }
     out.push(token);

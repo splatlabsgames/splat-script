@@ -23,6 +23,7 @@ import {
   triggerOwnRead,
 } from "../lexer";
 import { isScriptMath, scriptMathValue } from "../math";
+import { readPathVariable, type ScriptPath } from "../paths";
 import {
   isScriptValueAsIs,
   type ScriptArgs,
@@ -30,14 +31,24 @@ import {
   type ScriptValueArg,
 } from "../phrases";
 import {
+  scriptInside,
+  type ScriptKey,
+  scriptKeyOf,
+  scriptWith,
+  scriptWithout,
+} from "../records";
+import {
   isScriptList,
   isScriptPointer,
+  isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
+  type ScriptList,
   type ScriptListItem,
   scriptListThings,
   scriptNumber,
   type ScriptPointer,
+  type ScriptRecord,
   scriptValueText,
   type ScriptValue,
   scriptValueWritten,
@@ -385,9 +396,7 @@ export class Turn {
     const most = 10;
     const shown = value
       .slice(0, most)
-      .map((one) =>
-        typeof one === "object" ? thing(one) : scriptLogValue(one),
-      );
+      .map((one) => (isScriptPointer(one) ? thing(one) : scriptLogValue(one)));
     return `a list of ${value.length}: ${shown.join("; ")}${value.length > most ? `; and ${value.length - most} more` : ""}`;
   }
 
@@ -492,15 +501,15 @@ export class Turn {
         if (this.isHere(value)) return value.ref;
         if (this.logging)
           this.report(
-            `@${held} is ${scriptValueWritten(value)}, which isn't in this level, so it was skipped`,
+            `${this.shown(held)} is ${scriptValueWritten(value)}, which isn't in this level, so it was skipped`,
           );
         return SCRIPT_NO_THING;
       }
       if (this.logging)
         this.report(
           isScriptList(value) && value.some(isScriptPointer)
-            ? `@${held} holds a list of things, so write "all" before it`
-            : `@${held} holds ${scriptValueWritten(value)}, not a thing, so it was skipped`,
+            ? `${this.shown(held)} holds a list of things, so write "all" before it`
+            : `${this.shown(held)} holds ${scriptValueWritten(value)}, not a thing, so it was skipped`,
         );
       return SCRIPT_NO_THING;
     }
@@ -510,7 +519,7 @@ export class Turn {
     if (this.parts.eachKeys.has(key)) {
       const one = thisOneOf(this.state.locals);
       if (one === undefined) return id;
-      return typeof one === "object" ? one.ref : SCRIPT_NO_THING;
+      return isScriptPointer(one) ? one.ref : SCRIPT_NO_THING;
     }
     const named = this.parts.things.named?.(this.own, id, key);
     if (named !== undefined) return named;
@@ -566,13 +575,14 @@ export class Turn {
 
   /**
    * What a "repeat all" or "repeat for … in" goes through: a family's
-   * things here, or a list's values (its things here). A @variable holding
-   * one value goes through that one; nothing, none.
+   * things here, a list's values (its things here), or a record's names. A
+   * @variable holding one value goes through that one; nothing, none.
    */
-  members(id: string): ScriptListItem[] {
+  members(id: string): ScriptList | ScriptRecord {
     const value = this.pointer(id);
+    if (isScriptRecord(value)) return value;
     if (isScriptList(value))
-      return value.filter((one) => typeof one !== "object" || this.isHere(one));
+      return value.filter((one) => !isScriptPointer(one) || this.isHere(one));
     if (isScriptPointer(value)) return this.isHere(value) ? [value] : [];
     if (typeof value === "string" || typeof value === "number") return [value];
     return [];
@@ -599,7 +609,7 @@ export class Turn {
     if (isScriptPointer(value)) return this.isGone(value) ? NOTHING : value;
     if (isScriptList(value)) {
       const gone = (one: ScriptListItem) =>
-        typeof one === "object" && this.isGone(one);
+        isScriptPointer(one) && this.isGone(one);
       if (value.some(gone)) return value.filter((one) => !gone(one));
     }
     return value;
@@ -614,7 +624,57 @@ export class Turn {
     return this.present(this.variableAsKept(name));
   }
 
+  /** What a path looks up now, name by name; undefined when a step is neither. */
+  private pathKeys({ steps }: ScriptPath): ScriptKey[] | undefined {
+    const keys: ScriptKey[] = [];
+    for (const step of steps) {
+      const key = scriptKeyOf(this.value(step));
+      if (key === undefined) return undefined;
+      keys.push(key);
+    }
+    return keys;
+  }
+
+  /** Changes what is at the end of a path: its @variable gets a new value. */
+  private changePath(
+    name: string,
+    path: ScriptPath,
+    change: (
+      root: ScriptValue,
+      keys: readonly ScriptKey[],
+    ) => { value: ScriptValue; made: string[] } | { why: string },
+  ): void {
+    const keys = this.pathKeys(path);
+    const done = keys
+      ? change(this.variable(path.base), keys)
+      : { why: "part of it isn't a name or a place" };
+    if ("why" in done) {
+      if (this.logging)
+        this.report(`${this.shown(name)} wasn't changed: ${done.why}`);
+      return;
+    }
+    if (this.logging)
+      for (const made of done.made)
+        this.report(
+          `There was no "${made}" in ${this.shown(path.base)}, so ${this.shown(name)} made it`,
+        );
+    this.setVariable(path.base, done.value);
+  }
+
+  /** `remove @months.2`. */
+  removeVariable(name: string): void {
+    const path = readPathVariable(name);
+    if (path) this.changePath(name, path, scriptWithout);
+  }
+
   variableAsKept(name: string): ScriptValue {
+    const path = readPathVariable(name);
+    if (path) {
+      const keys = this.pathKeys(path);
+      return keys
+        ? keys.reduce(scriptInside, this.variable(path.base))
+        : NOTHING;
+    }
     const property = readPropertyVariable(name);
     if (property)
       return (
@@ -728,7 +788,12 @@ export class Turn {
    * out, and the log says so: cut short, it could be wrong without a sign.
    */
   fits(name: string, value: ScriptValue): boolean {
-    if (typeof value !== "string" && !isScriptList(value)) return true;
+    if (
+      typeof value !== "string" &&
+      !isScriptList(value) &&
+      !isScriptRecord(value)
+    )
+      return true;
     const letters = JSON.stringify(value).length;
     const most = this.parts.valueMost;
     if (letters <= most) return true;
@@ -740,6 +805,13 @@ export class Turn {
   }
 
   setVariable(name: string, value: ScriptValue): void {
+    const path = readPathVariable(name);
+    if (path) {
+      this.changePath(name, path, (root, keys) =>
+        scriptWith(root, keys, value),
+      );
+      return;
+    }
     if (!this.fits(name, value)) return;
     const property = readPropertyVariable(name);
     if (property) {

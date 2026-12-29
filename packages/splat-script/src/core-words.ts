@@ -27,6 +27,7 @@ export type ScriptCoreWordId =
   | "add_to_list"
   | "remove_from_list"
   | "set_item"
+  | "remove_item"
   | "set_whether"
   | "set_random"
   | "goes_up_by"
@@ -156,6 +157,14 @@ export const SCRIPT_CORE_WORDS: {
     example: 'set item 2 of @months to "Feb"',
     help: "Change the value at one place in a list, counting from 1.",
     limits: { count: { min: 1, max: SCRIPT_LIST_MOST } },
+  },
+  remove_item: {
+    id: "remove_item",
+    kind: "remember",
+    // Only a path, "@months.2" (see check/paths.ts).
+    patterns: ["remove {variable}"],
+    example: "remove @months.2",
+    help: "Take a name and its value out of a record, or what's at one place out of a list.",
   },
   set_whether: {
     id: "set_whether",

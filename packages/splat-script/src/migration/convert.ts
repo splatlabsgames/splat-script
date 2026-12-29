@@ -10,6 +10,7 @@ import {
   type StrictSyntaxProblem,
 } from "../strict-validation";
 import {
+  asLegacyReading,
   explicitBlockEndings,
   legacyMigrationTree,
   legacyMigrationLanguage,
@@ -140,7 +141,10 @@ export function convertScript(
   const legacy = legacyMigrationLanguage(context.vocabulary);
   const tree = legacyMigrationTree(source, context.vocabulary);
   const before = context.reading
-    ? legacy.parse(source, context.legacyReading ?? context.reading)
+    ? legacy.parse(
+        source,
+        asLegacyReading(context.legacyReading ?? context.reading),
+      )
     : undefined;
   const commands = new Map<number, ScriptCommand | ScriptTell>();
   if (before) {

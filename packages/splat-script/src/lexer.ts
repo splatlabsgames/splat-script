@@ -9,7 +9,14 @@
  */
 import { cleanScriptThing, scriptIdKey, scriptThingShown } from "./ids";
 import type { SplatScript } from "./language";
-import { foldScriptMath } from "./math";
+import { foldScriptMath, type ScriptMath, scriptMathShown } from "./math";
+import {
+  pathVariable,
+  prefixedVariable,
+  readPathVariable,
+  type ScriptPathStep,
+  variableBase,
+} from "./paths";
 import type { ScriptProblemData } from "./problems";
 import type {
   FunctionArg,
@@ -286,7 +293,7 @@ function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
     const next = tokens[at + 1];
     let name: string | undefined;
     let last = at + 1;
-    if (next?.type === "variable" && !next.value.includes(":"))
+    if (next?.type === "variable" && !variableBase(next.value).includes(":"))
       name = next.value;
     else if (next?.type === "word") {
       // "trigger power-up" (one word) or "trigger power up" (two).
@@ -327,7 +334,7 @@ function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
     if (name === undefined) continue;
     tokens.splice(at, last - at + 1, {
       type: "variable",
-      value: TRIGGER_VARIABLE + name,
+      value: prefixedVariable(TRIGGER_VARIABLE, name),
       line: token.line,
       start: token.start,
       end: tokens[last]!.end,
@@ -462,6 +469,12 @@ export function sameScriptWho(a: ScriptWho, b: ScriptWho): boolean {
  * property, "my row".
  */
 export function scriptVariableShown(splat: SplatScript, name: string): string {
+  const path = readPathVariable(name);
+  if (path)
+    return [
+      scriptVariableShown(splat, path.base),
+      ...path.steps.map((step) => pathStepShown(splat, step)),
+    ].join(".");
   const property = readPropertyVariable(name);
   if (property) return scriptPropertyShown(splat, property);
   const theirs = readTheirVariable(name);
@@ -471,6 +484,60 @@ export function scriptVariableShown(splat: SplatScript, name: string): string {
   return name.startsWith(SHARED_VARIABLE)
     ? `shared @${name.slice(SHARED_VARIABLE.length)}`
     : `@${name}`;
+}
+
+/** One step of a path as it is written: Baker, "Mill door", 2, @who, (@n + 1). */
+function pathStepShown(splat: SplatScript, step: ScriptPathStep): string {
+  if (typeof step === "number") return String(step);
+  if (typeof step === "string")
+    return PLAIN_NAME.test(step) ? step : JSON.stringify(step);
+  const shown = (name: string) => scriptVariableShown(splat, name);
+  if ("math" in step) return `(${scriptMathShown(step, shown)})`;
+  return /^@\w+$/.test(shown(step.variable))
+    ? shown(step.variable)
+    : `(${shown(step.variable)})`;
+}
+
+/** A name a path can have with no quotes: not one that is only digits. */
+const PLAIN_NAME = /^(?!\d+$)[a-z0-9_]+$/i;
+
+/** One piece of a path as written, and where it ends. */
+type PathPiece =
+  | { end: number; name: string }
+  | { end: number; variable: string }
+  | { end: number; text: string }
+  /** What is in its round brackets, from `from` to `to`. */
+  | { end: number; from: number; to: number };
+
+/** The piece of a path after the "." at `dot`, if there is one. */
+function pathPiece(line: string, dot: number): PathPiece | undefined {
+  const at = dot + 1;
+  const word = /^(@?)([a-z0-9_]+)/i.exec(line.slice(at));
+  if (word)
+    return {
+      end: at + word[0].length,
+      ...(word[1] ? { variable: word[2]! } : { name: word[2]! }),
+    };
+  if (line[at] === '"') {
+    const close = closingQuote(line, at);
+    return close < 0
+      ? undefined
+      : { end: close + 1, text: unescapeWords(line.slice(at + 1, close)) };
+  }
+  if (line[at] !== "(") return undefined;
+  let depth = 0;
+  for (let index = at; index < line.length; index += 1) {
+    if (line[index] === '"') {
+      const close = closingQuote(line, index);
+      if (close < 0) return undefined;
+      index = close;
+    } else if (line[index] === "(") depth += 1;
+    else if (line[index] === ")") {
+      depth -= 1;
+      if (depth === 0) return { end: index + 1, from: at + 1, to: index };
+    }
+  }
+  return undefined;
 }
 
 /** What the lexer works out from a vocabulary, once. */
@@ -710,11 +777,8 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
     if (code.trim() !== "" && !carried) carrying = undefined;
     const settingsLine = carried || tables.settingsLine.test(code);
     const lineTokens: ScriptRawToken[] = [];
-    lexLine(splat, code, line, lineTokens, problems, settingsLine);
-    joinParts(lineTokens, 0, tables.parts);
-    joinLedProperties(lineTokens, tables);
-    joinTrigger(lineTokens, tables);
-    joinOwnedProperties(splat, lineTokens, placeIds, carried);
+    lexLine(splat, code, line, lineTokens, problems, placeIds, settingsLine);
+    joinTokens(splat, lineTokens, placeIds, carried);
     if (code.trim().endsWith(",") && (carried || /^\s*my\b/i.test(code)))
       carrying ??= indent;
     else if (carried) carrying = undefined;
@@ -737,6 +801,108 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
     end: last ? last.end : 0,
   });
   return { tokens, problems, lines: lines.slice(0, linesRead), placeIds };
+}
+
+/** A line's words joined: a thing's parts, properties, and a trigger's values. */
+function joinTokens(
+  splat: SplatScript,
+  tokens: ScriptRawToken[],
+  placeIds: ScriptToken[],
+  carried = false,
+) {
+  const tables = tablesOf(splat);
+  joinParts(tokens, 0, tables.parts);
+  joinLedProperties(tokens, tables);
+  joinTrigger(tokens, tables);
+  joinOwnedProperties(splat, tokens, placeIds, carried);
+}
+
+/** Whether a sum has a function in it, which only a whole line can run. */
+function mathHasCall(math: unknown): boolean {
+  if (typeof math !== "object" || math === null) return false;
+  return "call" in math || Object.values(math).some(mathHasCall);
+}
+
+/**
+ * The rest of a path after its @variable, which ends at `from`: its steps,
+ * and where it ends. Undefined when a piece of it can't be read, which is a
+ * problem already.
+ */
+function readPath(
+  splat: SplatScript,
+  text: string,
+  line: number,
+  from: number,
+  problems: ScriptLexProblem[],
+  placeIds: ScriptToken[],
+): { steps: ScriptPathStep[]; end: number } | undefined {
+  const steps: ScriptPathStep[] = [];
+  let end = from;
+  while (text[end] === ".") {
+    const piece = pathPiece(text, end);
+    if (!piece) break;
+    const refused = (code: string) => {
+      problems.push({
+        line,
+        start: end + 1,
+        end: piece.end,
+        ...said(splat, code, { piece: text.slice(end + 1, piece.end) }),
+      });
+      return undefined;
+    };
+    if ("name" in piece)
+      steps.push(/^\d+$/.test(piece.name) ? Number(piece.name) : piece.name);
+    else if ("text" in piece) steps.push(scriptWords(piece.text));
+    else if ("variable" in piece) {
+      const name = piece.variable.toLowerCase();
+      if (RESERVED_VARIABLES.has(name) || name.length > SCRIPT_VARIABLE_MAX)
+        return refused("path.one-value");
+      steps.push({ variable: name });
+    } else {
+      // Read where it is on the line, so its problems point there.
+      const inside: ScriptRawToken[] = [];
+      const known = problems.length;
+      lexLine(
+        splat,
+        " ".repeat(piece.from) + text.slice(piece.from, piece.to),
+        line,
+        inside,
+        problems,
+        placeIds,
+      );
+      joinTokens(splat, inside, placeIds);
+      const [value, ...more] = foldScriptMath(
+        inside,
+        problems,
+        SHARED_VARIABLE,
+        1,
+        (code, data) => splat.message(code, data),
+      );
+      if (problems.length > known) return undefined;
+      if (
+        value?.type === "group" ||
+        (more.length && [value, ...more].some((each) => each?.type === "word"))
+      )
+        return refused("path.no-functions");
+      if (!value || more.length) return refused("path.one-value");
+      if (value.type === "variable") steps.push({ variable: value.value });
+      else if (value.type === "math") {
+        if (mathHasCall(value.value)) return refused("path.no-functions");
+        steps.push(value.value satisfies ScriptMath);
+      } else if (
+        value.type === "text" ||
+        (value.type === "number" && !value.percent)
+      )
+        steps.push(
+          typeof value.value === "string"
+            ? scriptWords(value.value)
+            : value.value,
+        );
+      else return refused("path.one-value");
+    }
+    end = piece.end;
+  }
+  return { steps, end };
 }
 
 /** The result of splitting source for the strict, symbol-based grammar. */
@@ -775,7 +941,9 @@ function strictProblem(
         ? "I can't find the end of these words. Put a \" after them."
         : code === "strict.bare-at"
           ? "A variable needs a name after @."
-          : `Unexpected character "${value}".`;
+          : code === "strict.path-needs-name"
+            ? "A dot after a variable needs a name after it, like @baker.hello or @people.@who."
+            : `Unexpected character "${value}".`;
   return { line, start, end, code, message };
 }
 
@@ -872,14 +1040,40 @@ function strictLexLine(
         index += 1;
         continue;
       }
+      const start = index;
+      index += name[0].length;
+      while (text[index] === ".") {
+        const piece = pathPiece(text, index);
+        if (!piece) {
+          problems.push(
+            strictProblem(
+              "strict.path-needs-name",
+              line,
+              index,
+              index + 1,
+              char,
+            ),
+          );
+          index += 1;
+          break;
+        }
+        // A sum in it is held to the same grammar.
+        if ("from" in piece)
+          strictLexLine(
+            " ".repeat(piece.from) + text.slice(piece.from, piece.to),
+            line,
+            [],
+            problems,
+          );
+        index = piece.end;
+      }
       tokens.push({
         type: "variable",
         value: name[1]!.toLowerCase(),
         line,
-        start: index,
-        end: index + name[0].length,
+        start,
+        end: index,
       });
-      index += name[0].length;
       continue;
     }
     const word = WORD.exec(text.slice(index));
@@ -1009,10 +1203,31 @@ function lexLine(
   line: number,
   tokens: ScriptRawToken[],
   problems: ScriptLexProblem[],
+  /** The IDs inside the properties a path's sums read (see ScriptLexed). */
+  placeIds: ScriptToken[],
   /** A "my" line, or one it carries on over: a comma parts its settings. */
   settingsLine = false,
 ) {
   let index = 0;
+  /** A @variable, with the path after it; false when that can't be read. */
+  const variable = (name: string, start: number, end: number): boolean => {
+    const path = readPath(splat, text, line, end, problems, placeIds);
+    if (!path) {
+      tokens.push({ type: "broken", line, start, end: text.trimEnd().length });
+      return false;
+    }
+    tokens.push({
+      type: "variable",
+      value: path.steps.length
+        ? pathVariable({ base: name, steps: path.steps })
+        : name,
+      line,
+      start,
+      end: path.end,
+    });
+    index = path.end;
+    return true;
+  };
   while (index < text.length) {
     const char = text[index];
     if (char === '"') {
@@ -1095,14 +1310,8 @@ function lexLine(
         return;
       }
       if (name) {
-        tokens.push({
-          type: "variable",
-          value: name[1].toLowerCase(),
-          line,
-          start: index,
-          end: index + name[0].length,
-        });
-        index += name[0].length;
+        if (!variable(name[1].toLowerCase(), index, index + name[0].length))
+          return;
         continue;
       }
       problems.push({
@@ -1209,14 +1418,10 @@ function lexLine(
           !RESERVED_VARIABLES.has(owned[1].toLowerCase())
         ) {
           const end = close + 1 + owned[0].length;
-          tokens.push({
-            type: "variable",
-            value: theirVariable(name, owned[1].toLowerCase()),
-            line,
-            start: index,
-            end,
-          });
-          index = end;
+          if (
+            !variable(theirVariable(name, owned[1].toLowerCase()), index, end)
+          )
+            return;
           continue;
         }
         tokens.push({

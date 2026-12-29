@@ -15,7 +15,7 @@ const SPEC = path.join(path.dirname(fileURLToPath(import.meta.url)), "../spec");
 
 /** What the player writes by itself, about a step it couldn't do. */
 const PLAYERS_OWN =
-  /^Dividing by 0 can't be done|, so nothing was (added|changed|taken out)/;
+  /^Dividing by 0 can't be done|, so nothing was (added|changed|taken out)| wasn't changed: /;
 
 /** A time to the millisecond, as the pages have them. */
 const timed = (seconds: number) => Math.round(seconds * 1000) / 1000;

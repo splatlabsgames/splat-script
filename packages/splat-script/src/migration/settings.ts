@@ -8,7 +8,7 @@ import {
 } from "@splatlabsgames/splat-script-legacy";
 import { commentStart } from "../lexer";
 import type { MigrationContext, MigrationEdit, MigrationNote } from "./convert";
-import { legacyMigrationLanguage } from "./structure";
+import { asLegacyReading, legacyMigrationLanguage } from "./structure";
 
 /** Expand valid legacy clauses using their parsed commands and inherited timing. */
 export function compactSettings(
@@ -20,7 +20,10 @@ export function compactSettings(
   const result = new Map<number, string>();
   if (!context.reading) return result;
   const legacy = legacyMigrationLanguage(context.vocabulary);
-  const parsed = legacy.parse(source, context.legacyReading ?? context.reading);
+  const parsed = legacy.parse(
+    source,
+    asLegacyReading(context.legacyReading ?? context.reading),
+  );
   const commands = new Map<number, ScriptCommand[]>();
   const visit = (value: unknown) => {
     if (Array.isArray(value)) {

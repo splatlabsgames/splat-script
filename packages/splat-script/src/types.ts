@@ -1,6 +1,6 @@
 /**
  * The types a @variable can have, worked out before a script runs: a
- * number, words, yes or no, a thing of some kind, or a list. The kinds of
+ * number, words, yes or no, a record, a thing of some kind, or a list. The kinds of
  * thing are the game's (its vocabulary's `thingKinds`); "thing" is every
  * game's, and the widest.
  *
@@ -9,16 +9,17 @@
 import type { SplatScript } from "./language";
 
 /**
- * What a list holds: things of a kind, or words or numbers written out.
+ * What a list holds: things of a kind, or words, numbers or records.
  */
 export type ScriptListOf<Pointer extends string = string> =
-  Pointer | "words" | "number";
+  Pointer | "words" | "number" | "record";
 
 /** A @variable's type. */
 export type ScriptType<Pointer extends string = string> =
   | "number"
   | "words"
   | "yes_no"
+  | "record"
   /** A question with mixed answers: it takes anything later too. */
   | "mixed"
   | { pointer: Pointer }
@@ -51,9 +52,9 @@ function tablesOf(splat: SplatScript): TypeTables {
   });
 }
 
-/** Whether a list holds words or numbers, not things. */
-export function isPlainListOf(of: string): of is "words" | "number" {
-  return of === "words" || of === "number";
+/** Whether a list holds words, numbers or records, not things. */
+export function isPlainListOf(of: string): of is "words" | "number" | "record" {
+  return of === "words" || of === "number" || of === "record";
 }
 
 /** How messages name one of a kind of thing, and many: "a robot", "robots". */
@@ -69,10 +70,12 @@ export function scriptTypeName(splat: SplatScript, type: ScriptType): string {
   if (type === "number") return "a number";
   if (type === "words") return "words";
   if (type === "yes_no") return "yes or no";
+  if (type === "record") return "a record";
   if (type === "mixed") return "anything";
   if ("pointer" in type) return scriptThingKindName(splat, type.pointer)[0];
   if (type.list === "words") return "a list of words";
   if (type.list === "number") return "a list of numbers";
+  if (type.list === "record") return "a list of records";
   return `a list of ${scriptThingKindName(splat, type.list)[1]}`;
 }
 
@@ -101,7 +104,7 @@ export function scriptTypeFits(
   return false;
 }
 
-/** Whether a type is a list: of things, words or numbers. */
+/** Whether a type is a list, whatever it holds. */
 export function isScriptListType(type: ScriptType | undefined): boolean {
   return typeof type === "object" && "list" in type;
 }
@@ -125,7 +128,8 @@ export function scriptItemType<Pointer extends string>(
 export function scriptListTypeOf<Pointer extends string>(
   type: ScriptType<Pointer> | undefined,
 ): ScriptType<Pointer> | undefined {
-  if (type === "words" || type === "number") return { list: type };
+  if (type === "words" || type === "number" || type === "record")
+    return { list: type };
   if (typeof type !== "object") return undefined;
   return "pointer" in type ? { list: type.pointer } : type;
 }

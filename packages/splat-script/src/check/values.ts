@@ -25,6 +25,7 @@ import {
   type ScriptMathSide,
   scriptMathVariables,
 } from "../math";
+import { variableBase, variablesRead } from "../paths";
 import {
   editDistance,
   isScriptValueAsIs,
@@ -190,10 +191,12 @@ export function misspeltVariables(
     ...setElsewhere,
   ]);
   /** "shared @x" and a character's own @x are the same name here. */
-  const bare = (name: string) =>
-    name.startsWith(SHARED_VARIABLE)
+  const bare = (written: string) => {
+    const name = variableBase(written);
+    return name.startsWith(SHARED_VARIABLE)
       ? name.slice(SHARED_VARIABLE.length)
       : name;
+  };
   const reads: { name: string; line: number }[] = [];
   const readText = (text: string | undefined, line: number) => {
     // "the {Guard} @x" in words is the Guard's, not this script's.
@@ -205,7 +208,12 @@ export function misspeltVariables(
   const command = (step: ScriptCommand) => {
     const { args, line } = step;
     if (scriptWordOf(splat, step.word).sets) {
-      if (args.variable) sets.add(bare(args.variable));
+      if (args.variable) {
+        sets.add(bare(args.variable));
+        // "@people.@who.met = yes" reads @who.
+        for (const name of variablesRead(args.variable).slice(1))
+          reads.push({ name, line });
+      }
     } else if (args.variable) reads.push({ name: args.variable, line });
     for (const name of valueReads(args.value)) reads.push({ name, line });
     for (const name of valueReads(args.valueTo)) reads.push({ name, line });
@@ -292,7 +300,10 @@ export function misspeltVariables(
   for (const rule of rules) statements(rule.body);
   const problems: ScriptProblem[] = [];
   const noted = new Set<string>();
-  for (const each of reads) {
+  const every = reads.flatMap(({ name, line }) =>
+    variablesRead(name).map((one) => ({ name: one, line })),
+  );
+  for (const each of every) {
     // "my row" and the like are worked out, never set.
     if (readPropertyVariable(each.name)) continue;
     const read = { ...each, name: bare(each.name) };

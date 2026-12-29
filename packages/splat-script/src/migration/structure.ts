@@ -16,13 +16,25 @@ import type { Vocabulary } from "../vocabulary";
 
 const legacy = createSplatScript({ name: "migration-v1" });
 
+type LegacyReading = Parameters<typeof legacy.parse>[1];
+
+/**
+ * What is known of a script's game, for the v1 reader. It is the same shape;
+ * only the kinds of value have grown since, and a v1 script has none of those.
+ */
+export function asLegacyReading(reading: object): LegacyReading {
+  return reading as LegacyReading;
+}
+
 /** Adapt declarative current patterns to the pinned migration-only reader. */
 export function legacyMigrationLanguage(vocabulary?: Vocabulary) {
   if (!vocabulary) return legacy;
+  type LegacyVocabulary = Parameters<typeof createSplatScript>[0];
+  const { words, ...rest } = vocabulary;
   return createSplatScript({
-    ...vocabulary,
-    words: vocabulary.words?.map((word) => ({
-      ...word,
+    ...(rest as LegacyVocabulary),
+    words: words?.map((word) => ({
+      ...(word as NonNullable<LegacyVocabulary["words"]>[number]),
       patterns: isScriptCoreWord(word.id)
         ? SCRIPT_CORE_WORDS[word.id].patterns
         : ["variable_starts_at", "starting_variable"].includes(word.id)

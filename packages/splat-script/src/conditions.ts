@@ -28,7 +28,7 @@ import {
   type ScriptValueArg,
 } from "./phrases";
 import type { ScriptProblem, ScriptProblemData } from "./problems";
-import type { ScriptList, ScriptPointer } from "./values";
+import type { ScriptList, ScriptPointer, ScriptRecord } from "./values";
 import type { PropertyDef } from "./vocabulary";
 import {
   scriptOwnerIs,
@@ -448,8 +448,11 @@ function readListCheck(
   };
 }
 
-/** A value as a check's own words can write it: never a list or a pointer. */
-type WrittenValue = Exclude<ScriptValueArg, ScriptPointer | ScriptList>;
+/** A value as a check's own words can write it: never a list, a record or a pointer. */
+type WrittenValue = Exclude<
+  ScriptValueArg,
+  ScriptPointer | ScriptList | ScriptRecord
+>;
 
 /** A token as a value a check compares against, or undefined. */
 function tokenValue(token: PhraseToken): WrittenValue | undefined {

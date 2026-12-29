@@ -15,11 +15,14 @@ import { scriptIdKey } from "../ids";
 import { readPropertyVariable, scriptVariableShown } from "../lexer";
 import { isScriptMath, scriptMathShown } from "../math";
 import { isScriptValueAsIs, type ScriptValueArg } from "../phrases";
+import { scriptKeyOf } from "../records";
 import {
   isNothing,
   isScriptList,
   isScriptNumeric,
+  isScriptRecord,
   scriptListHas,
+  scriptNameIndex,
   scriptValuesCompare,
   scriptValueWritten,
   type ScriptValue,
@@ -56,14 +59,17 @@ function sideValue(turn: Turn, value: ScriptValueArg): ScriptValue {
 }
 
 /**
- * Whether a list holds a value; a value that isn't a list holds only
- * itself. Nothing is in nothing.
+ * Whether a list holds a value, or a record has a name; any other value
+ * holds only itself. Nothing is in nothing.
  */
 function listHolds(list: ScriptValue, value: ScriptValue): boolean {
   if (isNothing(value)) return false;
-  return isScriptList(list)
-    ? scriptListHas(list, value)
-    : scriptValuesCompare(value, "eq", list);
+  if (isScriptList(list)) return scriptListHas(list, value);
+  if (isScriptRecord(list)) {
+    const key = scriptKeyOf(value);
+    return key !== undefined && scriptNameIndex(list, key) >= 0;
+  }
+  return scriptValuesCompare(value, "eq", list);
 }
 
 function coreHolds(
@@ -88,7 +94,8 @@ function coreHolds(
       return (
         isNothing(value) ||
         value === "" ||
-        (isScriptList(value) && value.length === 0)
+        (isScriptList(value) && value.length === 0) ||
+        (isScriptRecord(value) && value.record.length === 0)
       );
     }
     case "chance":

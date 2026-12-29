@@ -202,23 +202,24 @@ the same name.
 
 ### Canonical syntax and block structure
 
-| Code                          | Kind  | What it says                                                     |
-| ----------------------------- | ----- | ---------------------------------------------------------------- |
-| `strict.open-quote`           | error | Close these quoted words with a double quote.                    |
-| `strict.bare-at`              | error | A variable needs a name after @.                                 |
-| `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.     |
-| `strict.unexpected-character` | error | This character is not part of the language outside quoted text.  |
-| `strict.block.end`            | error | Close each block with its own end.                               |
-| `strict.end.label`            | error | Use one bare end for each block.                                 |
-| `strict.end.stray`            | error | This end has no open block.                                      |
-| `strict.else.stray`           | error | Else belongs inside an if block.                                 |
-| `strict.header.then`          | error | An if header ends at its condition; remove then.                 |
-| `strict.assignment.increment` | error | Write the new value explicitly, for example @count = @count + 1. |
-| `strict.assignment.start`     | error | Initial values use =, for example @count = 0.                    |
-| `strict.assignment.is`        | error | Assignments use = instead of is.                                 |
-| `strict.setting.compact`      | error | Put each setting on its own line, using =.                       |
-| `strict.condition.operator`   | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                 |
-| `strict.condition.assignment` | error | Use == to compare values; = assigns a value.                     |
+| Code                          | Kind  | What it says                                                                     |
+| ----------------------------- | ----- | -------------------------------------------------------------------------------- |
+| `strict.open-quote`           | error | Close these quoted words with a double quote.                                    |
+| `strict.bare-at`              | error | A variable needs a name after @.                                                 |
+| `strict.path-needs-name`      | error | A dot after a variable needs a name after it, like @baker.hello or @people.@who. |
+| `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.                     |
+| `strict.unexpected-character` | error | This character is not part of the language outside quoted text.                  |
+| `strict.block.end`            | error | Close each block with its own end.                                               |
+| `strict.end.label`            | error | Use one bare end for each block.                                                 |
+| `strict.end.stray`            | error | This end has no open block.                                                      |
+| `strict.else.stray`           | error | Else belongs inside an if block.                                                 |
+| `strict.header.then`          | error | An if header ends at its condition; remove then.                                 |
+| `strict.assignment.increment` | error | Write the new value explicitly, for example @count = @count + 1.                 |
+| `strict.assignment.start`     | error | Initial values use =, for example @count = 0.                                    |
+| `strict.assignment.is`        | error | Assignments use = instead of is.                                                 |
+| `strict.setting.compact`      | error | Put each setting on its own line, using =.                                       |
+| `strict.condition.operator`   | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                                 |
+| `strict.condition.assignment` | error | Use == to compare values; = assigns a value.                                     |
 
 ### Matching a line to a word
 
@@ -730,6 +731,27 @@ the same name.
 | Code                 | Kind    | What it says                                |
 | -------------------- | ------- | ------------------------------------------- |
 | `variable.never-set` | warning | Nothing sets @‹name›. Did you mean @‹near›? |
+
+### Paths
+
+| Code                | Kind  | What it says                                                                                                                                       |
+| ------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path.one-value`    | error | "‹piece›" isn't one name or number to look for. After a dot goes a name, like "@people.Baker", or a @variable that holds one, like "@people.@who". |
+| `path.no-functions` | error | Only a @variable or a sum can go in "‹piece›", not a function or a check. Keep the answer in a @variable first, like "@people.@who".               |
+| `path.not-here`     | error | "‹path›" can't go at the top of a script, only a whole variable like "‹variable›". Set "‹path›" in a rule instead.                                 |
+
+### `remove`
+
+| Code                | Kind  | What it says                                                                                               |
+| ------------------- | ----- | ---------------------------------------------------------------------------------------------------------- |
+| `remove.needs-path` | error | Say what to take out of ‹variable›, like "remove ‹variable›.2". To empty it, write "‹variable› = nothing". |
+
+### Records
+
+| Code               | Kind  | What it says                                                       |
+| ------------------ | ----- | ------------------------------------------------------------------ |
+| `record.no-things` | error | A record can't hold {‹id›}. Keep its name in quotes, like "‹id›".  |
+| `record.no-kind`   | error | A record can hold any kind of value, so write just "empty record". |
 
 ### Kinds of value
 

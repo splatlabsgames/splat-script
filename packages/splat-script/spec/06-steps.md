@@ -22,6 +22,7 @@ have turned off.
 | `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                  |
 | `remove_from_list` | `remove {value} from {variable}`                                                                                                                   | step          | `remove "Jan" from @months`             |
 | `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`        |
+| `remove_item`      | `remove {variable}`                                                                                                                                | step          | `remove @months.2`                      |
 | `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`             |
 | `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100` |
 | `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                     |
@@ -38,6 +39,7 @@ own-step = "wait" [ "for" ] duration
            | "random" "number" "from" sum "to" sum )
          | "add" value "to" variable
          | "remove" value "from" variable
+         | "remove" variable
          | "set" "item" value "of" variable "to" value
          | ( "give" | "gives" ) "back" ( value | list )
          | "stop" ( "repeating" | "triggering" )
@@ -106,8 +108,9 @@ It logs:
   A variable that holds nothing, yes or no is first made an empty list, and one
   that holds any other value a list of that one.
 - `remove "May" from @months` takes out the first value that is the same.
-- `set item 2 of @months to "Feb"` changes the value at a place. The place is
-  rounded to a whole number.
+- `@months.2 = "Feb"` changes the value at a place, and `remove @months.2` takes it
+  out. The place is rounded to a whole number. `set item 2 of @months to "Feb"` is
+  another way to write the first.
 
 A step that can't be done changes nothing: a place the list doesn't have, a value
 that isn't in it, one of another kind than those it holds, `nothing`, `yes` or
@@ -128,8 +131,8 @@ when I start
   add yes to @l
   log "@l"
   remove 2 from @l
-  set item 1 of @l to 9
-  set item 7 of @l to 9
+  @l.1 = 9
+  @l.7 = 9
   log "@l"
 end
 ```
@@ -175,7 +178,7 @@ rounds   = "forever"
   counts down when the first is bigger. `by 2` counts in twos. What it counts by
   must be more than 0; when a variable makes it 0 or less, the steps are skipped.
   The numbers are read once, before the first round.
-- **For each** goes through the values the list had when the repeat started, so
+- **For each** goes through the values the list or [record](03-values.md#reading-a-record) had when the repeat started, so
   changing the list inside changes nothing about the rounds. A family's are those
   in it then.
 - **`repeat all`** does the same for things, and the entity that the game's
@@ -295,7 +298,7 @@ These are for the one making the game. A player's screen never shows them.
 - `log "I have @coins coins"` writes the words, with the variables in them filled in.
   Words that come to nothing still write a line, an empty one.
 - `log @coins` writes what a variable or property holds. How that looks is left to
-  the game.
+  the game. A record's should have its values too, not only its names.
 - `test if @coins == 3` writes whether a check is true. It can have a name:
   `test "starts with 3" if @coins == 3`.
 

@@ -221,7 +221,7 @@ test("a change can take time, and a move a timing", () => {
 test("an empty list can be written to hold the game's kinds of thing", () => {
   assert.deepEqual(
     [...scriptListOfNames(robots).keys()],
-    ["words", "numbers", "things", "robots", "shelves"],
+    ["words", "numbers", "things", "records", "robots", "shelves"],
   );
   assert.deepEqual(reads("@crew = a list of shelves", DEPOT_ROLLER)?.args, {
     variable: "crew",

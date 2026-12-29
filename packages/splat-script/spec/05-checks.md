@@ -114,14 +114,15 @@ not
 
 ## Lists and families
 
-| Written                       | True when                                   |
-| ----------------------------- | ------------------------------------------- |
-| `"Feb" is in @months`         | A value in the list is the same as this one |
-| `{Baker} is in {Guards}`      | The thing is in the family                  |
-| `@who is not in @found`       | No value in the list is the same            |
-| `@months is empty`            | It is an empty list, nothing, or `""`       |
-| `all @people are in {Guards}` | Every thing the list holds is               |
-| `any @people are in {Guards}` | At least one is                             |
+| Written                       | True when                                        |
+| ----------------------------- | ------------------------------------------------ |
+| `"Feb" is in @months`         | A value in the list is the same as this one      |
+| `"hello" is in @baker`        | The [record](03-values.md#records) has that name |
+| `{Baker} is in {Guards}`      | The thing is in the family                       |
+| `@who is not in @found`       | No value in the list is the same                 |
+| `@months is empty`            | It is an empty list or record, nothing, or `""`  |
+| `all @people are in {Guards}` | Every thing the list holds is                    |
+| `any @people are in {Guards}` | At least one is                                  |
 
 - A value that isn't a list holds only itself, so `3 is in @x` is true when `@x`
   is 3. Nothing is never in anything.

@@ -51,14 +51,16 @@ own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
-piece      = WORD | NUMBER | PERCENT | TEXT | VARIABLE | ID | SIGN
+piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
 reserved   = "when" | "every" | "after" | "if" | "else" | "end" | "repeat"
            | "stop" | "learn" | "secret" | "my" | "not" | "and" | "or"
 
 list       = value "," value { "," value }
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
+           | "empty" "record"
 
-variable = [ "my" | "shared" ] VARIABLE | ID VARIABLE
+variable = ( [ "my" | "shared" ] VARIABLE | ID VARIABLE ) { "." look }
+look     = NAME | NUMBER | TEXT | VARIABLE | "(" value ")"
 
 property = ( "my" | ID ) WORD { WORD } [ ( "to" | "from" ) ( ID | "me" ) ]
          | WORD WORD { WORD }
@@ -110,6 +112,7 @@ own-step = "wait" [ "for" ] duration
            | "random" "number" "from" sum "to" sum )
          | "add" value "to" variable
          | "remove" value "from" variable
+         | "remove" variable
          | "set" "item" value "of" variable "to" value
          | ( "give" | "gives" ) "back" ( value | list )
          | "stop" ( "repeating" | "triggering" )
@@ -176,6 +179,8 @@ every game, so that a script reads the same everywhere.
 | Letters of words a `@variable` holds      | 1000                    |
 | A number a `@variable` holds              | -999999999 to 999999999 |
 | Values in a list                          | 1000                    |
+| Names in a record                         | 1000                    |
+| Records and lists inside each other       | 10                      |
 | Letters in a `@variable`'s value, as JSON | 100000                  |
 | Functions inside each other               | 16                      |
 | `repeat N times`                          | 1 to 20                 |

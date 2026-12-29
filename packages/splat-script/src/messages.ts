@@ -15,6 +15,8 @@ import {
 export const SCRIPT_MESSAGES = {
   "strict.open-quote": "Close these quoted words with a double quote.",
   "strict.bare-at": "A variable needs a name after @.",
+  "strict.path-needs-name":
+    "A dot after a variable needs a name after it, like @baker.hello or @people.@who.",
   "strict.malformed-operator":
     "Use one contiguous operator: =, ==, !=, <, <=, >, or >=.",
   "strict.unexpected-character":
@@ -48,6 +50,22 @@ export const SCRIPT_MESSAGES = {
   "lex.brackets": "Leave the brackets off: ${plain}",
   "lex.part-comma":
     "A part is named with words, not a comma. Did you mean ${better}?",
+
+  // Paths, "@people.@who.met" (lexer.ts, check/paths.ts).
+  "path.one-value":
+    '"${piece}" isn\'t one name or number to look for. After a dot goes a name, like "@people.Baker", or a @variable that holds one, like "@people.@who".',
+  "path.no-functions":
+    'Only a @variable or a sum can go in "${piece}", not a function or a check. Keep the answer in a @variable first, like "@people.@who".',
+  "path.not-here":
+    '"${path}" can\'t go at the top of a script, only a whole variable like "${variable}". Set "${path}" in a rule instead.',
+  "remove.needs-path":
+    'Say what to take out of ${variable}, like "remove ${variable}.2". To empty it, write "${variable} = nothing".',
+
+  // Records.
+  "record.no-things":
+    'A record can\'t hold {${id}}. Keep its name in quotes, like "${id}".',
+  "record.no-kind":
+    'A record can hold any kind of value, so write just "empty record".',
 
   // Math in a value (math.ts).
   "math.words":

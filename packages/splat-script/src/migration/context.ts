@@ -12,7 +12,7 @@ import {
   type MigrationContext,
   type MigrationResult,
 } from "./convert";
-import { legacyMigrationLanguage } from "./structure";
+import { asLegacyReading, legacyMigrationLanguage } from "./structure";
 
 type RelatedSource = { source: string; owner: ScriptOwner };
 export type MigrationSources = {
@@ -64,7 +64,10 @@ export function prepareMigrationContext(
     const before =
       result.status === "current"
         ? after
-        : legacy.parse(source.source, { owner, scopes: oldScope });
+        : legacy.parse(
+            source.source,
+            asLegacyReading({ owner, scopes: oldScope }),
+          );
     if (kind === "family") {
       const name = sources.family?.name;
       reading.scopes.family = {
@@ -76,7 +79,12 @@ export function prepareMigrationContext(
       legacyReading.scopes.family = {
         name,
         words: before.words,
-        rules: new Set(before.rules.map((rule) => legacyRuleKey(rule.event))),
+        // (The two readers' events differ only in the values they could hold.)
+        rules: new Set(
+          before.rules.map((rule) =>
+            legacyRuleKey(rule.event as Parameters<typeof legacyRuleKey>[0]),
+          ),
+        ),
         variables: legacyVariables(legacy, source.source),
       };
     } else {

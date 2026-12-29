@@ -116,16 +116,18 @@ many     = value { "," value }
 
 The names are for tools, and never appear in a script. More exactly:
 
-- `a random one of` picks from the values given. A list among them, or a family,
-  counts as each of its values. With none to pick from it gives nothing.
+- `a random one of` picks from the values given. A list among them, a family or a
+  [record](03-values.md#records) counts as each of its values. With none to pick from it gives nothing.
 - `item N of` rounds N to a whole number. Of a value that isn't a list, item 1 is
-  the value itself. A place the list doesn't have gives nothing.
+  the value itself. A place the list doesn't have gives nothing. `item 2 of @months` is
+  `@months.2`, but it is for lists only.
 - `replace` doesn't care about capitals when it looks for the words. With no
   words to look for, it changes nothing.
 - `the words in` splits words at their spaces, and any number of them together count
   as one. Commas and full stops stay on the word they touch. Of nothing, or words
   with only spaces in them, it gives an empty list.
-- `the number of @x` is 1 for a value that isn't a list, and 0 for nothing.
+- `the number of @x` is how many names a record has. It is 1 for any other value that
+  isn't a list, and 0 for nothing.
 - `the remainder of A / B` has the sign of A, and is 0 when B is 0.
 - `the bigger of` and `the smaller of` take each value as a number.
 - The date and the hour are the real ones. Which time zone they are in is left to

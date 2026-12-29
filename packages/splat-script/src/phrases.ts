@@ -31,6 +31,7 @@ import {
   NOTHING,
   isScriptList,
   isScriptPointer,
+  isScriptRecord,
   scriptValueWritten,
   type ScriptLiteral,
   type ScriptValue,
@@ -127,6 +128,8 @@ export type ScriptCoreArgs = {
   listOf?: string;
   /** `a list of apples`: a kind of list there isn't, for its red note. */
   listOfUnknown?: string;
+  /** `empty record of words`: a record has no kind, for its red note. */
+  recordOf?: string;
   /** A plain number, like lives. */
   count?: number;
 };
@@ -146,6 +149,26 @@ export function scriptListOfNames(
   splat: SplatScript,
 ): ReadonlyMap<string, string> {
   return tablesOf(splat).listOf;
+}
+
+/**
+ * `empty record`, with an "an" or without, from `at` to the end: how many
+ * tokens it is, and the word after "of", which it can't have.
+ */
+export function readEmptyRecord(
+  tokens: readonly PhraseToken[],
+  at: number,
+): { length: number; of?: string } | undefined {
+  const words = tokens
+    .slice(at)
+    .map((token) => (token.type === "word" ? token.value : ""));
+  const lead = words[0] === "a" || words[0] === "an" ? 1 : 0;
+  if (words[lead] !== "empty" || words[lead + 1] !== "record") return undefined;
+  const rest = words.slice(lead + 2);
+  if (rest.length === 0) return { length: words.length };
+  return rest.length === 2 && rest[0] === "of"
+    ? { length: words.length, of: rest[1]! }
+    : undefined;
 }
 
 /**
@@ -216,7 +239,8 @@ export function isScriptValueAsIs<Kind extends string>(
     value === null ||
     typeof value !== "object" ||
     isScriptList(value as ScriptValue) ||
-    isScriptPointer(value as ScriptValue)
+    isScriptPointer(value as ScriptValue) ||
+    isScriptRecord(value as ScriptValue)
   );
 }
 
@@ -566,6 +590,7 @@ function tablesOf(splat: SplatScript): PhraseTables {
         ["words", "words"],
         ["numbers", "number"],
         ["things", "thing"],
+        ["records", "record"],
         ...(vocabulary.thingKinds ?? []).flatMap((kind) =>
           kind.listed ? [[kind.name[1], kind.id] as const] : [],
         ),
@@ -893,6 +918,15 @@ function matchPatternOnce(
           end: tokens[index + empty.length - 1].end,
         };
         index += empty.length;
+        continue;
+      }
+      // "empty record": one with no names yet.
+      const record = readEmptyRecord(tokens, index);
+      if (record) {
+        args.value = { record: [] };
+        if (record.of !== undefined) args.recordOf = record.of;
+        spans.value = { start: token.start, end: tokens.at(-1)!.end };
+        index += record.length;
         continue;
       }
       if (token.type === "number" && !token.percent) args.value = token.value;
@@ -2655,6 +2689,10 @@ function clampArgs(
       kind: args.listOfUnknown,
       kinds: [...t.listOf.keys()].join(", ").replace(/, (?=[^,]*$)/, " or "),
     });
+    return null;
+  }
+  if (args.recordOf !== undefined) {
+    say("error", spans.value, "record.no-kind");
     return null;
   }
   if (args.answersFrom !== undefined && args.answers) {

@@ -21,6 +21,7 @@ import {
 } from "../lexer";
 import { isWordToken, type ScriptLine } from "../lines";
 import { scriptMathVariables } from "../math";
+import { variablesRead } from "../paths";
 import {
   editDistance,
   readScriptPhrase,
@@ -112,10 +113,11 @@ export abstract class TellReader extends CallReader {
   protected triggerValuesFit(line: ScriptLine): boolean {
     const used = line.tokens.flatMap(function each(token): string[] {
       if (token.type === "variable")
-        return readTriggerVariable(token.value) === undefined
-          ? []
-          : [token.value];
-      if (token.type === "math") return scriptMathVariables(token.value);
+        return variablesRead(token.value).filter(
+          (name) => readTriggerVariable(name) !== undefined,
+        );
+      if (token.type === "math")
+        return scriptMathVariables(token.value).flatMap(variablesRead);
       return [];
     });
     const each = this.eachDepth === 0 ? this.entityOn(line, "each") : undefined;
@@ -217,7 +219,9 @@ export abstract class TellReader extends CallReader {
     const [head, part] = held !== undefined ? [idValue] : idParts(idValue);
     const parts = this.splat.vocabulary.parts;
     const shown =
-      held !== undefined ? `@${held}` : scriptThingShown(idValue, parts?.own);
+      held !== undefined
+        ? scriptVariableShown(this.splat, held)
+        : scriptThingShown(idValue, parts?.own);
     const ownWhole = parts !== undefined && scriptIdKey(head) === parts.own;
     if (part === undefined && ownWhole) {
       this.error(line, this.say("parts.whole-not-told", { own: parts.own }));

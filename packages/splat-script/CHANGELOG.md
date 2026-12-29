@@ -5,6 +5,16 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add records, which hold values by name: `@people.Baker.met = yes`. A path of dots reads and changes what is inside one: a name, `@people.Baker`, the name a variable holds, `@people.@who`, a name in quotes, `@doors."Mill door"`, or a place in a list, `@months.2` and `@months.(@n + 1)`. It goes wherever a variable can. In quotes it needs round brackets, `"(@people.@who.hello)"`. `empty record` makes one with nothing in it, `repeat for @name, @value in @prices` goes through one, and `"Bread" is in @prices`, `is empty` and `the number of` work on one too.
+
+- Add `remove @people.Baker` and `remove @months.2`, which take out a name or a place.
+
+- A list can hold records.
+
+- `ScriptValue` has one more kind, `{ record: [["met", true]] }`, and so does `ScriptListItem`: code that takes any object in a list for a thing should ask `isScriptPointer`. A script that uses none of this compiles and plays as it did, and saved games go on.
+
+- Messages about a variable that stands for a thing write it as the script does, `@door` and not `{door}`.
+
 ## 0.5.0 (2026-12-29)
 
 - Add `local @name = …`, a variable that belongs to its function. The functions it calls don't see it, and any other variable with that name is left alone.

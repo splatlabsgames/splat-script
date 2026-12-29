@@ -5,9 +5,12 @@
  * the slots written as @variables are read.
  */
 import { readTheirVariable, SHARED_VARIABLE } from "../lexer";
+import { readPathVariable } from "../paths";
 import type { ScriptArgs, ScriptValueArg } from "../phrases";
+import { scriptListClash } from "../records";
 import {
   isScriptList,
+  isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
   type ScriptListItem,
@@ -128,7 +131,13 @@ function startMode(turn: Turn, word: string, args: ScriptArgs): void {
  */
 function setOwnVariable(turn: Turn, args: ScriptArgs, secret: boolean): void {
   const name = args.variable;
-  if (!name || name.startsWith(SHARED_VARIABLE) || readTheirVariable(name))
+  // (A path here is an error already: the setting is the whole @variable.)
+  if (
+    !name ||
+    name.startsWith(SHARED_VARIABLE) ||
+    readTheirVariable(name) ||
+    readPathVariable(name)
+  )
     return;
   const { state } = turn;
   const value = turn.assigned(name, turn.value(args.value));
@@ -144,7 +153,12 @@ function setOwnVariable(turn: Turn, args: ScriptArgs, secret: boolean): void {
 
 /** `@x starts at 5`: a new game's. A value it already has is kept. */
 function startVariable(turn: Turn, args: ScriptArgs): void {
-  if (!args.variable || readTheirVariable(args.variable)) return;
+  if (
+    !args.variable ||
+    readTheirVariable(args.variable) ||
+    readPathVariable(args.variable)
+  )
+    return;
   const name = args.variable.startsWith(SHARED_VARIABLE)
     ? args.variable.slice(SHARED_VARIABLE.length)
     : args.variable;
@@ -233,6 +247,9 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
   add_to_list: addToList,
   set_item: setItem,
   remove_from_list: removeFromList,
+  remove_item: (turn, { variable }) => {
+    if (variable) turn.removeVariable(variable);
+  },
 };
 
 function goBy(turn: Turn, args: ScriptArgs, way: 1 | -1): void {
@@ -251,8 +268,17 @@ function listIn(turn: Turn, name: string): ScriptListItem[] {
   return now === NOTHING || typeof now === "boolean" ? [] : [now];
 }
 
+/** A record isn't made a list of itself: its names are set, not added. */
+function isRecordNow(turn: Turn, name: string): boolean {
+  if (!isScriptRecord(turn.variable(name))) return false;
+  turn.report(
+    `${turn.shown(name)} holds a record, not a list, so it wasn't changed`,
+  );
+  return true;
+}
+
 function addToList(turn: Turn, args: ScriptArgs): void {
-  if (!args.variable) return;
+  if (!args.variable || isRecordNow(turn, args.variable)) return;
   const list = listIn(turn, args.variable);
   const value = turn.value(args.value);
   const shown = turn.shown(args.variable);
@@ -262,7 +288,7 @@ function addToList(turn: Turn, args: ScriptArgs): void {
     : value === NOTHING || typeof value === "boolean"
       ? []
       : [value];
-  const clash = listKindClash(list, added);
+  const clash = scriptListClash(list, added);
   if (added.length === 0)
     turn.report(
       `${scriptValueWritten(value)} can't go in a list, so nothing was added to ${shown}`,
@@ -279,7 +305,7 @@ function addToList(turn: Turn, args: ScriptArgs): void {
 }
 
 function setItem(turn: Turn, args: ScriptArgs, written: ScriptArgs): void {
-  if (!args.variable) return;
+  if (!args.variable || isRecordNow(turn, args.variable)) return;
   const list = listIn(turn, args.variable);
   const value = turn.value(args.value);
   const shown = turn.shown(args.variable);
@@ -301,7 +327,7 @@ function setItem(turn: Turn, args: ScriptArgs, written: ScriptArgs): void {
     );
     return;
   }
-  const clash = listKindClash(
+  const clash = scriptListClash(
     list.filter((_, index) => index !== place - 1),
     [value],
   );
@@ -316,7 +342,7 @@ function setItem(turn: Turn, args: ScriptArgs, written: ScriptArgs): void {
 }
 
 function removeFromList(turn: Turn, args: ScriptArgs): void {
-  if (!args.variable) return;
+  if (!args.variable || isRecordNow(turn, args.variable)) return;
   const list = listIn(turn, args.variable);
   const value = turn.value(args.value);
   const at = scriptListIndex(list, value);
@@ -328,37 +354,4 @@ function removeFromList(turn: Turn, args: ScriptArgs): void {
   }
   list.splice(at, 1);
   turn.setVariable(args.variable, list);
-}
-
-/** What kind of value goes in a list: words, a number, or a thing. */
-function listKind(item: ScriptListItem): "words" | "numbers" | "things" {
-  return typeof item === "string"
-    ? "words"
-    : typeof item === "number"
-      ? "numbers"
-      : "things";
-}
-
-const ONE_OF_KIND = {
-  words: "words",
-  numbers: "a number",
-  things: "a thing",
-} as const;
-
-/**
- * A list keeps one kind of value: the kind the list holds and the kind
- * being put in, when they differ. An empty list takes whatever its first
- * values are.
- */
-function listKindClash(
-  list: readonly ScriptListItem[],
-  added: readonly ScriptListItem[],
-): { holds: string; is: string } | undefined {
-  const first = list[0] ?? added[0];
-  if (first === undefined) return undefined;
-  const holds = listKind(first);
-  const wrong = [...list, ...added].find((item) => listKind(item) !== holds);
-  return wrong === undefined
-    ? undefined
-    : { holds, is: ONE_OF_KIND[listKind(wrong)] };
 }

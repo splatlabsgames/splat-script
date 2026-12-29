@@ -33,6 +33,7 @@ import {
   TRIGGER_ID_KEY,
 } from "./lexer";
 import { isScriptMath, type ScriptMath, scriptMathVariables } from "./math";
+import { readPathVariable } from "./paths";
 import { scriptListOfNames, type ScriptValueArg } from "./phrases";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "./problems";
 import type { ScriptIds, ScriptOwnVariable } from "./reading";
@@ -48,6 +49,7 @@ import {
   scriptTypePointer,
   type ScriptType,
 } from "./types";
+import { isScriptRecord } from "./values";
 import { type ScriptOwner, scriptOwnerThing, scriptWordOf } from "./words";
 
 /**
@@ -213,8 +215,11 @@ function valueType(
         ? { list: "words" }
         : first === undefined
           ? undefined
-          : { list: first.pointer };
+          : isScriptRecord(first)
+            ? { list: "record" }
+            : { list: first.pointer };
   }
+  if ("record" in value) return "record";
   if ("pointer" in value) return { pointer: value.pointer };
   if (isScriptMath(value)) return "number";
   if ("result" in value) {
@@ -251,6 +256,8 @@ function sharedName(
   name: string,
   locals: ReadonlySet<string>,
 ): string | undefined {
+  // What a path comes to could be anything.
+  if (readPathVariable(name)) return undefined;
   if (name.startsWith(SHARED_VARIABLE))
     return name.slice(SHARED_VARIABLE.length);
   if (
@@ -271,6 +278,17 @@ function commandSet(
 ): ScriptVariableSet | undefined {
   const { args } = command;
   if (args.variable === undefined) return undefined;
+  const path = readPathVariable(args.variable);
+  if (path) {
+    // "@people.Baker.met = yes": @people is a record. A place, "@months.2",
+    // or one a @variable says, "@people.@who", could be in either kind.
+    const held = sharedName(path.base, locals);
+    return held !== undefined &&
+      typeof path.steps[0] === "string" &&
+      scriptWordOf(read.splat, command.word).sets
+      ? { name: held, type: "record", line: command.line }
+      : undefined;
+  }
   const name = sharedName(args.variable, locals);
   if (name === undefined) return undefined;
   const word = scriptWordOf(read.splat, command.word);
@@ -726,8 +744,9 @@ export function scriptTypeProblems(
         ? say("type.not-things", { name, type: named(type) })
         : say("type.list-of-things", { name, fix }),
     );
-  /** Things and lists: what math, "under" and "over" can't use. */
-  const isThing = (type: ScriptType | undefined) => typeof type === "object";
+  /** Things, lists and records: what math, "under" and "over" can't use. */
+  const isThing = (type: ScriptType | undefined) =>
+    typeof type === "object" || type === "record";
 
   /** "if @door is 3": a thing next to what it can never be. */
   const compared = (
@@ -791,6 +810,7 @@ export function scriptTypeProblems(
           type !== undefined &&
           type !== "mixed" &&
           !isScriptListType(type) &&
+          type !== "record" &&
           typeof type !== "object"
         )
           note(
@@ -867,10 +887,10 @@ export function scriptTypeProblems(
     }
   };
 
-  /** A scalar type a list was wanted for: words, a number, yes or no. */
+  /** A type with one value where a list was wanted: words, a number, yes or no, a record. */
   const notAList = (
     type: ScriptType | undefined,
-  ): type is "number" | "words" | "yes_no" =>
+  ): type is "number" | "words" | "yes_no" | "record" =>
     type !== undefined && type !== "mixed" && typeof type === "string";
 
   /**
@@ -906,7 +926,8 @@ export function scriptTypeProblems(
     const listed = statement.values[id === "item" ? 1 : 0];
     const name = variableNamed(listed);
     const type = typeOfValue(listed, locals);
-    if (notAList(type)) {
+    // "the number of @baker" is how many names it has.
+    if (notAList(type) && !(type === "record" && id === "count")) {
       const letters = type === "words" && id === "count";
       note(
         statement.line,
@@ -956,7 +977,7 @@ export function scriptTypeProblems(
             ? undefined
             : variableOfScriptId(statement.each.id);
         const type = list === undefined ? undefined : typeOf(list, locals);
-        if (list !== undefined && notAList(type))
+        if (list !== undefined && notAList(type) && type !== "record")
           note(
             statement.line,
             list,

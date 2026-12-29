@@ -45,13 +45,28 @@ export function scriptPointer<Kind extends string>(
     : { pointer, ref, name, level };
 }
 
-/** One value in a list: a thing, words or a number. */
+/**
+ * A record: values by name, in the order their names were made. Pairs and
+ * not an object, so any words can be a name ("__proto__" too).
+ */
+export type ScriptRecord = {
+  readonly record: readonly (readonly [
+    name: string,
+    value: ScriptRecordValue,
+  ])[];
+};
+
+/** What a record holds under a name: anything but a thing. */
+export type ScriptRecordValue =
+  ScriptLiteral | ScriptRecord | readonly (string | number | ScriptRecord)[];
+
+/** One value in a list: a thing, words, a number or a record. */
 export type ScriptListItem<Kind extends string = string> =
-  ScriptPointer<Kind> | string | number;
+  ScriptPointer<Kind> | string | number | ScriptRecord;
 
 /**
  * A list: things (a family in reading order, top row first, left to right),
- * or words or numbers a script wrote out. A list keeps one kind of value;
+ * words, numbers or records. A list keeps one kind of value;
  * the notes on a script see to that.
  */
 export type ScriptList<Kind extends string = string> =
@@ -60,13 +75,11 @@ export type ScriptList<Kind extends string = string> =
 /** The most values a list holds. */
 export const SCRIPT_LIST_MOST = 1000;
 
-/** The things in a list, leaving out any words or numbers. */
+/** The things in a list, leaving out anything else. */
 export function scriptListThings<Kind extends string>(
   list: ScriptList<Kind>,
 ): ScriptPointer<Kind>[] {
-  return list.filter(
-    (one): one is ScriptPointer<Kind> => typeof one === "object",
-  );
+  return list.filter((one): one is ScriptPointer<Kind> => isScriptPointer(one));
 }
 
 /** A value a script can write as it is: 3, "words", yes, no or nothing. */
@@ -74,14 +87,14 @@ export type ScriptLiteral = number | string | boolean | null;
 
 /**
  * A value a script can hold: a number, words, yes or no, nothing (null:
- * never set, or cleared), a pointer, or a list of pointers.
+ * never set, or cleared), a pointer, a list or a record.
  */
 export type ScriptValue<Kind extends string = string> =
-  ScriptLiteral | ScriptPointer<Kind> | ScriptList<Kind>;
+  ScriptLiteral | ScriptPointer<Kind> | ScriptList<Kind> | ScriptRecord;
 
 /** The kinds of value, one entry each in SCRIPT_TYPES. */
 export type ScriptValueType =
-  "number" | "words" | "yes_no" | "nothing" | "pointer" | "list";
+  "number" | "words" | "yes_no" | "nothing" | "pointer" | "list" | "record";
 
 /** Nothing: never set, or cleared. */
 export const NOTHING = null;
@@ -103,13 +116,25 @@ export function isScriptList<Kind extends string>(
   return Array.isArray(value);
 }
 
+export function isScriptRecord<Kind extends string>(
+  value: ScriptValue<Kind>,
+): value is ScriptRecord {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    "record" in value
+  );
+}
+
 /** Which kind of value this is. */
 export function scriptValueType(value: ScriptValue): ScriptValueType {
   if (value === null) return "nothing";
   if (typeof value === "number") return "number";
   if (typeof value === "string") return "words";
   if (typeof value === "boolean") return "yes_no";
-  return isScriptList(value) ? "list" : "pointer";
+  if (isScriptList(value)) return "list";
+  return isScriptRecord(value) ? "record" : "pointer";
 }
 
 /**
@@ -160,6 +185,7 @@ const SCRIPT_TYPES: {
   nothing: ScriptTypeRules<null>;
   pointer: ScriptTypeRules<ScriptPointer>;
   list: ScriptTypeRules<ScriptList>;
+  record: ScriptTypeRules<ScriptRecord>;
 } = {
   number: {
     kidName: "a number",
@@ -200,6 +226,15 @@ const SCRIPT_TYPES: {
     text: (value) => joined(value.map((one) => scriptValueText(one))),
     number: () => 0,
   },
+  record: {
+    kidName: "a record",
+    written: (value) =>
+      value.record.length
+        ? `a record of ${joined(value.record.map(([name]) => `"${name}"`))}`
+        : "an empty record",
+    text: (value) => joined(value.record.map(([name]) => name)),
+    number: () => 0,
+  },
 };
 
 function rulesOf(value: ScriptValue): ScriptTypeRules<ScriptValue> {
@@ -212,7 +247,7 @@ function listKidName(list: ScriptList): string {
   if (first === undefined) return "an empty list";
   if (typeof first === "number") return "a list of numbers";
   if (typeof first === "string") return "a list of words";
-  return "a list of things";
+  return isScriptRecord(first) ? "a list of records" : "a list of things";
 }
 
 /** A value as a script writes it: 3, "words", yes, no, nothing, {Baker}. */
@@ -275,7 +310,9 @@ function compareNumbers(a: number, op: ScriptValueCompare, b: number) {
  * mattering; nothing is 0 next to a number, so "if @count is 0" holds
  * before anything sets it. Yes is only ever yes, and no only no. Pointers
  * are the same when they point at the same thing, and lists when they hold
- * the same things in the same order. Different kinds are never the same.
+ * the same things in the same order. Records are when they have the same
+ * names, with the same under each, in any order. Different kinds are never
+ * the same.
  */
 export function scriptValuesCompare(
   left: ScriptValue,
@@ -308,7 +345,35 @@ export function scriptValuesCompare(
       a.every((one, at) => scriptValuesCompare(one, "eq", b[at]))
     );
   }
+  if (leftType === "record") {
+    const a = left as ScriptRecord;
+    const b = right as ScriptRecord;
+    return (
+      a.record.length === b.record.length &&
+      a.record.every(([name, value]) => {
+        const at = scriptNameIndex(b, name);
+        return at >= 0 && scriptValuesCompare(value, "eq", b.record[at]![1]);
+      })
+    );
+  }
   return left === right;
+}
+
+const looseName = (name: string) => name.trim().toLowerCase();
+
+/**
+ * Where a name is in a record, or -1: the one with the same letters, or
+ * else the first that is the same but for capitals and spaces at the ends.
+ */
+export function scriptNameIndex(
+  record: ScriptRecord,
+  name: string | number,
+): number {
+  const wanted = String(name);
+  const exact = record.record.findIndex(([one]) => one === wanted);
+  if (exact >= 0) return exact;
+  const loose = looseName(wanted);
+  return record.record.findIndex(([one]) => looseName(one) === loose);
 }
 
 /**

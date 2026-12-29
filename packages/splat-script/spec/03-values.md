@@ -9,6 +9,7 @@
 | Yes or no | `yes`, `no`           | `yes`, `no`        |
 | Thing     | `{Baker}`             | `Baker`            |
 | List      | `"Jan", "Feb", "Mar"` | `Jan, Feb and Mar` |
+| Record    | `empty record`        | its names: `met`   |
 | Nothing   | `nothing`             | no letters at all  |
 
 `nothing` is what a variable holds before anything sets it, and what a function
@@ -26,7 +27,7 @@ things are the same when they are one and the same thing. A family's ID, like
 
 A number counts as itself. Words that are written like a number, such as
 `"3"` or `" -2.5 "`, count as that number. **Everything else counts as 0**: other
-words, yes, no, nothing, things and lists.
+words, yes, no, nothing, things, lists and records.
 
 ## Lists
 
@@ -36,15 +37,16 @@ A list is two or more values separated by commas, such as
 ```ebnf
 list       = value "," value { "," value }
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
+           | "empty" "record"
 ```
 
-- A list holds numbers, words and things. It can't hold yes, no, nothing or
-  another list. A list put in a list adds its values, not itself.
+- A list holds numbers, words, things and [records](#records). It can't hold yes, no,
+  nothing or another list. A list put in a list adds its values, not itself.
 - A list holds one kind of value. One written with two kinds is the error
   `list.mixed`.
 - `an empty list` has nothing in it. `a list of words` is empty too, and says what
   will go in it, for a reader that checks [kinds](#a-variable-keeps-one-kind).
-- The first value is item 1.
+- The first value is item 1. `@months.2` is the second value of `@months`.
 
 [Chapter 6](06-steps.md#lists) has the steps that change a list.
 
@@ -75,6 +77,233 @@ Jan, Feb and Mar
 
 <!-- /gives -->
 
+## Records
+
+A **record** holds values, each under a name. A **path** says where in it to look: the
+variable, and then a dot in front of each name on the way.
+
+<!-- script
+logs:
+  Bring me 10 coins.
+-->
+
+```splatscript
+when I start
+  @people.Baker.met = no
+  @people.Baker.hello = "Bring me 10 coins."
+  @who = "Baker"
+  if @people.@who.met == no
+    log "(@people.@who.hello)"
+    @people.@who.met = yes
+  end
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Bring me 10 coins.
+```
+
+<!-- /gives -->
+
+### Paths
+
+After each dot comes where to look next:
+
+| Written              | Looks for                        |
+| -------------------- | -------------------------------- |
+| `@people.Baker`      | The name `Baker`                 |
+| `@people.@who`       | The name that `@who` holds       |
+| `@doors."Mill door"` | A name that isn't one plain word |
+| `@months.2`          | The 2nd place in a list          |
+| `@months.(@n + 1)`   | What a sum comes to              |
+
+- A plain name is letters, digits and `_`, as a variable's is. One with only digits is
+  a number.
+- A path is read from left to right, so `@people.@who.met` is the `met` of the person
+  that `@who` names. To look under a name that is itself in a record, use round
+  brackets: `@people.(@quest.giver).met`.
+- There is no space on either side of a dot. A dot with nothing to look for after it is
+  the error `strict.path-needs-name`.
+- What is in the brackets is one value or a sum. A function there is the error
+  `path.no-functions`. Keep what it gives in a variable first.
+- A thing in a path counts as its name. Yes, no, nothing, a list and a record can't be
+  looked for: reading gives `nothing`, and a step changes nothing.
+- **A path can go wherever a variable can**: in sums and checks, after `=`, `in`, `to`,
+  `from` and `the number of`, and at the start of a line that sets a value.
+  `shared @people.Baker` and `{Baker}'s @loaves.rye` are paths too. The names after
+  `learn … with`, `repeat for` and `local` must be plain variables, and so must one that
+  a setting at the top of a script sets: `path.not-here`.
+- **In quotes a path needs round brackets**, `"(@baker.hello)"`, as a sum does. The dot
+  in `"I met @name."` only ends the sentence. One with `shared` in front has to be kept
+  in a variable first, since [code](01-text.md#code-in-quotes) starts with a variable
+  or an ID.
+
+`@x = empty record` makes a record with nothing in it. It goes wherever `empty list`
+can.
+
+### Reading a record
+
+| Written                              | Gives                                  |
+| ------------------------------------ | -------------------------------------- |
+| `@baker.hello`                       | The value with that name, or `nothing` |
+| `the number of @baker`               | How many names it has                  |
+| `"hello" is in @baker`               | Whether it has that name               |
+| `@baker is empty`                    | Whether it has no names                |
+| `repeat for @name, @value in @baker` | Goes round once for each, with both    |
+| `repeat for @value in @baker`        | The same, with only the values         |
+
+- **Which name is meant:** the one with the same letters. When there is none, it is the
+  first one that is the same when capitals, and spaces at either end, don't count. So
+  what a player types can be looked up as it is.
+- A number is a place in a list. In a record it is the name with its digits. Which one
+  it is, is decided when the line runs.
+- Looking inside something that isn't a list or a record gives `nothing`.
+- A `repeat` goes in the order the names were made, through those the record had when
+  the repeat started.
+- Any words can be a name, even `""`, and none is special.
+
+<!-- script
+logs:
+  Bread costs 3
+  Cake costs 8
+  There is cake
+-->
+
+```splatscript
+when I start
+  @prices.Bread = 3
+  @prices.Cake = 8
+  repeat for @what, @price in @prices
+    log "@what costs @price"
+  end
+  if "cake" is in @prices
+    log "There is cake"
+  end
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Bread costs 3
+Cake costs 8
+There is cake
+```
+
+<!-- /gives -->
+
+### Changing a record
+
+| Written                         | Does                                         |
+| ------------------------------- | -------------------------------------------- |
+| `@baker.met = yes`              | Changes the value with that name, or adds it |
+| `@months.2 = "Feb"`             | Changes the value at a place in a list       |
+| `add "Hi" to @baker.words`      | Adds to the list with that name              |
+| `remove "Hi" from @baker.words` | Takes a value out of that list               |
+| `remove @baker.words`           | Takes out the name and its value             |
+| `remove @months.2`              | Takes out what is at that place in a list    |
+
+- **What is missing is made.** When a name in the path isn't there, or it or the
+  variable holds nothing, it becomes a record. A number never makes one: `@x.2 = 5`
+  changes nothing when `@x` is nothing. The script's log should say when a name in the
+  middle of a path is new beside others, because it may have a typo in it.
+- `add` makes a missing list, as it does for a variable.
+- Setting a value to `nothing` keeps its name. `remove` is what takes it out.
+- Changing a value leaves its name where it was in the order, spelled as it was.
+- A step that can't be done changes nothing, and the log says why: a path through
+  something that is neither a list nor a record, a place that a list doesn't have,
+  `add` to a record, or `remove` of a name that isn't there.
+- `remove @baker`, with no name or place after the variable, is the error
+  `remove.needs-path`.
+
+### What a record holds
+
+Numbers, words, yes, no, nothing, lists and other records.
+
+**It can't hold a thing.** Neither can a list inside it. A record can be written to a
+file, and `{Baker}` means nothing outside the game. `@x.who = {Baker}` is the error
+`record.no-things`. When a variable brings a thing, the step changes nothing. Keep the
+name instead, `"Baker"`.
+
+A record holds at most 1000 names, and records and lists can be at most 10 deep inside
+each other. A step that would go past that changes nothing.
+
+### Records in lists
+
+A list can hold records, as one more kind of value. It still holds one kind. A record
+put in a list is one value, and isn't taken apart as a list is.
+
+<!-- script
+logs:
+  Ann
+  Bob
+-->
+
+```splatscript
+when I start
+  @ann.name = "Ann"
+  @bo.name = "Bo"
+  @people = @ann, @bo
+  @people.2.name = "Bob"
+  repeat for @person in @people
+    log "(@person.name)"
+  end
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Ann
+Bob
+```
+
+<!-- /gives -->
+
+### Taking one out makes a copy
+
+A variable never shares a record with another, or with what the record is inside.
+Changing one leaves the other as it was. Lists are the same.
+
+<!-- script
+logs:
+  no
+  yes
+-->
+
+```splatscript
+when I start
+  @people.Baker.met = no
+  @baker = @people.Baker
+  @baker.met = yes
+  log "(@people.Baker.met)"
+  @people.Baker = @baker
+  log "(@people.Baker.met)"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+no
+yes
+```
+
+<!-- /gives -->
+
+To change the original, write its whole path, or put the copy back. A record can
+therefore never be inside itself.
+
 ## Comparing
 
 `is` asks whether two values are the same. The other words compare numbers.
@@ -91,8 +320,10 @@ Jan, Feb and Mar
 4. Two things are the same when they are the same thing.
 5. Two lists are the same when they are as long as each other, with the same
    values in the same places.
-6. `yes` is only `yes`, `no` is only `no`, and `nothing` is only `nothing`.
-7. Values of different kinds are never the same. `nothing` is not `""`, and not
+6. Two records are the same when they have the same names, with the same value under
+   each, in any order. Names are matched as they are when one is looked up.
+7. `yes` is only `yes`, `no` is only `no`, and `nothing` is only `nothing`.
+8. Values of different kinds are never the same. `nothing` is not `""`, and not
    `no`.
 
 **Is it more or less?** Two values that are each a number, words or nothing are
@@ -145,8 +376,11 @@ A variable keeps a value under a name. There is nothing to declare: a line that
 sets one makes it.
 
 ```ebnf
-variable = [ "my" | "shared" ] VARIABLE | ID VARIABLE
+variable = ( [ "my" | "shared" ] VARIABLE | ID VARIABLE ) { "." look }
+look     = NAME | NUMBER | TEXT | VARIABLE | "(" value ")"
 ```
+
+The dots are for a [path](#paths) into a record or a list.
 
 There are two kinds, and which one a name means depends on whose it is:
 
@@ -276,8 +510,8 @@ A value is made to fit when it is kept:
 
 A value has a size too: how many letters it has when it is written as JSON. The
 most is 100000. When a line gives a variable a list that is bigger, the list is cut
-to the values that fit. Any other change that would make a value too big, like `add`
-or `set item`, isn't made. The script's log says so either way. A game can set this lower, for one that sends its variables
+to the values that fit. Any other change that would make a value too big, like `add`,
+`set item` or anything to do with a record, isn't made: the variable keeps what it had. The script's log says so either way. A game can set this lower, for one that sends its variables
 to other players.
 
 A game holds at least 100 shared variables. Past what it holds, a line that would
@@ -291,8 +525,9 @@ reader that knows the game's other scripts should warn about it, with
 `type.changes` and the other [`type.` codes](11-problems.md#kinds-of-value). They
 change nothing about how the script runs, except where the table there says error.
 
-For this, the kinds are: a number, words, yes or no, a thing, and a list of each
-of the first two and of things. `nothing` fits them all. A game may tell its
+For this, the kinds are: a number, words, yes or no, a thing, a record, and a list of
+numbers, of words, of things or of records. `nothing` fits them all. What comes out of
+a record could be anything, so there is no warning about it. A game may tell its
 things apart by [kind](10-vocabulary.md#things), such as a person and a door.
 
 ## Properties
