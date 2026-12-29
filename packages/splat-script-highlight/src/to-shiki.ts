@@ -1,5 +1,5 @@
 import { ROLE_LOOKS, type ColoredRole } from "./looks";
-import type { HighlightRules, RuleGroup, WordRule } from "./rules";
+import type { HighlightRules, RuleGroup, StretchRule, WordRule } from "./rules";
 
 type Scope = { name: string };
 
@@ -11,6 +11,7 @@ export type TextMateRule = {
   begin?: string;
   beginCaptures?: Record<string, Scope>;
   end?: string;
+  endCaptures?: Record<string, Scope>;
   contentName?: string;
   include?: string;
   patterns?: TextMateRule[];
@@ -26,8 +27,12 @@ export type ShikiLanguage = {
   repository: Record<string, TextMateRule>;
 };
 
+/** All its names, the closest last: a theme goes by the last one it knows. */
 const scope = (role: ColoredRole) =>
-  `${ROLE_LOOKS[role].scopes[0]}.splatscript`;
+  ROLE_LOOKS[role].scopes
+    .map((each) => `${each}.splatscript`)
+    .reverse()
+    .join(" ");
 
 /** A rule's parts one after the other, each in brackets of its own. */
 const pattern = (rule: WordRule) => rule.map(([each]) => `(${each})`).join("");
@@ -41,14 +46,23 @@ const captures = (rule: WordRule) =>
 
 const word = (rule: WordRule): TextMateRule => {
   const [only, role] = rule[0]!;
-  return rule.length === 1 && role
-    ? { name: scope(role), match: `(?i)${only}` }
-    : { match: `(?i)${pattern(rule)}`, captures: captures(rule) };
+  if (rule.length > 1)
+    return { match: `(?i)${pattern(rule)}`, captures: captures(rule) };
+  return { ...(role ? { name: scope(role) } : {}), match: `(?i)${only}` };
 };
 
 export function toShiki(rules: HighlightRules): ShikiLanguage {
   const include = (groups: readonly RuleGroup[]) =>
     groups.map((group) => ({ include: `#${group}` }));
+  // Its letters get its name one at a time, and not all it holds at once:
+  // some themes have another color for a variable that is in a string.
+  const stretch = ({ begin, end, role, inside }: StretchRule) => ({
+    begin: `(?i)${begin}`,
+    beginCaptures: { "0": { name: scope(role) } },
+    end,
+    endCaptures: { "0": { name: scope(role) } },
+    patterns: [...include(inside), { name: scope(role), match: "." }],
+  });
   return {
     name: "splatscript",
     displayName: "Splat Script",
@@ -68,7 +82,11 @@ export function toShiki(rules: HighlightRules): ShikiLanguage {
     repository: Object.fromEntries(
       Object.entries(rules.groups).map(([group, words]) => [
         group,
-        { patterns: words.map(word) },
+        {
+          patterns: words.map((rule) =>
+            "begin" in rule ? stretch(rule) : word(rule),
+          ),
+        },
       ]),
     ),
   };

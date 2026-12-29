@@ -7,8 +7,8 @@ export type RoleLook = {
   /** What it is, in a few words. */
   description: string;
   /**
-   * The names TextMate themes know it by (VS Code, Shiki), the closest
-   * first.
+   * The names TextMate themes know it by (VS Code, Shiki). A theme that has
+   * no color for the first is asked for the next.
    */
   scopes: readonly [string, ...string[]];
   /**
@@ -106,8 +106,10 @@ export const ROLE_LOOKS: Readonly<Record<ColoredRole, RoleLook>> = {
     highlightjs: "variable.language",
   },
   variable: {
-    description: "A @variable.",
-    scopes: ["variable.other.readwrite"],
+    description: "A @variable, in quotes too.",
+    // GitHub's themes, among others, leave "variable.other" the color of
+    // plain text. Nearly every theme colors a parameter.
+    scopes: ["variable.parameter", "variable.other.readwrite"],
     highlightjs: "variable",
   },
   property: {

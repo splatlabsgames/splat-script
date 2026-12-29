@@ -71,6 +71,11 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values"],
     },
     {
+      starts: [["write[ \\t]+the[ \\t]+json[ \\t]+of(?![\\w'-])", "step"]],
+      rest: "step",
+      inside: ["values", "options"],
+    },
+    {
       starts: [
         [
           "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
@@ -175,7 +180,12 @@ export const SPLAT_LABS_RULES: HighlightRules = {
   groups: {
     values: [
       [["#.*", "comment"]],
-      [['"(?:\\\\.|[^"\\\\\\n])*"?', "text"]],
+      {
+        begin: '"',
+        end: '"|$',
+        role: "text",
+        inside: ["quotes"],
+      },
       [["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?", "id"]],
       [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
       [["(?<![!<>=])=(?![!<>=])", "set"]],
@@ -200,7 +210,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       ],
       [
         [
-          "(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+words[ \\t]+in|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])",
+          "(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+lines[ \\t]+of|the[ \\t]+words[ \\t]+in|the[ \\t]+json[ \\t]+of|the[ \\t]+text[ \\t]+of|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])",
           "function",
         ],
       ],
@@ -268,6 +278,42 @@ export const SPLAT_LABS_RULES: HighlightRules = {
           "property",
         ],
       ],
+    ],
+    quotes: [
+      [["\\\\.", "text"]],
+      {
+        begin: "\\((?=[@{])",
+        end: '\\)|(?=")|$',
+        role: "text",
+        inside: ["code"],
+      },
+      [
+        ["\\{[^{}\\n]+\\}(?:'s)?", "id"],
+        ["[ \\t]*"],
+        ["@[a-z0-9_]+", "variable"],
+      ],
+      [["(?:\\bshared[ \\t]+)?@[a-z0-9_]+", "variable"]],
+    ],
+    code: [
+      [["\\\\.", "text"]],
+      {
+        begin: "\\(",
+        end: '\\)|(?=")|$',
+        role: "text",
+        inside: ["code"],
+      },
+      [
+        ["\\{[^{}\\n]+\\}(?:'s)?", "id"],
+        ["[ \\t]*"],
+        ["@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?", "variable"],
+      ],
+      [
+        [
+          "(?:\\bshared[ \\t]+)?@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?",
+          "variable",
+        ],
+      ],
+      [['(?<=[")])\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*', "variable"]],
     ],
   },
 };

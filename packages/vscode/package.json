@@ -150,7 +150,7 @@
       },
       {
         "id": "splatVariable",
-        "description": "Splat Script: A @variable."
+        "description": "Splat Script: A @variable, in quotes too."
       },
       {
         "id": "splatProperty",
@@ -235,6 +235,7 @@
             "variable.language.who.splatscript"
           ],
           "splatVariable": [
+            "variable.parameter.splatscript",
             "variable.other.readwrite.splatscript"
           ],
           "splatProperty": [

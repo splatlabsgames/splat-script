@@ -1,14 +1,21 @@
-import { ROLE_LOOKS } from "./looks";
-import type { HighlightRules, RuleGroup, RulePart, WordRule } from "./rules";
+import { ROLE_LOOKS, type ColoredRole } from "./looks";
+import type {
+  HighlightRules,
+  RuleGroup,
+  RulePart,
+  StretchRule,
+  WordRule,
+} from "./rules";
 
 /** One of highlight.js's modes, with the few settings used here. */
 export type HighlightjsMode = {
   scope?: string | Record<number, string>;
   match?: string | string[];
-  begin?: string[];
+  begin?: string | string[];
   beginScope?: Record<number, string>;
   end?: string;
-  contains?: HighlightjsMode[];
+  /** "self" is the mode this is in. */
+  contains?: (HighlightjsMode | "self")[];
 };
 
 export type HighlightjsLanguage = {
@@ -32,16 +39,36 @@ const scopes = (rule: WordRule) =>
     ),
   );
 
-const word = (rule: WordRule): HighlightjsMode => {
+/** A part's color, unless what it is in has it already. */
+const scopeIn = (role: ColoredRole | undefined, within?: ColoredRole) =>
+  role && role !== within ? { scope: ROLE_LOOKS[role].highlightjs } : {};
+
+const word = (rule: WordRule, within?: ColoredRole): HighlightjsMode => {
   const [pattern, role] = rule[0]!;
-  return rule.length === 1 && role
-    ? { scope: ROLE_LOOKS[role].highlightjs, match: pattern }
-    : { scope: scopes(rule), match: patterns(rule) };
+  return rule.length > 1
+    ? { scope: scopes(rule), match: patterns(rule) }
+    : { ...scopeIn(role, within), match: pattern };
 };
 
 export function toHighlightjs(rules: HighlightRules): HighlightjsLanguage {
+  const mode = (
+    rule: WordRule | StretchRule,
+    within?: ColoredRole,
+  ): HighlightjsMode =>
+    "begin" in rule
+      ? {
+          ...scopeIn(rule.role, within),
+          begin: rule.begin,
+          end: rule.end,
+          contains: rule.inside.flatMap((group) =>
+            rules.groups[group].map((each) =>
+              each === rule ? "self" : mode(each, rule.role),
+            ),
+          ),
+        }
+      : word(rule, within);
   const inside = (groups: readonly RuleGroup[]) =>
-    groups.flatMap((group) => rules.groups[group].map(word));
+    groups.flatMap((group) => rules.groups[group].map((rule) => mode(rule)));
   return {
     name: "Splat Script",
     aliases: ["splat-script"],

@@ -54,8 +54,10 @@ test("a pattern never captures: the two languages count its brackets", () => {
   const all = [
     ...lines.map((line) => line.starts),
     ...Object.values(groups).flat(),
-  ];
-  for (const [pattern] of all.flat())
+  ].flatMap((rule) =>
+    "begin" in rule ? [rule.begin, rule.end] : rule.map(([pattern]) => pattern),
+  );
+  for (const pattern of all)
     assert.doesNotMatch(pattern.replace(/\\./g, ""), /\((?!\?)/);
 });
 
@@ -145,11 +147,16 @@ test("each kind of line and value has its role", () => {
     ["the words in", "function"],
     ['exit "Nowhere', "step"],
     ["exit the cave", "function"],
+    ["the json of", "function"],
+    ["the lines of", "function"],
+    ["write the json", "step"],
+    ["json of @people", "step"],
+    ['to "people.json', "option"],
   ] as const)
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });
 
-test("import, local and exit are words of the language only where they work", () => {
+test("import, local, exit and write are words of the language only where they work", () => {
   for (const [line, role] of [
     ['import "treasure"', "learn"],
     ["import goods", "function"],
@@ -163,6 +170,9 @@ test("import, local and exit are words of the language only where they work", ()
     ["exit -1", "step"],
     ["exit the cave", "function"],
     ["exits", "function"],
+    ['write the json of @a to "a.json"', "step"],
+    ["write the jsonp of @a", "function"],
+    ["write letters", "function"],
   ] as const)
     for (const paint of [byHighlightjs, byShiki])
       for (const ending of ["", "\nend", "\r\nend"])
@@ -180,9 +190,18 @@ test("a path is colored as one variable, but for what is in quotes or brackets",
     ["remove @people.Baker", ["@people.Baker"]],
     ["repeat for @a, @b in @p.q", ["@a", "@b", "@p.q"]],
     ["{Guard} @bag.when = yes", ["@bag.when"]],
-    // Only words in quotes, and the end of a sentence in them.
-    ['say "I met @name."', []],
-    ['log "(@baker.hello)"', []],
+    // In quotes too, where only code goes on after a dot.
+    ['say "I met @name."', ["@name"]],
+    ['log "@baker.hello (@baker.hello)"', ["@baker", "@baker.hello"]],
+    ['log "((@a.b + 1) * @c.d).e"', ["@a.b", "@c"]],
+    ['log "(@rows.(@n + 1).seen).b"', ["@rows", "@n", ".seen"]],
+    [String.raw`log "(@x.\"Mill door\".open)."`, ["@x", ".open"]],
+    ['log "{Guard} has {Guard}\'s @coins"', ["@coins"]],
+    ['say "Hi (@name" # @note', ["@name"]],
+    // A "\\" keeps the letter after it.
+    [String.raw`log "\@name is @name"`, ["@name"]],
+    [String.raw`log "\\@name, \(@a.b)"`, ["@name", "@a"]],
+    [String.raw`log "He said \"@hi\"" # @note`, ["@hi"]],
   ] as const) {
     const read = splat.roles(`when I start\n  ${line}`)[1]!;
     for (const roles of [
@@ -277,6 +296,39 @@ test("Shiki takes the grammar, by either name", async () => {
       shiki.codeToHtml("when I start", { lang, theme: "github-light" }),
       /<span style="color:#D73A49">when <\/span>/,
     );
+  shiki.dispose();
+});
+
+test("a theme colors a variable, and the same in quotes", async () => {
+  const themes = [
+    "github-dark",
+    "github-dark-default",
+    "github-light",
+    "dark-plus",
+    "light-plus",
+    "one-dark-pro",
+    // Knows no parameters, so it is asked for the second name.
+    "solarized-dark",
+  ] as const;
+  const shiki = await createHighlighter({
+    langs: [splatscriptGrammar],
+    themes: [...themes],
+  });
+  for (const theme of themes) {
+    const { tokens, fg } = shiki.codeToTokens(
+      String.raw`log "Hi @name, \@name" + @name`,
+      // Shiki's type only has the languages it comes with.
+      { lang: "splatscript" as "text", theme },
+    );
+    const line = tokens[0]!;
+    const colorOf = (text: string, among = line) =>
+      among.find((token) => token.content.includes(text))!.color;
+    const variable = colorOf("@name", [...line].reverse());
+    assert.notEqual(variable?.toLowerCase(), fg?.toLowerCase(), theme);
+    assert.equal(colorOf("@name"), variable, theme);
+    assert.notEqual(colorOf("Hi"), variable, theme);
+    assert.equal(colorOf(String.raw`\@name`), colorOf("Hi"), theme);
+  }
   shiki.dispose();
 });
 

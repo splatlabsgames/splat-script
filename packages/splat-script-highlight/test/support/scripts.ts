@@ -60,6 +60,13 @@ learn to leave with @place
   exit the cave
 end
 
+learn to keep with @who
+  @people = the json of "people.json"
+  @story = the lines of "story.txt"
+  say "Hi @who, or \\@who: (@people.@who.met) {Guard}'s @coins"
+  write the json of @people to "people.json"
+end
+
 learn to visit with @who
   @people.@who.met = yes
   @doors."Mill door".open = @people.Baker.coins > 3

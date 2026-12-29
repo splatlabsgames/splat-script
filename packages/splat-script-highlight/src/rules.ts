@@ -11,6 +11,7 @@ import {
   createSplatScript,
   SCRIPT_BUILTINS,
   SCRIPT_CORE_WORDS,
+  SCRIPT_FILE_BUILTINS,
   SCRIPT_FILTERS,
   type ScriptBuiltinWord,
   type ScriptPartRole,
@@ -25,6 +26,16 @@ export type RulePart = readonly [pattern: string, role?: ColoredRole];
 /** Patterns that follow each other. */
 export type WordRule = readonly RulePart[];
 
+/** From one pattern to another on the same line, and what can be between. */
+export type StretchRule = {
+  begin: string;
+  end: string;
+  /** What it is, where nothing in it says otherwise. */
+  role: ColoredRole;
+  /** What else can be in it. It can be in one of these groups itself. */
+  inside: readonly RuleGroup[];
+};
+
 export type LineRule = {
   /** What the line starts with, after its indent. */
   starts: WordRule;
@@ -35,11 +46,20 @@ export type LineRule = {
 };
 
 export type RuleGroup =
-  "values" | "options" | "checks" | "counting" | "setting" | "properties";
+  | "values"
+  | "options"
+  | "checks"
+  | "counting"
+  | "setting"
+  | "properties"
+  /** What is in quotes. */
+  | "quotes"
+  /** What is in the brackets of code in quotes: "(@coins + 1)". */
+  | "code";
 
 export type HighlightRules = {
   lines: readonly LineRule[];
-  groups: Readonly<Record<RuleGroup, readonly WordRule[]>>;
+  groups: Readonly<Record<RuleGroup, readonly (WordRule | StretchRule)[]>>;
   /** What a line that starts with none of `lines` can hold. */
   otherLines: readonly RuleGroup[];
 };
@@ -55,6 +75,27 @@ const ID = `(?:\\b(?:the|my)${SPACE})?\\{[^{}\\n]+\\}`;
 const NAMES = "@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*";
 /** A @variable, and the names after its dots. */
 const VARIABLE = `@[a-z0-9_]+(?:\\.${NAMES})?`;
+/**
+ * What a path goes on with after a piece in quotes or brackets: the "open"
+ * of `@doors."Mill door".open`.
+ */
+const PATH_GOES_ON = `(?<=[")])\\.${NAMES}`;
+
+/** In quotes, a "\" keeps the letter after it: `\@name` is no variable. */
+const ESCAPED: WordRule = [["\\\\.", "text"]];
+/** Another's variable in quotes: "{Guard}'s @coins". An {ID} alone is text. */
+const theirs = (variable: string): WordRule => [
+  ["\\{[^{}\\n]+\\}(?:'s)?", "id"],
+  ["[ \\t]*"],
+  [variable, "variable"],
+];
+/** Brackets in quotes, which end with the quotes if nothing closes them. */
+const brackets = (begin: string): StretchRule => ({
+  begin,
+  end: '\\)|(?=")|$',
+  role: "text",
+  inside: ["code"],
+});
 
 /** What can be in a line that sets something, or is none of the others. */
 const OTHER_LINES = ["values", "setting", "options", "properties"] as const;
@@ -217,7 +258,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         inside: ["values"],
       },
       line(["log", "debug"], "log", { inside: checks }),
-      // These three are words a function's name can start with too, so what
+      // These four are words a function's name can start with too, so what
       // follows decides: "exit the cave" is a call.
       { starts: [[`import(?=${SPACE}")`, "learn"]], inside: ["values"] },
       {
@@ -227,6 +268,11 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
       {
         starts: [['exit(?=[ \\t]*(?:["@#]|-?\\d|$))', "step"]],
         inside: ["values"],
+      },
+      {
+        starts: [[`write${SPACE}the${SPACE}json${SPACE}of${WORD_END}`, "step"]],
+        rest: "step",
+        inside: ["values", "options"],
       },
       ...byRole(words.commands).flatMap(([role, firsts]) =>
         command(role, firsts),
@@ -249,15 +295,13 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
     groups: {
       values: [
         [["#.*", "comment"]],
-        [['"(?:\\\\.|[^"\\\\\\n])*"?', "text"]],
+        { begin: '"', end: '"|$', role: "text", inside: ["quotes"] },
         [[`${ID}(?:'s)?`, "id"]],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
         [["(?<![!<>=])=(?![!<>=])", "set"]],
         [["\\bshared", "remember"], [SPACE], [VARIABLE, "variable"]],
         [[VARIABLE, "variable"]],
-        // What a path goes on with after a piece in quotes or brackets:
-        // the "open" of `@doors."Mill door".open`.
-        [[`(?<=[")])\\.${NAMES}`, "variable"]],
+        [[PATH_GOES_ON, "variable"]],
         [
           [
             `(?<![\\w@])-?${AMOUNT}(?:${SPACE}to${SPACE}${AMOUNT})?(?:%|(?:st|nd|rd|th)\\b|${SPACE}${units}(?:${SPACE}a${SPACE}second\\b)?)?`,
@@ -273,6 +317,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         word(
           "function",
           ...written(SCRIPT_BUILTINS),
+          ...written(SCRIPT_FILE_BUILTINS),
           "a random number from",
           "the number of",
           "the remaining",
@@ -317,6 +362,20 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
           : []),
       ],
       properties: [word("property", ...properties)],
+      quotes: [
+        ESCAPED,
+        brackets("\\((?=[@{])"),
+        theirs("@[a-z0-9_]+"),
+        // Only code goes on after a dot: "I met @baker." ends a sentence.
+        [[`(?:\\bshared${SPACE})?@[a-z0-9_]+`, "variable"]],
+      ],
+      code: [
+        ESCAPED,
+        brackets("\\("),
+        theirs(VARIABLE),
+        [[`(?:\\bshared${SPACE})?${VARIABLE}`, "variable"]],
+        [[PATH_GOES_ON, "variable"]],
+      ],
     },
   };
 }

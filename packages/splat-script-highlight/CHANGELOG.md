@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Color records: `@people.@who.met`, `@doors."Mill door".open` and `remove @people.Baker`.
+- Color files: `the json of "dialog.json"`, `the text of`, `the lines of` and `write the json of @dialog to "dialog.json"`.
+- Color a `@variable` inside quotes as it is outside them, as in `"Hi @name"` and `"(@baker.hello)"`. One written `\@name` stays the color of the words.
+- Give variables a color in themes that left them plain, such as Shiki's GitHub ones. They ask a TextMate theme for `variable.parameter` first, and then for `variable.other.readwrite`.
 
 ## 0.3.0 (2026-12-29)
 

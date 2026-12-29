@@ -245,6 +245,24 @@
       ]
     },
     {
+      "begin": "(?i)^[ \\t]*(write[ \\t]+the[ \\t]+json[ \\t]+of(?![\\w'-]))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.step.splatscript"
+        }
+      },
+      "end": "$",
+      "contentName": "entity.name.function.step.splatscript",
+      "patterns": [
+        {
+          "include": "#values"
+        },
+        {
+          "include": "#options"
+        }
+      ]
+    },
+    {
       "begin": "(?i)^[ \\t]*((?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
       "beginCaptures": {
         "1": {
@@ -481,15 +499,34 @@
           "match": "(?i)#.*"
         },
         {
-          "name": "string.quoted.double.splatscript",
-          "match": "(?i)\"(?:\\\\.|[^\"\\\\\\n])*\"?"
+          "begin": "(?i)\"",
+          "beginCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "end": "\"|$",
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#quotes"
+            },
+            {
+              "name": "string.quoted.double.splatscript",
+              "match": "."
+            }
+          ]
         },
         {
           "name": "entity.name.type.id.splatscript",
           "match": "(?i)(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?"
         },
         {
-          "name": "keyword.operator.wordlike.comparison.splatscript",
+          "name": "keyword.operator.splatscript keyword.operator.wordlike.comparison.splatscript",
           "match": "(?i)(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])"
         },
         {
@@ -503,16 +540,16 @@
               "name": "entity.name.function.remember.splatscript"
             },
             "3": {
-              "name": "variable.other.readwrite.splatscript"
+              "name": "variable.other.readwrite.splatscript variable.parameter.splatscript"
             }
           }
         },
         {
-          "name": "variable.other.readwrite.splatscript",
+          "name": "variable.other.readwrite.splatscript variable.parameter.splatscript",
           "match": "(?i)@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?"
         },
         {
-          "name": "variable.other.readwrite.splatscript",
+          "name": "variable.other.readwrite.splatscript variable.parameter.splatscript",
           "match": "(?i)(?<=[\")])\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*"
         },
         {
@@ -525,7 +562,7 @@
         },
         {
           "name": "support.function.splatscript",
-          "match": "(?i)(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+words[ \\t]+in|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])"
+          "match": "(?i)(?<![\\w'-])(?:the[ \\t]+number[ \\t]+of[ \\t]+letters[ \\t]+in|a[ \\t]+random[ \\t]+number[ \\t]+from|the[ \\t]+day[ \\t]+of[ \\t]+the[ \\t]+week|the[ \\t]+remainder[ \\t]+of|a[ \\t]+random[ \\t]+one[ \\t]+of|the[ \\t]+smaller[ \\t]+of|the[ \\t]+bigger[ \\t]+of|the[ \\t]+number[ \\t]+of|the[ \\t]+remaining|the[ \\t]+lines[ \\t]+of|the[ \\t]+words[ \\t]+in|the[ \\t]+json[ \\t]+of|the[ \\t]+text[ \\t]+of|the[ \\t]+month|the[ \\t]+date|the[ \\t]+hour|the[ \\t]+year|replace|the[ \\t]+day|whether|item)(?![\\w'-])"
         },
         {
           "name": "storage.modifier.option.splatscript",
@@ -575,7 +612,7 @@
           "match": "(?i)(?<![\\w'-])(?:are|not|is)(?![\\w'-])"
         },
         {
-          "name": "keyword.operator.wordlike.logical.splatscript",
+          "name": "keyword.operator.logical.splatscript keyword.operator.wordlike.logical.splatscript",
           "match": "(?i)(?<![\\w'-])(?:and|or)(?![\\w'-])"
         }
       ]
@@ -620,6 +657,102 @@
         {
           "name": "variable.other.property.splatscript",
           "match": "(?i)(?<![\\w'-])(?:rest[ \\t]+between[ \\t]+presses|sinks[ \\t]+when[ \\t]+stood[ \\t]+on|starting[ \\t]+direction|press[ \\t]+direction|feed[ \\t]+direction|press[ \\t]+distance|rest[ \\t]+at[ \\t]+bottom|warning[ \\t]+labels|initial[ \\t]+delay|launch[ \\t]+speed|notice[ \\t]+right|stand[ \\t]+height|belt[ \\t]+length|internal[ \\t]+id|notice[ \\t]+left|rest[ \\t]+at[ \\t]+top|belt[ \\t]+speed|down[ \\t]+speed|goes[ \\t]+right|head[ \\t]+width|walk[ \\t]+right|direction|goes[ \\t]+down|goes[ \\t]+left|walk[ \\t]+left|distance|leads[ \\t]+to|max[ \\t]+tilt|up[ \\t]+speed|goes[ \\t]+up|message|opacity|warning|column|effect|facing|health|hearts|hero's|labels|travel|weapon|angle|level|lives|speed|from|look|size|tilt|hue|row|id|to)(?![\\w'-])"
+        }
+      ]
+    },
+    "quotes": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.splatscript",
+          "match": "(?i)\\\\."
+        },
+        {
+          "begin": "(?i)\\((?=[@{])",
+          "beginCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "end": "\\)|(?=\")|$",
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#code"
+            },
+            {
+              "name": "string.quoted.double.splatscript",
+              "match": "."
+            }
+          ]
+        },
+        {
+          "match": "(?i)(\\{[^{}\\n]+\\}(?:'s)?)([ \\t]*)(@[a-z0-9_]+)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.id.splatscript"
+            },
+            "3": {
+              "name": "variable.other.readwrite.splatscript variable.parameter.splatscript"
+            }
+          }
+        },
+        {
+          "name": "variable.other.readwrite.splatscript variable.parameter.splatscript",
+          "match": "(?i)(?:\\bshared[ \\t]+)?@[a-z0-9_]+"
+        }
+      ]
+    },
+    "code": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.splatscript",
+          "match": "(?i)\\\\."
+        },
+        {
+          "begin": "(?i)\\(",
+          "beginCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "end": "\\)|(?=\")|$",
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#code"
+            },
+            {
+              "name": "string.quoted.double.splatscript",
+              "match": "."
+            }
+          ]
+        },
+        {
+          "match": "(?i)(\\{[^{}\\n]+\\}(?:'s)?)([ \\t]*)(@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?)",
+          "captures": {
+            "1": {
+              "name": "entity.name.type.id.splatscript"
+            },
+            "3": {
+              "name": "variable.other.readwrite.splatscript variable.parameter.splatscript"
+            }
+          }
+        },
+        {
+          "name": "variable.other.readwrite.splatscript variable.parameter.splatscript",
+          "match": "(?i)(?:\\bshared[ \\t]+)?@[a-z0-9_]+(?:\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*)?"
+        },
+        {
+          "name": "variable.other.readwrite.splatscript variable.parameter.splatscript",
+          "match": "(?i)(?<=[\")])\\.@?[a-z0-9_]+(?:\\.@?[a-z0-9_]+)*"
         }
       ]
     }
