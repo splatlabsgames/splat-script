@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-29)
+
 - Color what is new in Splat Script 0.5.0: `import "treasure"`, `local @name = …`, `exit "Bye", 1` and `the words in`.
 
 ## 0.2.0 (2026-12-28)
