@@ -30,8 +30,8 @@ come first. What each kind of value counts as is in
   `math.divides-by-zero`.
 - A sum that comes to more than a number can be gives 0.
 - What a sum comes to is made to fit as a
-  [kept number](03-values.md#what-a-variable-keeps) is: from -999999999 to
-  999999999, with 6 decimal places. Only the end of the whole sum is, not each part of it.
+  [kept number](03-values.md#what-a-variable-keeps) is: from -9000000000 to
+  9000000000, with 6 decimal places. Only the end of the whole sum is, not each part of it.
 - Words in quotes can't be in a sum: that is the error `math.words`. To put words
   together, write them in one pair of quotes. A percent can't be in one either.
 
@@ -82,6 +82,7 @@ A function in a sum needs brackets of its own: `1 + (double with 2)`.
 ```ebnf
 call     = built-in | name [ "with" given ]
 built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
+         | "minute" | "timestamp"
          | "item" value "of" value
          | "replace" value "with" value "in" value
          | "number" "of" "letters" "in" value
@@ -89,50 +90,61 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
          | file
-         | text-function given
+         | ( text-function | time-function ) given
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
 text-function = "split" | "join" | "slice" | "letter" | "find" | "trim"
          | "pad" ( "left" | "right" ) | "format" | "copies" | "contains"
          | ( "starts" | "ends" ) "with"
+time-function = "date" "parts" | "make" "date" | "add" "time"
+         | "time" "between" | "format" ( "date" | "duration" ) | "read" "date"
 ```
 
 [`given`](#using-one) is the values, with commas, as a function of your own gets them.
 
 <!-- table: builtins -->
 
-| Name          | Written                    | After it                                            | Gives              | What it does                                                                                                                                       |
-| ------------- | -------------------------- | --------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `day_of_week` | `the day of the week`      | nothing                                             | a number           | Today's day of the week, as a number: 1 is Monday and 7 is Sunday.                                                                                 |
-| `date`        | `the date`                 | nothing                                             | words              | Today's date, in words, like “16 November 2026”.                                                                                                   |
-| `day`         | `the day`                  | nothing                                             | a number           | Today's day of the month, from 1 to 31.                                                                                                            |
-| `month`       | `the month`                | nothing                                             | a number           | This month, as a number: 1 is January and 12 is December.                                                                                          |
-| `year`        | `the year`                 | nothing                                             | a number           | This year, like 2026.                                                                                                                              |
-| `hour`        | `the hour`                 | nothing                                             | a number           | The hour of the day, from 0 (midnight) to 23 (11 at night).                                                                                        |
-| `random_one`  | `a random one of`          | one or more values                                  | the value it picks | Pick one of the values at random, one of a list, like @jokes, or one of a family, like {Ghosts}. Every player in an online game gets the same one. |
-| `item`        | `item`                     | a place, `of`, a list                               | the value it picks | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                       |
-| `replace`     | `replace`                  | a value, `with`, a value, `in`, a value             | words              | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                           |
-| `letters`     | `the number of letters in` | one value                                           | a number           | How many letters some words have, spaces too.                                                                                                      |
-| `words_in`    | `the words in`             | one value                                           | a list of words    | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                          |
-| `names_in`    | `the names in`             | one `@variable`                                     | a list of words    | A list of the names a record has, in its order.                                                                                                    |
-| `values_in`   | `the values in`            | one `@variable`                                     | a list             | A list of the values a record holds, in its order, without their names.                                                                            |
-| `count`       | `the number of`            | one `@variable`                                     | a number           | How many values a list has. Nothing has 0.                                                                                                         |
-| `bigger`      | `the bigger of`            | two or more values                                  | a number           | The biggest of two or more numbers.                                                                                                                |
-| `smaller`     | `the smaller of`           | two or more values                                  | a number           | The smallest of two or more numbers.                                                                                                               |
-| `remainder`   | `the remainder of`         | one number divided by another                       | a number           | What's left over when one number is divided by another: the remainder of 7 / 3 is 1.                                                               |
-| `split`       | `split`                    | `@line`, `@char`                                    | a list of words    | A list of the pieces of some words, cut at every “,”. Capitals don't matter when it looks. With “” to cut at, each letter is a piece.              |
-| `join`        | `join`                     | `@list`, `@char` (or not)                           | words              | The values of a list as words, with “, ” between them. Without it, nothing is between them.                                                        |
-| `slice`       | `slice`                    | `@line`, `@from`, `@to` (or not)                    | words, or a list   | Letters 2 to 4 of some words, or values 2 to 4 of a list. Without the last number, it goes on to the end. -1 is the last one.                      |
-| `letter`      | `letter`                   | `@line`, `@place`                                   | words              | The letter at a place in some words: 1 is the first, and -1 the last. Past the end, it's nothing.                                                  |
-| `find`        | `find`                     | `@line`, `@char`                                    | a number           | The place where “x” starts in some words, or the place of a value in a list: 1 is the first. When it isn't there, 0. Capitals don't matter.        |
-| `trim`        | `trim`                     | `@line`                                             | words              | Some words without the spaces at their start and end.                                                                                              |
-| `pad_left`    | `pad left`                 | `@line`, `@width`, `@char` (or not)                 | words              | Some words made 6 letters long, with “0” put in front as often as it takes: “000042”. Without it, spaces are put there.                            |
-| `pad_right`   | `pad right`                | `@line`, `@width`, `@char` (or not)                 | words              | Some words made 12 letters long, with spaces put after them. Another letter can be given to put there.                                             |
-| `format`      | `format`                   | `@number`, `@decimals` (or not), `@commas` (or not) | words              | A number as words, with 2 digits after its point: “2.50”. With yes after that, a comma goes between its thousands: “1,234,567”.                    |
-| `copies`      | `copies`                   | `@line`, `@times`                                   | words              | Some words, written 20 times in a row.                                                                                                             |
-| `contains`    | `contains`                 | `@line`, `@char`                                    | yes or no          | Whether “lamp” is somewhere in some words, or is one of a list's values. Capitals don't matter.                                                    |
-| `starts_with` | `starts with`              | `@line`, `@char`                                    | yes or no          | Whether some words begin with “go”. Capitals don't matter.                                                                                         |
-| `ends_with`   | `ends with`                | `@line`, `@char`                                    | yes or no          | Whether some words end with “?”. Capitals don't matter.                                                                                            |
+| Name              | Written                    | After it                                                                            | Gives                | What it does                                                                                                                                                                                   |
+| ----------------- | -------------------------- | ----------------------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `day_of_week`     | `the day of the week`      | nothing                                                                             | a number             | Today's day of the week, as a number: 1 is Monday and 7 is Sunday.                                                                                                                             |
+| `date`            | `the date`                 | nothing                                                                             | words                | Today's date, in words, like “16 November 2026”.                                                                                                                                               |
+| `day`             | `the day`                  | nothing                                                                             | a number             | Today's day of the month, from 1 to 31.                                                                                                                                                        |
+| `month`           | `the month`                | nothing                                                                             | a number             | This month, as a number: 1 is January and 12 is December.                                                                                                                                      |
+| `year`            | `the year`                 | nothing                                                                             | a number             | This year, like 2026.                                                                                                                                                                          |
+| `hour`            | `the hour`                 | nothing                                                                             | a number             | The hour of the day, from 0 (midnight) to 23 (11 at night).                                                                                                                                    |
+| `minute`          | `the minute`               | nothing                                                                             | a number             | The minute of the hour, from 0 to 59.                                                                                                                                                          |
+| `timestamp`       | `the timestamp`            | nothing                                                                             | a number             | Right now, as a number: the seconds since the start of 1970, with thousandths. Take one from a later one to get how long something took.                                                       |
+| `random_one`      | `a random one of`          | one or more values                                                                  | the value it picks   | Pick one of the values at random, one of a list, like @jokes, or one of a family, like {Ghosts}. Every player in an online game gets the same one.                                             |
+| `item`            | `item`                     | a place, `of`, a list                                                               | the value it picks   | The value at a place in a list: item 1 is the first. Past the end of the list, it's nothing.                                                                                                   |
+| `replace`         | `replace`                  | a value, `with`, a value, `in`, a value                                             | words                | Swap every “hello” in the last words for “goodbye”. Capitals don't matter when it looks.                                                                                                       |
+| `letters`         | `the number of letters in` | one value                                                                           | a number             | How many letters some words have, spaces too.                                                                                                                                                  |
+| `words_in`        | `the words in`             | one value                                                                           | a list of words      | A list of the words in some text, split at the spaces: “take” and “lamp”.                                                                                                                      |
+| `names_in`        | `the names in`             | one `@variable`                                                                     | a list of words      | A list of the names a record has, in its order.                                                                                                                                                |
+| `values_in`       | `the values in`            | one `@variable`                                                                     | a list               | A list of the values a record holds, in its order, without their names.                                                                                                                        |
+| `count`           | `the number of`            | one `@variable`                                                                     | a number             | How many values a list has. Nothing has 0.                                                                                                                                                     |
+| `bigger`          | `the bigger of`            | two or more values                                                                  | a number             | The biggest of two or more numbers.                                                                                                                                                            |
+| `smaller`         | `the smaller of`           | two or more values                                                                  | a number             | The smallest of two or more numbers.                                                                                                                                                           |
+| `remainder`       | `the remainder of`         | one number divided by another                                                       | a number             | What's left over when one number is divided by another: the remainder of 7 / 3 is 1.                                                                                                           |
+| `split`           | `split`                    | `@line`, `@char`                                                                    | a list of words      | A list of the pieces of some words, cut at every “,”. Capitals don't matter when it looks. With “” to cut at, each letter is a piece.                                                          |
+| `join`            | `join`                     | `@list`, `@char` (or not)                                                           | words                | The values of a list as words, with “, ” between them. Without it, nothing is between them.                                                                                                    |
+| `slice`           | `slice`                    | `@line`, `@from`, `@to` (or not)                                                    | words, or a list     | Letters 2 to 4 of some words, or values 2 to 4 of a list. Without the last number, it goes on to the end. -1 is the last one.                                                                  |
+| `letter`          | `letter`                   | `@line`, `@place`                                                                   | words                | The letter at a place in some words: 1 is the first, and -1 the last. Past the end, it's nothing.                                                                                              |
+| `find`            | `find`                     | `@line`, `@char`                                                                    | a number             | The place where “x” starts in some words, or the place of a value in a list: 1 is the first. When it isn't there, 0. Capitals don't matter.                                                    |
+| `trim`            | `trim`                     | `@line`                                                                             | words                | Some words without the spaces at their start and end.                                                                                                                                          |
+| `pad_left`        | `pad left`                 | `@line`, `@width`, `@char` (or not)                                                 | words                | Some words made 6 letters long, with “0” put in front as often as it takes: “000042”. Without it, spaces are put there.                                                                        |
+| `pad_right`       | `pad right`                | `@line`, `@width`, `@char` (or not)                                                 | words                | Some words made 12 letters long, with spaces put after them. Another letter can be given to put there.                                                                                         |
+| `format`          | `format`                   | `@number`, `@decimals` (or not), `@commas` (or not)                                 | words                | A number as words, with 2 digits after its point: “2.50”. With yes after that, a comma goes between its thousands: “1,234,567”.                                                                |
+| `copies`          | `copies`                   | `@line`, `@times`                                                                   | words                | Some words, written 20 times in a row.                                                                                                                                                         |
+| `contains`        | `contains`                 | `@line`, `@char`                                                                    | yes or no            | Whether “lamp” is somewhere in some words, or is one of a list's values. Capitals don't matter.                                                                                                |
+| `starts_with`     | `starts with`              | `@line`, `@char`                                                                    | yes or no            | Whether some words begin with “go”. Capitals don't matter.                                                                                                                                     |
+| `ends_with`       | `ends with`                | `@line`, `@char`                                                                    | yes or no            | Whether some words end with “?”. Capitals don't matter.                                                                                                                                        |
+| `date_parts`      | `date parts`               | `@time`                                                                             | a record             | A timestamp as a record of what a clock shows then: its year, month, day, weekday (1 is Monday), hour, minute and second.                                                                      |
+| `make_date`       | `make date`                | `@year`, `@month`, `@day`, `@hour` (or not), `@minute` (or not), `@second` (or not) | a number, or nothing | The timestamp of a date, at midnight or at the hour, minute and second after it. A date there isn't, like 30 February, is nothing.                                                             |
+| `add_time`        | `add time`                 | `@time`, `@amount`, `@unit`                                                         | a number             | A timestamp 3 days later. A number below 0 goes back. The unit is seconds, minutes, hours, days, weeks, months or years.                                                                       |
+| `time_between`    | `time between`             | `@from`, `@to`, `@unit`                                                             | a number             | How many whole days there are from one timestamp to another: below 0 when the second is the earlier one. The unit is seconds, minutes, hours, days, weeks, months or years.                    |
+| `format_date`     | `format date`              | `@time`, `@pattern` (or not)                                                        | words                | A timestamp as words, by a pattern: “25 December 2026”. YYYY is the year, MM the month, DD the day, HH the hour, mm the minute and ss the second. Words in [square brackets] stay as they are. |
+| `read_date`       | `read date`                | `@line`                                                                             | a number, or nothing | The timestamp of a date written as “2026-12-25” or “2026-12-25 15:04:05”. Words that aren't a date are nothing.                                                                                |
+| `format_duration` | `format duration`          | `@time`, `@decimals` (or not)                                                       | words                | Seconds as a timer shows them: 125 is “2:05”, and 3725 is “1:02:05”. With 1 after it, tenths show too: “2:05.3”.                                                                               |
 
 <!-- /table -->
 
@@ -160,8 +172,9 @@ The names are for tools, and never appear in a script. More exactly:
 - `the bigger of` and `the smaller of` take each value as a number.
 - `the json of`, `the text of` and `the lines of` read [a file](06-steps.md#files), in a
   game that has them.
-- The date and the hour are the real ones. Which time zone they are in is left to
-  the game, and in a game played together everyone must get the same one.
+- The date, the hour and the minute are the real ones. Which time zone they are in
+  is left to the game, and in a game played together everyone must get the same one.
+- `the timestamp` is the real time too, as [a number](#date-and-time-functions).
 
 ### Text functions
 
@@ -291,6 +304,111 @@ lamp
 
 <!-- /gives -->
 
+### Date and time functions
+
+A moment in time is a number, called a **timestamp**: the seconds since the start of
+1970 at Greenwich, with thousandths. `the timestamp` is the one for right now. Being a
+number, one is compared with `<` and `>`, and one taken from another leaves the seconds
+between them.
+
+The functions from `date parts` to `format duration` get their values as the
+[text functions](#text-functions) do: with commas, in the order the table has them, or
+each by its name. To give one of them `the timestamp`, keep it in a variable first, or
+put it in brackets: `date parts (the timestamp)`.
+
+- **The game's time zone** is where a date and an hour are read, as it is for `the hour`.
+- **A timestamp is one a variable keeps,** so from late in 1684 to early in 2255. One that
+  would be outside that is nothing.
+- **With nothing for a timestamp,** each gives nothing. `format duration` counts it as 0.
+- **A unit** is `"seconds"`, `"minutes"`, `"hours"`, `"days"`, `"weeks"`, `"months"` or
+  `"years"`, with or without its `s`, in any capitals. Any other unit gives nothing.
+
+More exactly:
+
+- `date parts` gives a [record](03-values.md#records) with the names `year`, `month`,
+  `day`, `weekday`, `hour`, `minute` and `second`, each a whole number. January is 1, and
+  so is Monday.
+- `make date` rounds each value to a whole number, but the seconds, which keep their
+  thousandths. Without the hour, the minute or the second, each is 0. A date or a time
+  that there isn't, like 30 February or 25 o'clock, gives nothing.
+- `add time` adds seconds, minutes and hours as they are, and takes a part of one too:
+  `1.5, "hours"`. A day or a week is one on the clock's face: noon stays noon, even on
+  a day the clocks change. Months and years are rounded to whole ones, and a day its
+  month doesn't have becomes that month's last: a month after 31 January is 28
+  February.
+- `time between` counts whole units from `@from` to `@to` and drops what is left over. It
+  is below 0 when `@to` is the earlier one. Days and weeks are counted on the clock's
+  face, and months and years as `add time` adds them.
+- `format date` swaps each part of its pattern for a part of the date, and leaves the
+  rest. Without a pattern, it writes the date as `the date` does.
+
+  | In the pattern | Gives                                  |
+  | -------------- | -------------------------------------- |
+  | `YYYY`, `YY`   | The year: 2026, 26                     |
+  | `MMMM`, `MMM`  | The month's name: December, Dec        |
+  | `MM`, `M`      | The month: 03, 3                       |
+  | `DD`, `D`      | The day of the month: 05, 5            |
+  | `dddd`, `ddd`  | The day's name: Friday, Fri            |
+  | `HH`, `H`      | The hour, to 23: 09, 9                 |
+  | `hh`, `h`      | The hour, to 12: 03, 3                 |
+  | `mm`, `m`      | The minute: 04, 4                      |
+  | `ss`, `s`      | The second: 07, 7                      |
+  | `A`, `a`       | AM or PM, am or pm                     |
+  | `[at]`         | The words in the brackets, as they are |
+
+  The names are in English. A letter outside square brackets that is one of these is
+  swapped wherever it is, so `"Day D"` needs its brackets: `"[Day] D"`.
+
+- `read date` reads `2026-12-25`, and a time after a space or a `T`: `2026-12-25 15:04`,
+  `2026-12-25T15:04:05`, with thousandths if it has them. It is a time on the game's
+  clock, unless a `Z` or how far ahead the clock was, like `+02:00`, ends it. Anything
+  else gives nothing.
+- `format duration` writes seconds as minutes and seconds, `2:05`, and with the hours
+  before them from one hour on, `1:02:05`. `@decimals` is how many digits follow the
+  seconds, from 0 to 3. What doesn't show is dropped, not rounded. Below 0 it has a `-`
+  in front.
+
+<!-- script
+logs:
+  25/12/2026
+  Friday 25 December 2026 at 15:04
+  3 days to go
+  25 January 2027
+  2:05.3
+-->
+
+```splatscript
+when I start
+  @party = make date 2026, 12, 25, 15, 4
+  @when = date parts @party
+  log "(@when.day)/(@when.month)/(@when.year)"
+  @shown = format date @party, "dddd D MMMM YYYY [at] HH:mm"
+  log "@shown"
+  @today = read date "2026-12-22 09:00"
+  @days = time between @today, @party, "days"
+  log "@days days to go"
+  @after = add time @party, 1, "months"
+  @shown = format date @after
+  log "@shown"
+  @took = format duration 125.37, 1
+  log "@took"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+25/12/2026
+Friday 25 December 2026 at 15:04
+3 days to go
+25 January 2027
+2:05.3
+```
+
+<!-- /gives -->
+
 ## Filters
 
 A filter comes after a value and `then`, and changes it. Filters go from left to
@@ -394,7 +512,8 @@ A name can't:
 
 - start with a word that [shapes a script](12-reference.md#reserved-words)
 - start with the words of a built-in function, or be a built-in filter
-- be the whole name of a [text function](#text-functions): `find the key` is fine, and
+- be the whole name of a [text function](#text-functions) or a
+  [date and time function](#date-and-time-functions): `find the key` is fine, and
   `find` is the error `learn.name-is-builtin`. With values, neither can `starts` or
   `ends` be, as `starts with @a, @b` is the built-in
 - be too like a word the script's owner has, in the language or the game

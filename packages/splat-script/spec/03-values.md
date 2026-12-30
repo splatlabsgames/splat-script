@@ -518,8 +518,9 @@ already holds something as it is.
 
 A value is made to fit when it is kept:
 
-- A number is kept from -999999999 to 999999999: one past an end is that end. It is
-  rounded to 6 decimal places, so `0.1 + 0.2` is `0.3`.
+- A number is kept from -9000000000 to 9000000000: one past an end is that end. It is
+  rounded to 6 decimal places, so `0.1 + 0.2` is `0.3`. Past 4000000000 the sixth of
+  them may be one out.
 - Words are cut to 1000 letters.
 - A list is cut to 1000 values.
 

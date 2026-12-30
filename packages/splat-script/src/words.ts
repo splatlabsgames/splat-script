@@ -58,15 +58,16 @@ export const SCRIPT_CORE_ARG_LIMITS: Record<
   // A choice is one of its word's choices; it has no number.
   choice: { min: 0, max: 0 },
   variable: { min: 0, max: 0 },
-  // A number a variable holds: with the 6 decimal places one keeps, the most
-  // that JavaScript still holds exactly.
-  value: { min: -999_999_999, max: 999_999_999 },
+  // A number a variable holds. It has room for a timestamp, the seconds
+  // since 1970, until the year 2255. JavaScript holds the 6 decimal places
+  // one keeps exactly up to 4 billion or so, and 5 of them past that.
+  value: { min: -9_000_000_000, max: 9_000_000_000 },
   // How many answers a question offers.
   answers: { min: 2, max: 6 },
   count: { min: 1, max: 99 },
   id: { min: 0, max: 0 },
   // The ends of a random number's range, like a number a variable holds.
-  range: { min: -999_999_999, max: 999_999_999 },
+  range: { min: -9_000_000_000, max: 9_000_000_000 },
 };
 
 /**

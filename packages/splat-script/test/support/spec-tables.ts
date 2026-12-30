@@ -172,6 +172,9 @@ const GIVES: Readonly<Record<string, string>> = {
   lines_of: "a list of words",
   split: "a list of words",
   slice: "words, or a list",
+  record: "a record",
+  make_date: "a number, or nothing",
+  read_date: "a number, or nothing",
   yes_no: "yes or no",
 };
 

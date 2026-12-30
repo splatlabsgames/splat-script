@@ -92,7 +92,13 @@ export type ScriptPlaceValue =
    * for the player, or online for anyone in the room: "fighting",
    * "ghosts". Read only. `who` is always `{Game}`.
    */
-  | { kind: "labels"; who: SplatLabsWho };
+  | { kind: "labels"; who: SplatLabsWho }
+  /**
+   * `{Game} timestamp`: the seconds the game has been played, with
+   * thousandths. It stops while the game does, and everyone playing
+   * together gets the same. Read only. `who` is always `{Game}`.
+   */
+  | { kind: "timestamp"; who: SplatLabsWho };
 
 /**
  * The properties, in the order Splat Script tries them. Each key is the
@@ -106,6 +112,7 @@ export const SPLAT_LABS_PROPERTIES: readonly PropertyDef[] = [
     words: ["warning", "labels"],
     of: { entity: GAME_SCRIPT_ID },
   },
+  { key: "timestamp", words: ["timestamp"], of: { entity: GAME_SCRIPT_ID } },
   // "my size is 150%" is a step that sets it; anywhere else it is a value.
   ...SCRIPT_SETTING_VALUES.map((setting): PropertyDef => ({
     key: `setting.${setting}`,
@@ -203,7 +210,7 @@ export function readPlaceVariable(name: string): ScriptPlaceValue | undefined {
       identity: kind.slice("identity.".length) as "id" | "internal id",
       who: whom,
     };
-  if (kind === "labels") return { kind, who: whom };
+  if (kind === "labels" || kind === "timestamp") return { kind, who: whom };
   if (kind.startsWith("builder.")) {
     const name = kind.slice("builder.".length);
     return isScriptBuilderSetting(name)

@@ -270,6 +270,8 @@ function placeSet(
     return { code: "splat-labs/place-measured", data: { shown: Shown } };
   if (place.kind === "labels")
     return { code: "splat-labs/place-labels", data: { shown: Shown } };
+  if (place.kind === "timestamp")
+    return { code: "splat-labs/place-timestamp", data: { shown: Shown } };
   if (place.who !== "me")
     return {
       code: "splat-labs/place-others",

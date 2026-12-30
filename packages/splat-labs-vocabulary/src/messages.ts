@@ -107,6 +107,8 @@ export const SPLAT_LABS_MESSAGES = {
     '${shown} is measured, so it can\'t be set. To move me, write "my row = 2" or "my column = 4".',
   "splat-labs/place-labels":
     "${shown} is set by a grown-up, so a script can only read it, like 'if \"fighting\" is in {Game} warning labels'.",
+  "splat-labs/place-timestamp":
+    "${shown} is counted by the game, so a script can only read it, like '@start = {Game} timestamp'.",
   "splat-labs/place-others":
     'A script can only move its own character, like "my ${kind} = 2". It can read ${shown}.',
   "splat-labs/place-hero":

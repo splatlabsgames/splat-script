@@ -5,6 +5,14 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add `the timestamp`, which gives this moment as one number: the seconds since the start of 1970 at Greenwich, with thousandths. Add `the minute`, from 0 to 59. A function of a script's own can no longer have a name that starts with `minute` or `timestamp`.
+
+- Add seven built-in functions for dates and times, which work on a timestamp: `date parts`, `make date`, `add time`, `time between`, `format date`, `read date` and `format duration`. They get their values as the functions for words do, with commas, by place or by name: `add time @party, 2, "weeks"`. `format date` takes a pattern of letters, like `"dddd D MMMM YYYY [at] HH:mm"`. A date is read in the game's time zone, as `the hour` is. A function of a script's own can no longer be named exactly as one of them: `make date night` is fine, and `make date` is the error `learn.name-is-builtin`.
+
+- A number a variable keeps now goes from -9000000000 to 9000000000, and no longer from -999999999 to 999999999, so that it can hold a timestamp. So do the ends of a random number. Six decimals are exact up to about 4000000000. Past that the sixth may be one out.
+
+- `builtin.given` is now also the error for one of the language's own functions that take no values, like `the date`, when it starts the name of one that takes them and the values are wrong: `date parts` with nothing after it.
+
 ## 0.8.0 (2026-12-29)
 
 - Add thirteen built-in functions for words: `split`, `join`, `slice`, `letter`, `find`, `trim`, `pad left`, `pad right`, `format`, `copies`, `contains`, `starts with` and `ends with`. They get their values as a function of a script's own does, with commas, by place or by name, and with no `with` before them: `split @line, ","` and `split @line = "a,b", @char = ","`. `contains`, `find` and `slice` work on a list too. A function of a script's own can no longer be named exactly as one of them: `find the key` is fine, and `find` is the new error `learn.name-is-builtin`.

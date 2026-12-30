@@ -634,8 +634,8 @@ const atStart = (...text: string[]) =>
 test("a variable holds big numbers, long words and long lists", () => {
   const { variables } = kept(
     atStart(
-      "@big = 999999999 + 5",
-      "@small = 0 - 999999999 - 5",
+      "@big = 9000000000 + 5",
+      "@small = 0 - 9000000000 - 5",
       "@score = 9999 + 1",
       `@words = "${"a".repeat(50)}"`,
       ...Array(5).fill('@words = "(@words)(@words)"'),
@@ -643,8 +643,8 @@ test("a variable holds big numbers, long words and long lists", () => {
       ...Array(8).fill("add @many to @many"),
     ),
   );
-  assert.equal(variables.big, 999_999_999);
-  assert.equal(variables.small, -999_999_999);
+  assert.equal(variables.big, 9_000_000_000);
+  assert.equal(variables.small, -9_000_000_000);
   assert.equal(variables.score, 10_000);
   assert.equal(variables.words, "a".repeat(1000));
   // 10 values doubled till they are 640. Doubling again would be past 1000.

@@ -76,6 +76,7 @@ brought  = "trigger" ( VARIABLE | NUMBER "value" | WORD { WORD } )
 
 call     = built-in | name [ "with" given ]
 built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
+         | "minute" | "timestamp"
          | "item" value "of" value
          | "replace" value "with" value "in" value
          | "number" "of" "letters" "in" value
@@ -83,12 +84,14 @@ built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
          | one-of
          | "remainder" "of" value
          | file
-         | text-function given
+         | ( text-function | time-function ) given
 one-of   = ( "random" "one" | "bigger" | "smaller" ) "of" many
 many     = value { "," value }
 text-function = "split" | "join" | "slice" | "letter" | "find" | "trim"
          | "pad" ( "left" | "right" ) | "format" | "copies" | "contains"
          | ( "starts" | "ends" ) "with"
+time-function = "date" "parts" | "make" "date" | "add" "time"
+         | "time" "between" | "format" ( "date" | "duration" ) | "read" "date"
 
 filter   = "upper" "case" | "lower" "case" | "capitalize" | "reverse"
          | "rounded" [ "up" | "down" ] | plain { plain }
@@ -178,34 +181,34 @@ every game, so that a script reads the same everywhere.
 
 <!-- table: limits -->
 
-| What                                      | Limit                   |
-| ----------------------------------------- | ----------------------- |
-| Lines in a script                         | 500                     |
-| Letters in a script                       | 20000                   |
-| Letters in a `@variable`'s name           | 60                      |
-| Letters in an ID                          | 40                      |
-| Brackets inside each other in math        | 20                      |
-| Letters of words a `@variable` holds      | 1000                    |
-| A number a `@variable` holds              | -999999999 to 999999999 |
-| Values in a list                          | 1000                    |
-| Names in a record                         | 1000                    |
-| Records and lists inside each other       | 10                      |
-| Letters in a `@variable`'s value, as JSON | 100000                  |
-| Functions inside each other               | 16                      |
-| `repeat N times`                          | 1 to 20                 |
-| `every`, seconds                          | 0.5 to 30               |
-| `after`, seconds                          | 0.5 to 120              |
-| `wait`, seconds                           | 0 to 30                 |
-| `for` after a mode, seconds               | 0.5 to 30               |
-| `over`, seconds                           | 0.1 to 30               |
-| `set item`, the place                     | 1 to 1000               |
-| The code of an `exit`                     | -1 to 255               |
-| The ends of a random number               | -999999999 to 999999999 |
-| `{percent}`, usually                      | 1 to 99                 |
-| `{count}`, usually                        | 1 to 99                 |
-| Letters of `{text}`, usually              | 1 to 60                 |
-| Answers to pick from                      | 2 to 6                  |
-| Letters in an answer                      | 30                      |
+| What                                      | Limit                     |
+| ----------------------------------------- | ------------------------- |
+| Lines in a script                         | 500                       |
+| Letters in a script                       | 20000                     |
+| Letters in a `@variable`'s name           | 60                        |
+| Letters in an ID                          | 40                        |
+| Brackets inside each other in math        | 20                        |
+| Letters of words a `@variable` holds      | 1000                      |
+| A number a `@variable` holds              | -9000000000 to 9000000000 |
+| Values in a list                          | 1000                      |
+| Names in a record                         | 1000                      |
+| Records and lists inside each other       | 10                        |
+| Letters in a `@variable`'s value, as JSON | 100000                    |
+| Functions inside each other               | 16                        |
+| `repeat N times`                          | 1 to 20                   |
+| `every`, seconds                          | 0.5 to 30                 |
+| `after`, seconds                          | 0.5 to 120                |
+| `wait`, seconds                           | 0 to 30                   |
+| `for` after a mode, seconds               | 0.5 to 30                 |
+| `over`, seconds                           | 0.1 to 30                 |
+| `set item`, the place                     | 1 to 1000                 |
+| The code of an `exit`                     | -1 to 255                 |
+| The ends of a random number               | -9000000000 to 9000000000 |
+| `{percent}`, usually                      | 1 to 99                   |
+| `{count}`, usually                        | 1 to 99                   |
+| Letters of `{text}`, usually              | 1 to 60                   |
+| Answers to pick from                      | 2 to 6                    |
+| Letters in an answer                      | 30                        |
 
 <!-- /table -->
 

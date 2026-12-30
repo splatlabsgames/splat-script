@@ -358,6 +358,13 @@ export const SCRIPT_CONDITION_WORDS: readonly ScriptCheckWord[] = [
     games: ["platformer", "adventure"],
   },
   {
+    id: "game_timestamp",
+    example: "if {Game} timestamp > 60",
+    help: "The seconds since the game started, with thousandths, on the game's own clock: it stops while the game does. For a stopwatch, keep it with “@start = {Game} timestamp” and take that away later: “@took = {Game} timestamp - @start”. A script can read it, not change it.",
+    characters: EVERYONE,
+    games: ["platformer", "adventure"],
+  },
+  {
     id: "variable",
     example: "if @answer == yes",
     help: "Check what a @variable holds: yes, no, words (capitals don't matter), or a number with <, >, <= or >=. One never set is nothing, or 0 next to a number.",

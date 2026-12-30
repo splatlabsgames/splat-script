@@ -4,6 +4,18 @@
  * line as it does those (a call run before the line, its answer left in
  * its place), and the runner works them out at once: they have no steps.
  */
+import {
+  scriptAddTime,
+  scriptClockAt,
+  scriptDateParts,
+  scriptDateWords,
+  scriptFormatDate,
+  scriptFormatDuration,
+  scriptMakeDate,
+  scriptReadDate,
+  scriptTimeBetween,
+  scriptTimestamp,
+} from "./dates";
 import type { ScriptFileAs } from "./files";
 import { isScriptMath } from "./math";
 import { scriptOwnWords, type ScriptSay } from "./messages";
@@ -31,6 +43,8 @@ import {
 } from "./values";
 import { SCRIPT_VALUE_MAX_LETTERS } from "./words";
 
+export { isScriptTimeZone } from "./dates";
+
 export type ScriptBuiltinId =
   | "date"
   | "day"
@@ -38,6 +52,8 @@ export type ScriptBuiltinId =
   | "year"
   | "day_of_week"
   | "hour"
+  | "minute"
+  | "timestamp"
   | "random_one"
   | "replace"
   | "letters"
@@ -63,6 +79,13 @@ export type ScriptBuiltinId =
   | "contains"
   | "starts_with"
   | "ends_with"
+  | "date_parts"
+  | "make_date"
+  | "add_time"
+  | "time_between"
+  | "format_date"
+  | "read_date"
+  | "format_duration"
   // In a game with files on (SCRIPT_FILE_BUILTINS).
   | "json_of"
   | "text_of"
@@ -133,7 +156,7 @@ const PAD_VALUES: readonly ScriptBuiltinParam[] = [
   { name: "char", optional: true },
 ];
 
-/** Every built-in function. A longer one is checked before a shorter one it starts like. */
+/** Every built-in function. One with more words is tried before one it starts like (LONGEST_FIRST). */
 export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
   {
     id: "day_of_week",
@@ -182,6 +205,22 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     type: "number",
     example: "@hour = the hour",
     help: "The hour of the day, from 0 (midnight) to 23 (11 at night).",
+  },
+  {
+    id: "minute",
+    words: ["the", "minute"],
+    values: "none",
+    type: "number",
+    example: "@minute = the minute",
+    help: "The minute of the hour, from 0 to 59.",
+  },
+  {
+    id: "timestamp",
+    words: ["the", "timestamp"],
+    values: "none",
+    type: "number",
+    example: "@start = the timestamp",
+    help: "Right now, as a number: the seconds since the start of 1970, with thousandths. Take one from a later one to get how long something took.",
   },
   {
     id: "random_one",
@@ -398,6 +437,76 @@ export const SCRIPT_BUILTINS: readonly ScriptBuiltinWord[] = [
     example: '@asked = ends with @answer, "?"',
     help: "Whether some words end with “?”. Capitals don't matter.",
   },
+  {
+    id: "date_parts",
+    words: ["date", "parts"],
+    values: "given",
+    params: [{ name: "time" }],
+    type: "record",
+    example: "@now = date parts @time",
+    help: "A timestamp as a record of what a clock shows then: its year, month, day, weekday (1 is Monday), hour, minute and second.",
+  },
+  {
+    id: "make_date",
+    words: ["make", "date"],
+    values: "given",
+    params: [
+      { name: "year" },
+      { name: "month" },
+      { name: "day" },
+      { name: "hour", optional: true },
+      { name: "minute", optional: true },
+      { name: "second", optional: true },
+    ],
+    type: "number",
+    example: "@party = make date 2026, 12, 25",
+    help: "The timestamp of a date, at midnight or at the hour, minute and second after it. A date there isn't, like 30 February, is nothing.",
+  },
+  {
+    id: "add_time",
+    words: ["add", "time"],
+    values: "given",
+    params: [{ name: "time" }, { name: "amount" }, { name: "unit" }],
+    type: "number",
+    example: '@later = add time @time, 3, "days"',
+    help: "A timestamp 3 days later. A number below 0 goes back. The unit is seconds, minutes, hours, days, weeks, months or years.",
+  },
+  {
+    id: "time_between",
+    words: ["time", "between"],
+    values: "given",
+    params: [{ name: "from" }, { name: "to" }, { name: "unit" }],
+    type: "number",
+    example: '@left = time between @time, @party, "days"',
+    help: "How many whole days there are from one timestamp to another: below 0 when the second is the earlier one. The unit is seconds, minutes, hours, days, weeks, months or years.",
+  },
+  {
+    id: "format_date",
+    words: ["format", "date"],
+    values: "given",
+    params: [{ name: "time" }, { name: "pattern", optional: true }],
+    type: "words",
+    example: '@shown = format date @time, "D MMMM YYYY"',
+    help: "A timestamp as words, by a pattern: “25 December 2026”. YYYY is the year, MM the month, DD the day, HH the hour, mm the minute and ss the second. Words in [square brackets] stay as they are.",
+  },
+  {
+    id: "read_date",
+    words: ["read", "date"],
+    values: "given",
+    params: [{ name: "line" }],
+    type: "number",
+    example: '@party = read date "2026-12-25"',
+    help: "The timestamp of a date written as “2026-12-25” or “2026-12-25 15:04:05”. Words that aren't a date are nothing.",
+  },
+  {
+    id: "format_duration",
+    words: ["format", "duration"],
+    values: "given",
+    params: [{ name: "time" }, { name: "decimals", optional: true }],
+    type: "words",
+    example: "@shown = format duration @took",
+    help: "Seconds as a timer shows them: 125 is “2:05”, and 3725 is “1:02:05”. With 1 after it, tenths show too: “2:05.3”.",
+  },
 ];
 
 /**
@@ -545,6 +654,14 @@ function matched(word: ScriptBuiltinWord): readonly string[] {
   return MATCHED.get(word.id)!;
 }
 
+/**
+ * The built-ins a line can start with, one with more words before one it
+ * starts like: "format date" before "format", "date parts" before "date".
+ */
+const LONGEST_FIRST = [...SCRIPT_BUILTINS].sort(
+  (a, b) => matched(b).length - matched(a).length,
+);
+
 /** A built-in's call name: a kid's own function can never have it. */
 export function scriptBuiltinName(id: ScriptBuiltinId): string {
   return `#${id}`;
@@ -669,7 +786,7 @@ export function scriptBuiltinNamed(
       )
     : undefined;
   if (file) return file;
-  return SCRIPT_BUILTINS.find(
+  return LONGEST_FIRST.find(
     (word) =>
       matched(word).every((part, index) => isWord(tokens[index], part)) &&
       // "the number of @months": only a @variable. A game's own "the
@@ -696,7 +813,7 @@ function startsValue(token: PhraseToken | undefined): boolean {
 export function scriptBuiltinMiswritten(
   tokens: readonly PhraseToken[],
 ): { code: string; data: ScriptProblemData } | undefined {
-  const word = SCRIPT_BUILTINS.find(
+  const word = LONGEST_FIRST.find(
     (each) =>
       each.values === "given" &&
       matched(each).every((part, index) => isWord(tokens[index], part)),
@@ -788,10 +905,14 @@ export function readScriptBuiltin(
     return values(from.filter((_, index) => index % 2 === 0));
   };
   switch (word.values) {
-    case "none":
-      return rest.length === 0
-        ? { id: word.id, values: [] }
+    case "none": {
+      if (rest.length === 0) return { id: word.id, values: [] };
+      // "date parts" with no value after it starts like "the date".
+      const given = scriptBuiltinMiswritten(tokens);
+      return given
+        ? { error: say(given.code, given.data), ...given }
         : wrong("builtin.takes-nothing");
+    }
     case "one": {
       const read = values(rest);
       return read?.length === 1
@@ -894,87 +1015,6 @@ export function readScriptBuiltin(
   }
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
-const ZONES = new Map<string, Intl.DateTimeFormat | null>();
-
-/** The reader for a time zone, or null when there's no such zone. */
-function zoneFormat(zone: string): Intl.DateTimeFormat | null {
-  let format = ZONES.get(zone);
-  if (format === undefined) {
-    try {
-      format = new Intl.DateTimeFormat("en-GB", {
-        timeZone: zone,
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
-        hour: "numeric",
-        hourCycle: "h23",
-        weekday: "short",
-      });
-    } catch {
-      format = null;
-    }
-    if (ZONES.size < 100) ZONES.set(zone, format);
-  }
-  return format;
-}
-
-/** Whether a time zone's name is one the clock knows ("Europe/London"). */
-export function isScriptTimeZone(zone: string): boolean {
-  return zone.length <= 64 && zoneFormat(zone) !== null;
-}
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-/**
- * The date's pieces now, in a time zone ("Europe/London"). With none, or
- * one the clock doesn't know: the clock's own.
- */
-function clockAt(
-  now: Date,
-  timeZone: string | undefined,
-): {
-  year: number;
-  month: number;
-  day: number;
-  weekday: number;
-  hour: number;
-} {
-  const format = timeZone ? zoneFormat(timeZone) : null;
-  if (!format)
-    return {
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      day: now.getDate(),
-      weekday: ((now.getDay() + 6) % 7) + 1,
-      hour: now.getHours(),
-    };
-  const parts = format.formatToParts(now);
-  const part = (type: string) =>
-    parts.find((each) => each.type === type)?.value ?? "";
-  return {
-    year: Number(part("year")),
-    month: Number(part("month")),
-    day: Number(part("day")),
-    weekday: WEEKDAYS.indexOf(part("weekday")) + 1,
-    hour: Number(part("hour")),
-  };
-}
-
 /** Words with every `find` in them (capitals or not) swapped for `put`. */
 function replaced(text: string, find: string, put: string): string {
   if (!find) return text;
@@ -997,20 +1037,22 @@ export function scriptBuiltinValue(
   timeZone?: string,
 ): ScriptValue {
   switch (id) {
-    case "date": {
-      const at = clockAt(now, timeZone);
-      return `${at.day} ${MONTHS[at.month - 1]} ${at.year}`;
-    }
+    case "date":
+      return scriptDateWords(scriptClockAt(now, timeZone));
     case "day":
-      return clockAt(now, timeZone).day;
+      return scriptClockAt(now, timeZone).day;
     case "month":
-      return clockAt(now, timeZone).month;
+      return scriptClockAt(now, timeZone).month;
     case "year":
-      return clockAt(now, timeZone).year;
+      return scriptClockAt(now, timeZone).year;
     case "day_of_week":
-      return clockAt(now, timeZone).weekday;
+      return scriptClockAt(now, timeZone).weekday;
     case "hour":
-      return clockAt(now, timeZone).hour;
+      return scriptClockAt(now, timeZone).hour;
+    case "minute":
+      return scriptClockAt(now, timeZone).minute;
+    case "timestamp":
+      return scriptTimestamp(now);
     case "random_one": {
       // A family is a list: one of its members.
       const choices = values.flatMap((value): ScriptValue[] =>
@@ -1238,6 +1280,74 @@ export function scriptBuiltinValue(
       if (!wanted.length || wanted.length > letters.length) return false;
       const from = id === "starts_with" ? 0 : letters.length - wanted.length;
       return sameLetters(letters, wanted, from);
+    }
+    case "date_parts": {
+      const [time = NOTHING] = values;
+      if (isNothing(time)) return NOTHING;
+      return scriptDateParts(scriptNumber(time), timeZone) ?? NOTHING;
+    }
+    case "make_date": {
+      const [year, month, day, hour, minute, second] = values.map((value) =>
+        scriptNumber(value ?? NOTHING),
+      );
+      // A date with a part missing isn't one.
+      if (values.slice(0, 3).some((value) => isNothing(value ?? NOTHING)))
+        return NOTHING;
+      return (
+        scriptMakeDate(
+          {
+            year: year ?? 0,
+            month: month ?? 0,
+            day: day ?? 0,
+            hour: hour ?? 0,
+            minute: minute ?? 0,
+            second: second ?? 0,
+          },
+          timeZone,
+        ) ?? NOTHING
+      );
+    }
+    case "add_time": {
+      const [time = NOTHING, amount = NOTHING, unit = NOTHING] = values;
+      if (isNothing(time)) return NOTHING;
+      return (
+        scriptAddTime(
+          scriptNumber(time),
+          scriptNumber(amount),
+          wordsOf(unit),
+          timeZone,
+        ) ?? NOTHING
+      );
+    }
+    case "time_between": {
+      const [from = NOTHING, to = NOTHING, unit = NOTHING] = values;
+      if (isNothing(from) || isNothing(to)) return NOTHING;
+      return (
+        scriptTimeBetween(
+          scriptNumber(from),
+          scriptNumber(to),
+          wordsOf(unit),
+          timeZone,
+        ) ?? NOTHING
+      );
+    }
+    case "format_date": {
+      const [time = NOTHING, pattern = NOTHING] = values;
+      if (isNothing(time)) return NOTHING;
+      const shown = scriptFormatDate(
+        scriptNumber(time),
+        isNothing(pattern) ? undefined : scriptValueText(pattern),
+        timeZone,
+      );
+      return shown === null ? NOTHING : cutWords(shown);
+    }
+    case "read_date": {
+      const [line = NOTHING] = values;
+      return scriptReadDate(wordsOf(line), timeZone) ?? NOTHING;
+    }
+    case "format_duration": {
+      const [time = NOTHING, decimals = NOTHING] = values;
+      return scriptFormatDuration(scriptNumber(time), scriptNumber(decimals));
     }
   }
 }

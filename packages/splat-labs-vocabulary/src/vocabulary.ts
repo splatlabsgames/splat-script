@@ -128,6 +128,8 @@ export const SPLAT_LABS_COLORS: ColorsDef = {
     // "{Game} warning labels".
     "warning",
     "labels",
+    // "{Game} timestamp".
+    "timestamp",
   ],
 };
 
