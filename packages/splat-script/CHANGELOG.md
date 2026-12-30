@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.10.0 (2026-12-30)
+
 - Add a list written in square brackets: `["Larry", "Moe"]`, `["up"]`, `[]`. It is a value, so it goes after `=` and `give back`, as a function's value, after `add … to`, as a side of `==`, and inside a list or a record. A list in a list stays a list, `[[1, 0], [0, 1]]`, and is shown in words with its brackets. A comma may follow the last value. `@list[2]` is the error `list.place-dot`: a place is written `@list.2`.
 
 - Add a record written in two curly brackets: `{{ name: "Alice", age: 23, met: no }}`. A name is one plain word or words in quotes, and a value is any value but a thing. `{{}}` is a record with nothing in it. The errors are `record.needs-name`, `record.name-twice`, and `record.no-things` for a thing's ID. One curly bracket is still an ID, and `{ name: "Alice" }` gets the tip `record.two-braces`.
