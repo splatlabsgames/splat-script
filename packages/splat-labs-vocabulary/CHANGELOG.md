@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-30)
+
 - Add `{Game} timestamp`, the seconds since the game started, with thousandths. Any script can read it, and none can set it: that is the new error `splat-labs/place-timestamp`. The host works it out from the game's own clock, so it stops while the game does. It needs the date and time functions of the next `@splatlabsgames/splat-script`.
 
 ## 0.6.0 (2026-12-29)

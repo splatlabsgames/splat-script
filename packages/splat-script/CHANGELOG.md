@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.9.0 (2026-12-30)
+
 - Add words over several lines, between `"""` marks. They are words in quotes wherever those go, and can hold line breaks and plain `"` marks. A `#` in them is no comment and a line that looks like code is words. The line break after the opening mark and the one before the closing mark are left out, and so are the spaces all their lines start with and the spaces at the ends of their lines. Format and the blocks view move their lines together and keep what they say. A text token of them has `long`. `"""` was the error `lex.open-quote` before, so no script that read has it.
 
 - Add `scriptLongQuotes`, `scriptMaskedLines`, `scriptMaskedSource` and `scriptLongQuoteIndents`, for a host that takes a script apart line by line. They say which parts of which lines are such words, and give the lines with those parts hidden. `commentStart` and `scriptQuotedParts` know the marks when they are on one line. A line that is given to them alone, out of words that go over several, has to be a hidden one.
