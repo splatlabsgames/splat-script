@@ -42,7 +42,7 @@ import {
   type ScriptMessageCode,
   type WordDef,
 } from "../../src/index";
-import { specScripts } from "./spec";
+import { specScripts } from "../../spec-tools/pages";
 
 const TABLE = /(<!-- table: ([a-z-]+) -->\n)[\s\S]*?(<!-- \/table -->)/g;
 const EXAMPLE =

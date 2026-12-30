@@ -12,7 +12,7 @@ import {
   SPEC_OWNERS,
   type SpecOwner,
 } from "./fixtures/spec-game";
-import { specOwnerOf, specPages, specScripts } from "./support/spec";
+import { specOwnerOf, specPages, specScripts } from "../spec-tools/pages";
 import {
   readSpecGrammar,
   specGrammarAllows,

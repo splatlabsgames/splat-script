@@ -86,9 +86,23 @@ const migration = `
   assert.equal(migrationReport.converted, 'when "go"\\n  @count = 1\\nend');
 `;
 
+/** The specification, as a game's tests get it. */
+const specification = `
+  {
+    const spec = await import("@splatlabsgames/splat-script/spec");
+    const pages = spec.specPages(spec.SPEC_FOLDER);
+    if (pages.size < 10)
+      throw new Error("the specification's pages weren't published");
+    const scripts = [...pages].flatMap(([file, page]) => spec.specScripts(file, page));
+    if (scripts.length < 50 || !spec.RUNNING_RULES.length)
+      throw new Error("the specification's scripts weren't read");
+  }
+`;
+
 smokePacked({
   packageDir,
-  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\nimport * as playerApi from ${PLAYER};\n${mathAndTiming}${playing}${migration}`,
+  folders: ["spec"],
+  esm: `${readme}\n${readmeChecks}\nimport * as api from ${NAME};\nimport * as playerApi from ${PLAYER};\n${mathAndTiming}${playing}${migration}${specification}`,
   cjs: `const api = require(${NAME});\nconst playerApi = require(${PLAYER});\n${mathAndTiming}${playing}`,
   types: [
     readme,

@@ -39,6 +39,10 @@ version starts with `0.`, any release may change the API.
 
 - With the feature on, `splat.vocabulary` of a game with a window has the window's words, its `{Window}` and its properties in it too. A game's own words, slots, properties, entities and kinds of thing can't have the names those have: `createSplatScript` says which is there twice.
 
+- Add `@splatlabsgames/splat-script/spec`, for a game that checks its own player against the specification: `SPEC_FOLDER`, `specPages`, `specScripts` and `RUNNING_RULES`. It reads the pages from the disk, so it is for tests in Node. The package now has the specification's pages in it, in `spec/`.
+
+- `@splatlabsgames/splat-script/migration` exports `legacyMigrationLanguage`, the language as scripts were read before 0.4.0, with a game's vocabulary.
+
 ## 0.9.0 (2026-12-30)
 
 - Add words over several lines, between `"""` marks. They are words in quotes wherever those go, and can hold line breaks and plain `"` marks. A `#` in them is no comment and a line that looks like code is words. The line break after the opening mark and the one before the closing mark are left out, and so are the spaces all their lines start with and the spaces at the ends of their lines. Format and the blocks view move their lines together and keep what they say. A text token of them has `long`. `"""` was the error `lex.open-quote` before, so no script that read has it.

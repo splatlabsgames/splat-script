@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { specPages } from "./spec";
+import { specPages } from "../../spec-tools/pages";
 import { writeSpecTables } from "./spec-tables";
 
 const SPEC = path.join(

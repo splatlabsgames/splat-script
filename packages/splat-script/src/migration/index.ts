@@ -9,4 +9,6 @@ export {
 
 export { migrateScriptState } from "./state";
 
+export { legacyMigrationLanguage } from "./structure";
+
 export { prepareMigrationContext, type MigrationSources } from "./context";

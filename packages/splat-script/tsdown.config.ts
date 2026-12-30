@@ -2,12 +2,13 @@ import { defineConfig } from "tsdown";
 
 /**
  * Builds what npm gets: an ESM file and its types for each public entry, the
- * language and its player.
+ * language, its player, and the specification for a game's tests.
  */
 export default defineConfig({
   entry: {
     index: "src/index.ts",
     player: "src/player/index.ts",
+    spec: "spec-tools/index.ts",
     "migration/index": "src/migration/index.ts",
     "migration/cli": "cli/migrate.ts",
   },

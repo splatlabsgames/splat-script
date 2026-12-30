@@ -77,6 +77,7 @@ export function readmeProgram(packageDir) {
  * - `esm`: a program for an ES module. It can have TypeScript types.
  * - `cjs`: a program for CommonJS, which gets the package by `require`.
  * - `types`: a TypeScript program, which is only type-checked.
+ * - `folders`: folders it publishes beside `dist`.
  */
 export function smokePacked({
   packageDir,
@@ -84,6 +85,7 @@ export function smokePacked({
   esm,
   cjs,
   types,
+  folders = [],
 }) {
   const { name } = packageJson(packageDir);
   const allowed = withPackages.map((dir) => packageJson(dir).name);
@@ -131,6 +133,7 @@ export function smokePacked({
     const stray = files.filter(
       (file) =>
         !file.startsWith("dist/") &&
+        !folders.some((folder) => file.startsWith(`${folder}/`)) &&
         !["package.json", "README.md", "LICENSE", "CHANGELOG.md"].includes(
           file,
         ),

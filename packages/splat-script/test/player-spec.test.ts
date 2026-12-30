@@ -3,9 +3,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { RUNNING_RULES } from "./fixtures/running-rules";
+import { RUNNING_RULES } from "../spec-tools/running-rules";
 import type { SpecOwner } from "./fixtures/spec-game";
-import { specOwnerOf, specPages, specScripts } from "./support/spec";
+import { specOwnerOf, specPages, specScripts } from "../spec-tools/pages";
 import { playVillage } from "./support/village-player";
 
 // The specification says what its examples write with `log`, and when. The

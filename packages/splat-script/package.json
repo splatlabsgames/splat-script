@@ -25,10 +25,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./migration": "./src/migration/index.ts",
-    "./player": "./src/player/index.ts"
+    "./player": "./src/player/index.ts",
+    "./spec": "./spec-tools/index.ts"
   },
   "files": [
     "dist",
+    "spec",
     "CHANGELOG.md"
   ],
   "publishConfig": {
@@ -46,13 +48,17 @@
         "types": "./dist/player.d.ts",
         "default": "./dist/player.js"
       },
+      "./spec": {
+        "types": "./dist/spec.d.ts",
+        "default": "./dist/spec.js"
+      },
       "./package.json": "./package.json"
     }
   },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
-    "lint": "eslint src test cli",
+    "lint": "eslint src test cli spec-tools",
     "test": "node --import tsx --test test/*.test.ts",
     "spec:tables": "node --import tsx test/support/write-spec-tables.ts",
     "smoke": "node scripts/smoke-packed.mjs",
