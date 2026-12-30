@@ -181,6 +181,12 @@ export const SPLAT_LABS_RULES: HighlightRules = {
     values: [
       [["#.*", "comment"]],
       {
+        begin: '"""',
+        end: '"""(?!")',
+        role: "text",
+        inside: ["quotes"],
+      },
+      {
         begin: '"',
         end: '"|$',
         role: "text",

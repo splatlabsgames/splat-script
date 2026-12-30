@@ -269,6 +269,43 @@ test("a quote left open ends with its line", () => {
     assert.equal(paint('say "Hello\nwhen I start')[1]![0], "event");
 });
 
+test('words between """ marks go on over lines, as Splat Script reads them', () => {
+  const script = [
+    "when I start",
+    '  say """',
+    "    Hi @name, # no note",
+    '    when I "start"',
+    '    """, "green" # a note',
+    '  say """She said "hi".""" # a note',
+    '  say """a"""" # a note',
+    "  patrol",
+    "end",
+  ].join("\n");
+  const read = splat.roles(script);
+  const lines = script.split("\n");
+  for (const paint of [byHighlightjs, byShiki]) {
+    const painted = paint(script);
+    // The words, the @variable in them, and the notes after them.
+    for (const at of [2, 3, 4, 5, 6])
+      lines[at]!.split("").forEach((letter, index) => {
+        const role = read[at]![index]!;
+        if (letter !== " " && ["text", "comment", "variable"].includes(role))
+          assert.equal(
+            painted[at]![index],
+            role,
+            `"${letter}" at ${index} in: ${lines[at]}`,
+          );
+      });
+    assert.equal(painted[1]![lines[1]!.indexOf('"')], "text");
+    // The lines after them are lines again.
+    assert.equal(painted[7]![2], read[7]![2]);
+    assert.notEqual(painted[8]![0], "text");
+  }
+  // Left open, they take the rest of the script.
+  for (const paint of [byHighlightjs, byShiki])
+    assert.equal(paint('say """Hello\nwhen I start')[1]![0], "text");
+});
+
 test("another game's words get their colors, and Splat Labs' don't", () => {
   const robots = defineVocabulary({
     name: "robots",

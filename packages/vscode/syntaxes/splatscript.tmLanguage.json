@@ -499,6 +499,29 @@
           "match": "(?i)#.*"
         },
         {
+          "begin": "(?i)\"\"\"",
+          "beginCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "end": "\"\"\"(?!\")",
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.splatscript"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#quotes"
+            },
+            {
+              "name": "string.quoted.double.splatscript",
+              "match": "."
+            }
+          ]
+        },
+        {
           "begin": "(?i)\"",
           "beginCaptures": {
             "0": {

@@ -26,7 +26,11 @@ export type RulePart = readonly [pattern: string, role?: ColoredRole];
 /** Patterns that follow each other. */
 export type WordRule = readonly RulePart[];
 
-/** From one pattern to another on the same line, and what can be between. */
+/**
+ * From one pattern to another, and what can be between. It stays on its line
+ * when its end can be the line's end, `$`. Without that it goes on over the
+ * lines after it, as words between `"""` marks do.
+ */
 export type StretchRule = {
   begin: string;
   end: string;
@@ -295,6 +299,9 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
     groups: {
       values: [
         [["#.*", "comment"]],
+        // Words over several lines. A run of more than three quote marks
+        // closes with its last three. Left open, they take the rest.
+        { begin: '"""', end: '"""(?!")', role: "text", inside: ["quotes"] },
         { begin: '"', end: '"|$', role: "text", inside: ["quotes"] },
         [[`${ID}(?:'s)?`, "id"]],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
