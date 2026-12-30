@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.0 (2026-12-30)
+
 - Color a list in square brackets and a record in two curly brackets: `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`. What they hold has its own colors, a record's names are colored as properties, and both go on over lines until they close. `{{ }}` is no longer taken for a thing's ID.
 - Color the window's words for a game that has a window: `my title`, `{Window} width = 640`, `when I resize`, `show` and the rest. `highlightjsLanguage` and `shikiLanguage` take them from a vocabulary whose `window` says whose script the window's is. The ready-made languages are for Splat Labs, which has no window, and are as they were.
 
