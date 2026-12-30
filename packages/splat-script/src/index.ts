@@ -209,6 +209,10 @@ export {
   SCRIPT_PLAIN_WORD,
   SCRIPT_RESULT_MARK,
   SCRIPT_VARIABLE_MAX,
+  scriptLongQuoteIndents,
+  scriptLongQuotes,
+  scriptMaskedLines,
+  scriptMaskedSource,
   scriptPropertyShown,
   scriptQuotedParts,
   scriptQuotedText,
@@ -231,6 +235,7 @@ export {
 } from "./lexer";
 export type {
   ScriptLexed,
+  ScriptLongQuote,
   ScriptPropertyValue,
   ScriptWho,
   StrictScriptLexed,

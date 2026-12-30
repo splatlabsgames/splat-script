@@ -157,6 +157,9 @@ export class Parser extends ControlReader {
     const header = node.head.read;
     const event = this.readWhen(header);
     this.inHeard = event?.word === "heard";
+    if (this.inHeard && event?.args.text?.includes("\n")) {
+      this.error(header, this.say("trigger.name-one-line"));
+    }
     if (this.inHeard && event?.args.text !== undefined) {
       this.heardKey = scriptTriggerKey(event.args.text);
       this.triggerHears.push({ name: event.args.text, line: header });

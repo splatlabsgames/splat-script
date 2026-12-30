@@ -196,6 +196,15 @@ Everything else is a function that takes the instance first, like
 `blockSegments(robots, line)` and `scriptVariables(robots, source)`. The
 TypeScript types say what each one is for.
 
+Words between `"""` marks can go on over several lines, so a line of a script
+is not always code, and the words a step is given can hold line breaks.
+Whatever your game shows them in has to break the line there. If you take a
+script apart line by line yourself, `scriptMaskedLines(lines)` gives the
+lines with such words hidden: each is as long as it was, a line inside the
+words is all spaces, and where they open they look like `"  "`. A `#` or a
+`when` in them is then never mistaken for a comment or for code.
+`scriptLongQuotes(lines)` says where on each line they are.
+
 ## Imports, and errors that stop the game
 
 `import "treasure"` lets a script use the functions of another script, a library.

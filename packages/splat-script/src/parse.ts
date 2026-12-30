@@ -46,7 +46,7 @@ import {
 import { mathNotes, mathPlaced, misspeltVariables } from "./check/values";
 import { readScriptImports } from "./imports";
 import type { SplatScript } from "./language";
-import { commentStart } from "./lexer";
+import { commentStart, scriptMaskedLines, scriptMaskedSource } from "./lexer";
 import { isLearnLine } from "./lines";
 import { type ScriptProblem, scriptSaid } from "./problems";
 import { readLearnHeader } from "./read/names";
@@ -107,7 +107,8 @@ export function scriptOwnVariables(
  */
 function carriedOnLines(source: string): string[] {
   const joined: { text: string; indent: number }[] = [];
-  for (const raw of source.split("\n")) {
+  // (A "when" inside words over several lines is no rule.)
+  for (const raw of scriptMaskedSource(source).split("\n")) {
     const comment = commentStart(raw);
     const code = (comment < 0 ? raw : raw.slice(0, comment)).trimEnd();
     const indent = code.length - code.trimStart().length;
@@ -199,7 +200,11 @@ export function parseScript(
     const strictProblems = strictSyntaxProblems(source);
     if (strictProblems.length) {
       const suggestions = new Map(
-        retiredWordProblems(splat, source.split(/\r\n?|\n/), owner)
+        retiredWordProblems(
+          splat,
+          scriptMaskedLines(source.split(/\r\n?|\n/)),
+          owner,
+        )
           .filter((problem) => problem.suggestion)
           .map((problem) => [problem.line, problem.suggestion!]),
       );
@@ -354,6 +359,9 @@ function readScript(
 ): ParsedScript {
   const tree = readScriptTree(splat, source);
   const { lexed, lines } = tree;
+  // The lines with words over several lines hidden, for what looks for code
+  // a line at a time.
+  const masked = scriptMaskedLines(lexed.lines);
   const scopes = context.scopes ?? {};
   // The functions of the script it runs after are its own, none of them
   // secret to it; the rest are a shared script's.
@@ -526,7 +534,7 @@ function readScript(
         familyNames,
       ),
       ...pathProblems(splat, setup, rules, words, lexed.lines),
-      ...quotedPathTips(splat, lexed.lines, typeOfVariable()),
+      ...quotedPathTips(splat, masked, typeOfVariable()),
     ],
     callers: () =>
       callerProblems(
@@ -547,7 +555,7 @@ function readScript(
       propertyProblems(splat, lexed.tokens, lexed.lines, owner, context),
     "their-variables": () =>
       context.ids
-        ? theirVariableProblems(splat, lexed.lines, context.ids, context.self)
+        ? theirVariableProblems(splat, masked, context.ids, context.self)
         : [],
     triggers: () =>
       context.triggers ? triggerTips(splat, parser, context.triggers) : [],
@@ -583,7 +591,7 @@ function readScript(
   ];
   // A retired wording says what's written now, instead of the line's
   // other problems.
-  const retired = retiredWordProblems(splat, lexed.lines, owner);
+  const retired = retiredWordProblems(splat, masked, owner);
   const retiredLines = new Set(retired.map((problem) => problem.line));
   // Nor is there more to say of a line that uses a feature that is off.
   const offLines = new Set(

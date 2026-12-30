@@ -358,3 +358,53 @@ test("strict tokens preserve possessive properties and signed comparison operand
     read.tokens.some((token) => token.type === "number" && token.value === -2),
   );
 });
+
+test('words between """ marks are one text token, over their lines', () => {
+  const source = [
+    'say """',
+    "  One. # not a note",
+    '  "Two."',
+    '  """, "green" # a note',
+    'say "after"',
+  ].join("\n");
+  const tokens = plain
+    .lex(source)
+    .tokens.filter(
+      (token) => token.type !== "newline" && token.type !== "end-of-script",
+    )
+    .map((token) => [
+      token.type,
+      "value" in token ? token.value : "",
+      token.line,
+      token.start,
+      token.end,
+    ]);
+  assert.deepEqual(tokens, [
+    ["word", "say", 1, 0, 3],
+    ["text", 'One. # not a note\n"Two."', 1, 4, 7],
+    ["word", ",", 4, 5, 6],
+    ["text", "green", 4, 7, 14],
+    ["word", "say", 5, 0, 3],
+    ["text", "after", 5, 4, 11],
+  ]);
+  const strict = lexStrictScript(source);
+  assert.deepEqual(strict.problems, []);
+  assert.deepEqual(
+    strict.tokens
+      .filter((token) => token.type === "text")
+      .map((token) => (token as { value: string }).value),
+    ['One. # not a note\n"Two."', "green", "after"],
+  );
+});
+
+test('words between """ marks that are never closed are a problem', () => {
+  const source = 'say """One.\nsay "two"';
+  assert.deepEqual(
+    plain.lex(source).problems.map(({ code, line }) => [code, line]),
+    [["lex.open-long-quote", 1]],
+  );
+  assert.deepEqual(
+    lexStrictScript(source).problems.map(({ code, line }) => [code, line]),
+    [["strict.open-long-quote", 1]],
+  );
+});

@@ -39,15 +39,53 @@ export function specTokens(source: string): SpecToken[] {
   });
 }
 
+/**
+ * A script with each of its words over several lines (between `"""` marks)
+ * as plain words in quotes on one line: the grammar has them as one `TEXT`,
+ * whatever they say. A mark in a comment or in plain quotes opens nothing.
+ */
+function withoutLongWords(source: string): string {
+  let out = "";
+  let at = 0;
+  while (at < source.length) {
+    const char = source[at]!;
+    if (char === "#") {
+      const end = source.indexOf("\n", at);
+      const to = end < 0 ? source.length : end;
+      out += source.slice(at, to);
+      at = to;
+    } else if (source.startsWith('"""', at)) {
+      const close = source.indexOf('"""', at + 3);
+      if (close < 0) {
+        // Never closed: the rest of the script is theirs.
+        out += '"';
+        break;
+      }
+      let end = close + 3;
+      while (source[end] === '"') end += 1;
+      out += '"words"';
+      at = end;
+    } else if (char === '"') {
+      const quoted = /^"(?:\\.|[^"\\\n])*(?:"|$|(?=\n))/.exec(
+        source.slice(at),
+      )![0];
+      out += quoted;
+      at += quoted.length;
+    } else {
+      out += char;
+      at += 1;
+    }
+  }
+  return out;
+}
+
 /** Its lines, without comments, and one carried on by a comma as one. */
 function joinedLines(source: string): string[] {
   const lines: string[] = [];
   let depth = 0;
-  for (const raw of source
-    .replace(/\r\n?/g, "\n")
-    .replace(/[“”„]/g, '"')
-    .replace(/[‘’]/g, "'")
-    .split("\n")) {
+  for (const raw of withoutLongWords(
+    source.replace(/\r\n?/g, "\n").replace(/[“”„]/g, '"').replace(/[‘’]/g, "'"),
+  ).split("\n")) {
     const line = withoutComment(raw).replace(/\t/g, "  ").trimEnd();
     if (!line.trim()) {
       depth = Infinity;

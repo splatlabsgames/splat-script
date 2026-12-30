@@ -19,6 +19,8 @@ import type { SplatScript } from "./language";
 import {
   commentStart,
   lexScript,
+  scriptLongQuotes,
+  scriptMaskedLines,
   readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
@@ -375,9 +377,27 @@ export function scriptRoles(
   const lines = source.split("\n");
   const ends = scriptEndsOf(splat, source);
   const known = callable && knownCalls(splat, source, callable);
-  return lines.map((line, index) =>
-    markUnknownCall(scriptLineRoles(splat, line, ends[index]), line, known),
-  );
+  const quotes = scriptLongQuotes(lines);
+  const masked = scriptMaskedLines(lines, quotes);
+  return lines.map((line, index) => {
+    const roles = markUnknownCall(
+      scriptLineRoles(splat, masked[index]!, ends[index]),
+      masked[index]!,
+      known,
+    );
+    // Words over several lines are words on each line they are on, with
+    // what is filled in in them.
+    for (const { start, end } of quotes[index]!)
+      roles.splice(
+        start,
+        end - start,
+        ...quotedParts(
+          line.slice(start, end),
+          new Array<ScriptPartRole>(end - start).fill("text"),
+        ),
+      );
+    return roles;
+  });
 }
 
 /** The functions a script can call, each as its words: its own and `callable`. */

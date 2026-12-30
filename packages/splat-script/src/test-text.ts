@@ -3,8 +3,13 @@
  * it runs, and beside its result.
  */
 
-/** How a `test` line starts, apart from its check. */
-const TEST_LEAD = /^\s*test\b\s*(?:"([^"]*)"\s*)?if\b\s*/i;
+import { scriptLongQuotes } from "./lexer";
+
+/**
+ * How a `test` line starts, apart from its check. Its name is in quotes, or
+ * between `"""` marks on the one line.
+ */
+const TEST_LEAD = /^\s*test\b\s*(?:(?:"""(.*?)"""(?!")|"([^"]*)")\s*)?if\b\s*/i;
 
 /**
  * The test on a line of script, in words: `test "The door is open" if …`
@@ -16,14 +21,18 @@ export function scriptTestText(line: string): string | null {
   const lead = TEST_LEAD.exec(code);
   if (!lead) return null;
   const check = code.slice(lead[0].length).trim();
-  return lead[1]?.trim() || check || null;
+  return (lead[1] ?? lead[2])?.trim() || check || null;
 }
 
 /** Every test written in a script, in order, for showing before it runs. */
 export function scriptTestLines(
   source: string,
 ): { line: number; text: string }[] {
-  return source.split("\n").flatMap((line, index) => {
+  const lines = source.split("\n");
+  // A line that words between """ marks go on over is words, not a test.
+  const long = scriptLongQuotes(lines);
+  return lines.flatMap((line, index) => {
+    if (long[index]?.[0]?.opens === false) return [];
     const text = scriptTestText(line);
     return text ? [{ line: index + 1, text }] : [];
   });

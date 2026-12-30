@@ -27,6 +27,7 @@ import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "./ids";
 import type { SplatScript } from "./language";
 import {
   commentStart,
+  scriptMaskedSource,
   readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
@@ -1252,7 +1253,7 @@ export function scriptOwnVariableTypes(
   source: string,
 ): { name: string; type?: ScriptType }[] {
   const found = new Map<string, ScriptType | undefined>();
-  for (const match of source.matchAll(
+  for (const match of scriptMaskedSource(source).matchAll(
     /^[ \t]*(?:log[ \t]+)?(?:secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]*=(?!=)[ \t]*(.*)$/gim,
   )) {
     const name = match[1]!.toLowerCase();

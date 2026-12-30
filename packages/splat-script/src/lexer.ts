@@ -653,23 +653,41 @@ export function scriptWords(text: string): string {
     : text;
 }
 
-/** Where a "#" comment starts on a line, outside quotes, or -1. */
+/**
+ * Where a "#" comment starts on a line, outside quotes, or -1. The line is
+ * read by itself: for one that words over several lines go on over, hide
+ * them first (scriptMaskedLines).
+ */
 export function commentStart(line: string): number {
-  let inQuote = false;
   for (let index = 0; index < line.length; index += 1) {
+    if (line[index] === "#") return index;
+    if (line[index] !== '"') continue;
     // Inside quotes, a "\" keeps the character after it ("\"" is a quote).
-    if (inQuote && line[index] === "\\") index += 1;
-    else if (line[index] === '"') inQuote = !inQuote;
-    else if (line[index] === "#" && !inQuote) return index;
+    const end = quoteEnd(line, index);
+    if (end < 0) return -1;
+    index = end - 1;
   }
   return -1;
+}
+
+/**
+ * Where the words in quotes that open at `open` end on their line, just
+ * past their closing mark: `"` for plain ones and `"""` for words that can
+ * go over several lines. -1 when they don't close on it.
+ */
+function quoteEnd(line: string, open: number): number {
+  if (line.startsWith(LONG_QUOTE, open))
+    return longQuoteEnd(line, open + LONG_QUOTE.length);
+  const close = closingQuote(line, open);
+  return close < 0 ? -1 : close + 1;
 }
 
 /**
  * A line cut into its parts in quotes and out of them, in order, as the
  * reader sees them: inside quotes, a "\" keeps the character after it, so
  * `\"` doesn't end the words. Each quoted part keeps its quote marks; one
- * never closed runs to the end of the line.
+ * never closed runs to the end of the line. Words between `"""` marks are
+ * one part, whatever quote marks are in them.
  */
 export function scriptQuotedParts(
   line: string,
@@ -684,13 +702,44 @@ export function scriptQuotedParts(
     }
     if (index > from)
       parts.push({ quoted: false, text: line.slice(from, index) });
-    const close = closingQuote(line, index);
-    const end = close < 0 ? line.length : close + 1;
+    const close = quoteEnd(line, index);
+    const end = close < 0 ? line.length : close;
     parts.push({ quoted: true, text: line.slice(index, end) });
     from = index = end;
   }
   if (from < line.length) parts.push({ quoted: false, text: line.slice(from) });
   return parts;
+}
+
+/**
+ * For each of a step's lines that words over several lines go on over: how
+ * far in the least of those words' lines starts. The others are undefined.
+ * A step that is laid out again moves such lines by the same number of
+ * spaces, so the words say what they said.
+ */
+export function scriptLongQuoteIndents(
+  lines: readonly string[],
+  quotes = scriptLongQuotes(lines),
+): (number | undefined)[] {
+  const indents: (number | undefined)[] = lines.map(() => undefined);
+  let over: number[] = [];
+  const settle = () => {
+    const least = Math.min(
+      ...over
+        .filter((at) => lines[at]!.trim() !== "")
+        .map((at) => lines[at]!.length - lines[at]!.trimStart().length),
+    );
+    for (const at of over) indents[at] = Number.isFinite(least) ? least : 0;
+    over = [];
+  };
+  lines.forEach((_, at) => {
+    const first = quotes[at]![0];
+    if (first?.opens !== false) return;
+    over.push(at);
+    if (first.closes) settle();
+  });
+  if (over.length) settle();
+  return indents;
 }
 
 /**
@@ -703,6 +752,191 @@ function closingQuote(text: string, open: number): number {
     else if (text[index] === '"') return index;
   }
   return -1;
+}
+
+/** The mark that opens and closes words over several lines. */
+const LONG_QUOTE = '"""';
+
+/**
+ * Where words over several lines end on a line they are open on from
+ * `from`: just past their closing mark, or -1 when they go on over the
+ * line's end. More than three quote marks close them with the last three,
+ * so the words can end in one: `"""She said "hi""""`.
+ */
+function longQuoteEnd(text: string, from: number): number {
+  for (let index = from; index < text.length; index += 1) {
+    if (text[index] === "\\") index += 1;
+    else if (text.startsWith(LONG_QUOTE, index)) {
+      let end = index + LONG_QUOTE.length;
+      while (text[end] === '"') end += 1;
+      return end;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Words between `"""` marks, which can go over several lines, on one of the
+ * lines they are on.
+ */
+export type ScriptLongQuote = {
+  /** Where they start on this line: their opening mark, or 0 on a later line. */
+  start: number;
+  /** Where they end on it: past their closing mark, or the line's end. */
+  end: number;
+  /** Their opening mark is on this line. */
+  opens: boolean;
+  /** Their closing mark is on this line. */
+  closes: boolean;
+  /**
+   * On the line with the opening mark: what is written between the marks, a
+   * part for each line, and whether a closing mark was ever found.
+   */
+  written?: string[];
+  closed?: boolean;
+};
+
+const NO_LONG_QUOTES: readonly ScriptLongQuote[] = [];
+
+/**
+ * The words over several lines in a script, for each of its lines. A line
+ * with none has an empty list. Everything that takes a script apart line by
+ * line goes by this, so that a "#", a quote mark or a "when" inside such
+ * words is never read as code.
+ */
+export function scriptLongQuotes(
+  lines: readonly string[],
+): readonly (readonly ScriptLongQuote[])[] {
+  if (!lines.some((line) => /["“”„]{3}/.test(line)))
+    return lines.map(() => NO_LONG_QUOTES);
+  /** The one that is open over the end of the line before. */
+  let open: ScriptLongQuote | undefined;
+  return lines.map((written) => {
+    const line = written.replace(/[“”„]/g, '"');
+    const found: ScriptLongQuote[] = [];
+    let index = 0;
+    if (open) {
+      const end = longQuoteEnd(line, 0);
+      found.push({
+        start: 0,
+        end: end < 0 ? line.length : end,
+        opens: false,
+        closes: end >= 0,
+      });
+      if (end < 0) {
+        open.written!.push(line);
+        return found;
+      }
+      open.written!.push(line.slice(0, end - LONG_QUOTE.length));
+      open.closed = true;
+      open = undefined;
+      index = end;
+    }
+    while (index < line.length) {
+      const char = line[index];
+      if (char === "#") break;
+      if (char !== '"') {
+        index += 1;
+        continue;
+      }
+      if (!line.startsWith(LONG_QUOTE, index)) {
+        const close = closingQuote(line, index);
+        if (close < 0) break;
+        index = close + 1;
+        continue;
+      }
+      const from = index + LONG_QUOTE.length;
+      const end = longQuoteEnd(line, from);
+      const quote: ScriptLongQuote = {
+        start: index,
+        end: end < 0 ? line.length : end,
+        opens: true,
+        closes: end >= 0,
+        written: [
+          end < 0
+            ? line.slice(from)
+            : line.slice(from, end - LONG_QUOTE.length),
+        ],
+        closed: end >= 0,
+      };
+      found.push(quote);
+      if (end < 0) {
+        open = quote;
+        break;
+      }
+      index = end;
+    }
+    return found;
+  });
+}
+
+/**
+ * A script's lines with its words over several lines hidden, each line as
+ * long as it was: where such words open they look like plain words in
+ * quotes with nothing in them, and the lines they go on over are spaces up
+ * to their closing mark. What reads a script a line at a time reads these.
+ */
+export function scriptMaskedLines(
+  lines: readonly string[],
+  quotes = scriptLongQuotes(lines),
+): string[] {
+  return lines.map((line, at) => {
+    const parts = quotes[at]!;
+    if (!parts.length) return line;
+    let masked = "";
+    let from = 0;
+    for (const { start, end, opens } of parts) {
+      const length = end - start;
+      masked +=
+        line.slice(from, start) +
+        (opens ? `"${" ".repeat(length - 2)}"` : " ".repeat(length));
+      from = end;
+    }
+    return masked + line.slice(from);
+  });
+}
+
+/** A script with its words over several lines hidden (scriptMaskedLines). */
+export function scriptMaskedSource(source: string): string {
+  return /["“”„]{3}/.test(source)
+    ? scriptMaskedLines(source.split("\n")).join("\n")
+    : source;
+}
+
+/**
+ * What words over several lines say, from what is written between their
+ * marks: without the line break right after the opening mark and the one
+ * right before the closing mark, without the spaces all their lines start
+ * with, and without the spaces at the end of each line. On one line they
+ * are as words in plain quotes are: `spaces` are those just inside the marks,
+ * which the words leave out.
+ */
+function longQuoteWords(written: readonly string[]): {
+  value: string;
+  spaces?: { before: string; after: string };
+} {
+  const [first = "", ...rest] = written;
+  if (!rest.length) {
+    const inside = unescapeWords(first);
+    const value = inside.trim();
+    const before = inside.slice(0, inside.length - inside.trimStart().length);
+    const after = value === "" ? "" : inside.slice(inside.trimEnd().length);
+    return { value, ...(before || after ? { spaces: { before, after } } : {}) };
+  }
+  const body = rest.at(-1)!.trim() === "" ? rest.slice(0, -1) : rest;
+  const indentOf = (line: string) => line.length - line.trimStart().length;
+  const indents = body.filter((line) => line.trim() !== "").map(indentOf);
+  const cut = indents.length ? Math.min(...indents) : 0;
+  return {
+    value: unescapeWords(
+      [
+        ...(first.trim() === "" ? [] : [first.trim()]),
+        ...body.map((line) =>
+          line.slice(Math.min(cut, indentOf(line))).trimEnd(),
+        ),
+      ].join("\n"),
+    ),
+  };
 }
 
 /**
@@ -743,10 +977,15 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
    * while it does. Their commas part its settings too.
    */
   let carrying: number | undefined;
+  const quotes = scriptLongQuotes(lines);
+  const masked = scriptMaskedLines(lines, quotes);
+  /** Words over several lines opened on a settings line, while they are open. */
+  let longSettings = false;
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = index + 1;
     const raw = lines[index];
+    const long = quotes[index]!;
     charactersSoFar += raw.length + (index > 0 ? 1 : 0);
     if (index >= limits.lines) {
       if (lines.slice(index).some((rest) => rest.trim()))
@@ -769,15 +1008,58 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
       linesRead = index;
       break;
     }
-    const comment = commentStart(raw);
-    const code = comment < 0 ? raw : raw.slice(0, comment);
+    // A line that words over several lines go on over, and don't end on.
+    const goesOn = long[0]?.opens === false;
+    if (goesOn && !long[0]!.closes) {
+      tokens.push({
+        type: "newline",
+        line,
+        start: raw.length,
+        end: raw.length,
+      });
+      continue;
+    }
+    const written = masked[index]!;
+    const comment = commentStart(written);
+    const neverClosed = long.find(({ opens, closed }) => opens && !closed);
+    const code = neverClosed
+      ? written.slice(0, neverClosed.start)
+      : comment < 0
+        ? written
+        : written.slice(0, comment);
     const indent = code.length - code.trimStart().length;
     const carried =
       carrying !== undefined && indent > carrying && code.trim() !== "";
     if (code.trim() !== "" && !carried) carrying = undefined;
-    const settingsLine = carried || tables.settingsLine.test(code);
+    const settingsLine: boolean =
+      carried || tables.settingsLine.test(code) || (goesOn && longSettings);
+    if (long.at(-1)?.opens && !long.at(-1)!.closes) longSettings = settingsLine;
     const lineTokens: ScriptRawToken[] = [];
     lexLine(splat, code, line, lineTokens, problems, placeIds, settingsLine);
+    // The words over several lines on it, which were read as empty quotes.
+    for (const token of lineTokens) {
+      if (token.type !== "text") continue;
+      const words = long.find(
+        ({ opens, start }) => opens && start === token.start,
+      );
+      if (!words) continue;
+      const { value, spaces } = longQuoteWords(words.written!);
+      token.value = value;
+      token.long = true;
+      if (spaces) token.spaces = spaces;
+      else delete token.spaces;
+    }
+    if (neverClosed) {
+      const end = raw.trimEnd().length;
+      problems.push({
+        line,
+        start: neverClosed.start,
+        end,
+        ...said(splat, "lex.open-long-quote"),
+        suggestion: `${raw.trim()}"""`,
+      });
+      lineTokens.push({ type: "broken", line, start: neverClosed.start, end });
+    }
     joinTokens(splat, lineTokens, placeIds, carried);
     if (code.trim().endsWith(",") && (carried || /^\s*my\b/i.test(code)))
       carrying ??= indent;
@@ -800,7 +1082,12 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
     start: last ? last.end : 0,
     end: last ? last.end : 0,
   });
-  return { tokens, problems, lines: lines.slice(0, linesRead), placeIds };
+  return {
+    tokens,
+    problems,
+    lines: lines.slice(0, linesRead),
+    placeIds,
+  };
 }
 
 /** A line's words joined: a thing's parts, properties, and a trigger's values. */
@@ -939,11 +1226,13 @@ function strictProblem(
       ? `Unsupported operator "${value}". Use one contiguous operator: =, ==, !=, <, <=, >, or >=.`
       : code === "strict.open-quote"
         ? "I can't find the end of these words. Put a \" after them."
-        : code === "strict.bare-at"
-          ? "A variable needs a name after @."
-          : code === "strict.path-needs-name"
-            ? "A dot after a variable needs a name after it, like @baker.hello or @people.@who."
-            : `Unexpected character "${value}".`;
+        : code === "strict.open-long-quote"
+          ? 'I can\'t find the end of these words. Put """ after them.'
+          : code === "strict.bare-at"
+            ? "A variable needs a name after @."
+            : code === "strict.path-needs-name"
+              ? "A dot after a variable needs a name after it, like @baker.hello or @people.@who."
+              : `Unexpected character "${value}".`;
   return { line, start, end, code, message };
 }
 
@@ -961,13 +1250,45 @@ export function lexStrictScript(source: string): StrictScriptLexed {
     .split("\n");
   const tokens: StrictScriptToken[] = [];
   const problems: StrictScriptLexProblem[] = [];
+  const quotes = scriptLongQuotes(lines);
+  const masked = scriptMaskedLines(lines, quotes);
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
     const line = lineIndex + 1;
     const raw = lines[lineIndex]!;
-    const comment = commentStart(raw);
-    const code = comment < 0 ? raw : raw.slice(0, comment);
+    const long = quotes[lineIndex]!;
+    const written = masked[lineIndex]!;
+    const comment = commentStart(written);
+    // Words over several lines that never close take the rest of the script.
+    const neverClosed = long.find(({ opens, closed }) => opens && !closed);
+    const code = neverClosed
+      ? written.slice(0, neverClosed.start)
+      : comment < 0
+        ? written
+        : written.slice(0, comment);
+    const from = tokens.length;
     strictLexLine(code, line, tokens, problems);
+    // The words over several lines on it, which were read as empty quotes.
+    for (const token of tokens.slice(from)) {
+      if (token.type !== "text") continue;
+      const words = long.find(
+        ({ opens, start }) => opens && start === token.start,
+      );
+      if (words) token.value = longQuoteWords(words.written!).value;
+    }
+    if (neverClosed) {
+      const end = raw.trimEnd().length;
+      problems.push(
+        strictProblem(
+          "strict.open-long-quote",
+          line,
+          neverClosed.start,
+          end,
+          LONG_QUOTE,
+        ),
+      );
+      tokens.push({ type: "broken", line, start: neverClosed.start, end });
+    }
     tokens.push({ type: "newline", line, start: raw.length, end: raw.length });
   }
 

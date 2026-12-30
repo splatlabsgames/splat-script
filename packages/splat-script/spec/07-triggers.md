@@ -37,8 +37,9 @@ send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
          | "trigger" "my" "family"
 ```
 
-- The name is words in quotes. Capitals don't matter in it, nor do spaces at its
-  ends, and several spaces count as one. A variable in it is not filled in.
+- The name is words in quotes, on one line. Capitals don't matter in it, nor do
+  spaces at its ends, and several spaces count as one. A variable in it is not
+  filled in.
 - The values after `with` are given in order, or each with a name:
   `trigger "alarm" with @floor = 2, @who = {Baker}`. It is all or none of them.
 - `trigger my family` is not a trigger with a name. It is in

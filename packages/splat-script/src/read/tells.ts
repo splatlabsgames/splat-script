@@ -74,6 +74,10 @@ export abstract class TellReader extends CallReader {
       this.error(line, this.say("trigger.needs-name"));
       return null;
     }
+    if (name.value.includes("\n")) {
+      this.error(line, this.say("trigger.name-one-line"));
+      return null;
+    }
     const rest = tokens.slice(1);
     let read: ReturnType<typeof callValues> = { values: [] };
     if (rest.length > 0) {

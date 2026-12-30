@@ -14,6 +14,8 @@ import {
 
 export const SCRIPT_MESSAGES = {
   "strict.open-quote": "Close these quoted words with a double quote.",
+  "strict.open-long-quote":
+    'I can\'t find the end of these words. Put """ after them.',
   "strict.bare-at": "A variable needs a name after @.",
   "strict.path-needs-name":
     "A dot after a variable needs a name after it, like @baker.hello or @people.@who.",
@@ -39,6 +41,8 @@ export const SCRIPT_MESSAGES = {
   "lex.too-many-letters":
     "A script can be up to ${max} letters long. I stop reading here.",
   "lex.open-quote": "I can't find the end of these words. Put a \" after them.",
+  "lex.open-long-quote":
+    'I can\'t find the end of these words. Put """ after them.',
   "lex.reserved-variable":
     "${name} can't be a variable's name. Try another, like \"@answer\".",
   "lex.long-variable":
@@ -288,6 +292,8 @@ export const SCRIPT_MESSAGES = {
   // Steps: checks kept as values, functions and filters, a family's rules.
   "whether.needs-check":
     '"whether" needs a check after it, like "${variable} = whether ${check}".',
+  "test.name-one-line":
+    'A test\'s name goes on one line, like "The door is open".',
   "test.needs-check":
     '"test if" needs a check after it, like "test if @count > 3".',
   "call.needs-with":
@@ -335,6 +341,7 @@ export const SCRIPT_MESSAGES = {
   "trigger.read-only":
     '"${shown}" can be read, not changed. Keep it in a @variable of your own: @value = ${shown}.',
   "trigger.needs-name": 'Name the trigger in quotes, like trigger "alarm".',
+  "trigger.name-one-line": 'A trigger\'s name goes on one line, like "alarm".',
   "trigger.values-named":
     'Give every value its name, like "@count = 5", or give them all in order with no names.',
   "trigger.values-after-with":

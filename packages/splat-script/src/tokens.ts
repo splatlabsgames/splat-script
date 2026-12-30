@@ -32,6 +32,12 @@ export type ScriptToken =
        * back (`join @parts, ", "`). Absent when there are none.
        */
       spaces?: { before: string; after: string };
+      /**
+       * Written between `"""` marks, which can go over several lines. The
+       * token is where they open: `end` is the end of that line when they
+       * close on a later one.
+       */
+      long?: true;
     })
   /**
    * A variable, "@answer": its name in small letters, without the "@". A
@@ -136,6 +142,7 @@ export type StrictScriptLexProblem = {
   code:
     | "strict.malformed-operator"
     | "strict.open-quote"
+    | "strict.open-long-quote"
     | "strict.bare-at"
     | "strict.path-needs-name"
     | "strict.unexpected-character";

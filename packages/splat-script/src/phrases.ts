@@ -1865,7 +1865,11 @@ export function readScriptPhrase(
   // A line whose functions were run for their values reads by which
   // functions its script knows, which its text doesn't say: it is read
   // afresh each time, and never remembered.
-  const remembered = !tokens.some(holdsResult);
+  // So is a line with words over several lines: its own text doesn't hold
+  // them.
+  const remembered = !tokens.some(
+    (token) => holdsResult(token) || (token.type === "text" && token.long),
+  );
   const key = `${scriptOwnerKey(owner)}|${kinds.join(",")}|${line.start}|${line.end}|${line.lead ?? ""}|${line.text}`;
   let known = remembered ? readLines.get(key) : undefined;
   if (!known) {

@@ -1,4 +1,10 @@
-import { commentStart, lexStrictScript, scriptQuotedParts } from "./lexer";
+import {
+  commentStart,
+  lexStrictScript,
+  scriptLongQuotes,
+  scriptMaskedLines,
+  scriptQuotedParts,
+} from "./lexer";
 import type { ScriptProblem } from "./problems";
 
 export type StrictSyntaxProblem = ScriptProblem & { code: string };
@@ -40,8 +46,17 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
       "strict.block.end",
       `Close this ${block.word} block with its own end.`,
     );
-  for (const [index, raw] of lexed.lines.entries()) {
+  // Words over several lines are data on every line they are on.
+  const quotes = scriptLongQuotes(lexed.lines);
+  for (const [index, raw] of scriptMaskedLines(lexed.lines, quotes).entries()) {
     const line = index + 1;
+    // What follows their closing mark goes on with the line they opened
+    // on: an "if" there starts no block.
+    if (quotes[index]![0]?.opens === false) {
+      for (const issue of lexed.problems.filter((each) => each.line === line))
+        problems.push({ ...issue, severity: "error" });
+      continue;
+    }
     const code = codeOnly(raw).replace(
       /^(\s*)(?:log|debug)\s+(?=[^"\s])/i,
       (lead) => " ".repeat(lead.length),
@@ -194,6 +209,11 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
     for (const issue of lexed.problems.filter((issue) => issue.line === line))
       problems.push({ ...issue, severity: "error" });
   }
-  for (const block of blocks) missing(block);
+  // Words that are never closed take the rest of the script with them, so
+  // an "end" after them wasn't read: only the words are reported.
+  const open = lexed.problems.some(
+    (issue) => issue.code === "strict.open-long-quote",
+  );
+  if (!open) for (const block of blocks) missing(block);
   return problems;
 }

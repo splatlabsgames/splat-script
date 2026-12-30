@@ -19,7 +19,11 @@ import {
   type ScriptBlock,
 } from "./blocks";
 import type { SplatScript } from "./language";
-import { scriptQuotedParts } from "./lexer";
+import {
+  scriptLongQuoteIndents,
+  scriptLongQuotes,
+  scriptQuotedParts,
+} from "./lexer";
 import { scriptReadWords, type ScriptOwner } from "./words";
 
 /** Runs of spaces outside quotes become one; the ends are trimmed. */
@@ -63,16 +67,60 @@ function wrapLongLine(text: string): string[] {
   return parts.filter((part) => part !== "");
 }
 
-/** A line written at `depth`, its carried-on lines one level deeper. */
+/** Stands in for words over several lines while the rest of a line is tidied. */
+const WORDS_HERE = '""';
+
+/**
+ * A line written at `depth`, its carried-on lines one level deeper. Words
+ * over several lines stay as they are written, and their lines move
+ * together, so they say what they said.
+ */
 function formatLine(line: BlockLine, depth: number, wrap = false): BlockLine {
   const lines = line.raw.split("\n");
   // One long line of parts is wrapped; one already carried on stays so.
-  const [first, ...rest] =
+  const written =
     wrap && lines.length === 1 ? wrapLongLine(tidyWords(lines[0]!)) : lines;
-  const raw = [
-    "  ".repeat(depth) + tidyWords(first ?? ""),
-    ...rest.map((each) => "  ".repeat(depth + 1) + tidyWords(each)),
-  ].join("\n");
+  const quotes = scriptLongQuotes(written);
+  const indents = scriptLongQuoteIndents(written, quotes);
+  // Words that are never closed take every line after them: those stay
+  // where they are, as nothing says which of them are words.
+  const open = quotes.findIndex((each) =>
+    each.some((quote) => quote.opens && quote.closed === false),
+  );
+  const raw = written
+    .map((each, at) => {
+      if (open >= 0 && at > open) return each;
+      const own = "  ".repeat(at === 0 ? depth : depth + 1);
+      const first = quotes[at]![0];
+      const last = quotes[at]!.at(-1);
+      // The words that go on over this line, up to their closing mark.
+      const lead = first?.opens === false ? first : undefined;
+      // And those that open on it and go on over the next.
+      const tail = last?.opens && !last.closes ? last : undefined;
+      if (!lead && !tail) return own + tidyWords(each);
+      const inside = lead
+        ? " ".repeat(
+            (depth + 1) * 2 +
+              (each.length - each.trimStart().length) -
+              indents[at]!,
+          ) + each.slice(0, lead.end).trim()
+        : "";
+      if (lead && !lead.closes) return inside.trimEnd();
+      const code = tidyWords(
+        (lead ? WORDS_HERE : "") +
+          each.slice(lead?.end ?? 0, tail?.start) +
+          (tail ? WORDS_HERE : ""),
+      );
+      return (
+        (lead ? inside : own) +
+        code.slice(
+          lead ? WORDS_HERE.length : 0,
+          tail ? -WORDS_HERE.length : undefined,
+        ) +
+        (tail ? each.slice(tail.start).trimEnd() : "")
+      );
+    })
+    .join("\n");
   return { ...line, raw, depth, before: [] };
 }
 

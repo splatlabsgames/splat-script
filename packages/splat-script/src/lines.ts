@@ -7,7 +7,12 @@
  */
 import { scriptIdKey } from "./ids";
 import type { SplatScript } from "./language";
-import { commentStart, SHARED_VARIABLE } from "./lexer";
+import {
+  commentStart,
+  scriptLongQuotes,
+  scriptMaskedLines,
+  SHARED_VARIABLE,
+} from "./lexer";
 import {
   EVENT_STARTS,
   phraseTokens,
@@ -273,6 +278,10 @@ export function groupLines(
 ): ScriptLine[] {
   const lines: ScriptLine[] = [];
   let current: ScriptToken[] = [];
+  // Where a comment starts and a line ends is read with the words over
+  // several lines hidden: a "#" or a comma in them is neither.
+  const quotes = scriptLongQuotes(source);
+  const masked = scriptMaskedLines(source, quotes);
   for (const token of tokens) {
     if (token.type !== "newline" && token.type !== "end-of-script") {
       current.push(token);
@@ -287,8 +296,9 @@ export function groupLines(
     const last = current.at(-1);
     const written = source[token.line - 1] ?? "";
     // The line as written, to its end (punctuation too), without a comment.
-    const comment = commentStart(written);
-    const body = (comment < 0 ? written : written.slice(0, comment)).trimEnd();
+    const hidden = masked[token.line - 1] ?? "";
+    const comment = commentStart(hidden);
+    const body = (comment < 0 ? hidden : hidden.slice(0, comment)).trimEnd();
     const end = first && last ? Math.max(last.end, body.length) : 0;
     let lineTokens = compareWords(phraseTokens(splat, words));
     // "log" or "debug" in front of a line that isn't its own words in
@@ -333,11 +343,20 @@ export function groupLines(
     // rule's or an if's own line never carries on: what's under it is its
     // steps.
     const before = lines.at(-1);
+    // A line that words over several lines go on over is part of the line
+    // they open on, with whatever follows their closing mark.
+    if (before && quotes[token.line - 1]?.[0]?.opens === false) {
+      before.tokens.push(...line.tokens);
+      before.continued = { ...before.continued, [line.number]: line.text };
+      before.broken ||= broken;
+      current = [];
+      continue;
+    }
     const lastBefore = before?.tokens.at(-1);
     // Only a "my" line keeps its commas as words, so the line as written
     // (its last line, when it already carries on) says if it ends in one.
     const lastWritten = before
-      ? (source[
+      ? (masked[
           Math.max(
             before.number,
             ...Object.keys(before.continued ?? {}).map(Number),

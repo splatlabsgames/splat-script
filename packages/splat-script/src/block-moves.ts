@@ -18,6 +18,7 @@ import {
   type ScriptBlocks,
 } from "./blocks";
 import type { SplatScript } from "./language";
+import { scriptLongQuotes } from "./lexer";
 import { scriptWordOf, type ScriptOwner } from "./words";
 
 export const TOP = "top";
@@ -394,7 +395,12 @@ export function wordsToBlocks(
   words: string,
   owner: ScriptOwner,
 ): ScriptBlock[] {
-  const lines = words.split("\n").filter((line) => line.trim() !== "");
+  // (An empty line inside words over several lines is part of the words.)
+  const all = words.split("\n");
+  const quotes = scriptLongQuotes(all);
+  const lines = all.filter(
+    (line, at) => line.trim() !== "" || quotes[at]![0]?.opens === false,
+  );
   const blocks = scriptToBlocks(splat, lines.join("\n"), owner).blocks;
   // Every line takes the indent of where it goes.
   const fresh = (line: BlockLine | undefined) => {

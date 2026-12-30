@@ -10,6 +10,9 @@ A script is plain text. A line ends at a line feed, a carriage return, or the
 two together.
 
 - An empty line, or one with only a comment, means nothing.
+- A line break inside [words over several lines](#words-over-several-lines)
+  doesn't end the line: the line goes on to the end of the one their closing
+  mark is on.
 - Spaces at the start of a line mean nothing either, except when
   [a line carries on](#a-line-that-carries-on). Scripts should indent what is
   inside a block by two spaces, but a reader never needs it.
@@ -23,7 +26,9 @@ original source for editing; it does not execute a truncated prefix. See the
 
 ## Comments
 
-A `#` outside quotes starts a comment. It runs to the end of the line.
+A `#` outside quotes starts a comment. It runs to the end of the line. A `#`
+in [words over several lines](#words-over-several-lines) is one of the words,
+on every line they are on.
 
 <!-- script
 logs:
@@ -125,7 +130,9 @@ is `a 1 in 3 chance`.
 ## Words in quotes
 
 Words that a player reads, and names that are plain text, go in double quotes on
-one line. Spaces just inside the quotes are left out: `" Hi "` is `"Hi"`.
+one line. Spaces just inside the quotes are left out: `" Hi "` is `"Hi"`. Words
+that go on over more than one line, or have quote marks in them, go between
+[`"""` marks](#words-over-several-lines).
 
 They are only kept where the quotes are a value of a
 [function given its values with commas](04-math-and-functions.md#text-functions):
@@ -250,6 +257,101 @@ Soon I have 4 coins
 Kept: 3
 My name is @coins (really)
 ```
+
+<!-- /gives -->
+
+## Words over several lines
+
+Three quote marks, `"""`, open words that can go on over several lines. The next
+`"""` closes them. They are words in quotes like any others: a value wherever
+those are one, with `@names`, [code](#code-in-quotes) and the backslash working
+in them the same way.
+
+Between the marks:
+
+- A `"` is only a quote mark, and a `#` starts no comment. A line that looks
+  like code is words. A run of more than three quote marks closes with its last
+  three: `"""She said "hi""""` is `She said "hi"`.
+- The line break right after the opening mark is left out, and so is the one
+  right before the closing mark, with the spaces in front of that mark.
+- The spaces that all their lines start with are left out, so they can be
+  indented with the steps around them. A line that starts further in than the
+  others keeps what it has more. An empty line has no say in this, and neither
+  has what follows the opening mark on its own line.
+- Spaces at the end of each line are left out. Empty lines stay.
+
+More of the line can follow the closing mark: `say """…""", "green"`.
+
+Words between the marks that are all on one line are as words in plain quotes
+are: the spaces just inside the marks are left out, and kept where plain quotes
+keep them.
+
+<!-- script
+logs:
+  Keep out. |   That means "you". | # This is no comment.
+  She said "hi".
+-->
+
+```splatscript
+when I start
+  @sign = """
+    Keep out.
+      That means "you".
+    # This is no comment.
+    """
+  @line_break = """
+
+
+    """
+  @lines = split @sign, @line_break
+  @flat = join @lines, " | "
+  log "@flat"
+  log """She said "hi"."""
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Keep out. |   That means "you". | # This is no comment.
+She said "hi".
+```
+
+<!-- /gives -->
+
+(`@line_break` holds one line break: of the three between its marks, the first
+and the last are left out.)
+
+Their lines count toward a script's [limits](12-reference.md#limits) as any
+lines do, and what they say toward the letters a value can hold.
+
+A [trigger's name](07-triggers.md), a [test's name](06-steps.md#log-and-test) and a
+[file's name](06-steps.md#a-files-name) are on one line. A line break in a trigger's
+name is the error `trigger.name-one-line`, one in a test's name is
+`test.name-one-line`, and one in a file's name is `file.bad-name`.
+
+Words that are never closed take the rest of the script with them. That is a
+structural error: the strict reader reports `strict.open-long-quote` on their
+first line, and returns no executable rules for that script.
+
+<!-- script
+problems: error strict.open-long-quote on 2
+-->
+
+```splatscript
+when I start
+  log """
+    Hello
+end
+```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `strict.open-long-quote` on line 2
 
 <!-- /gives -->
 

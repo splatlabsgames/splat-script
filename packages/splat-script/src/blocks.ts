@@ -15,7 +15,12 @@
  */
 import { scriptIdKey } from "./ids";
 import type { SplatScript } from "./language";
-import { commentStart, readPropertyVariable, readTheirVariable } from "./lexer";
+import {
+  commentStart,
+  readPropertyVariable,
+  readTheirVariable,
+  scriptLongQuoteIndents,
+} from "./lexer";
 import { isElseLine, isEndLine, scriptLogLead, type ScriptLine } from "./lines";
 import {
   readScriptPhrase,
@@ -244,14 +249,20 @@ export function scriptToBlocks(
 /** A line written `depth` deep: as it was, or re-indented if it moved. */
 function lineText(line: BlockLine, depth: number): string {
   if (depth === line.depth) return line.raw;
-  const [first, ...rest] = line.raw.split("\n");
+  const lines = line.raw.split("\n");
+  const [first, ...rest] = lines;
   const was = first.length - first.trimStart().length;
   const moved = depth * 2 - was;
+  // The lines of words over several lines move together, and never so far
+  // left that one of them would lose its place among the others.
+  const inside = scriptLongQuoteIndents(lines);
   return [
     "  ".repeat(depth) + first.trimStart(),
-    ...rest.map((each) => {
+    ...rest.map((each, at) => {
       const indent = each.length - each.trimStart().length;
-      return " ".repeat(Math.max(0, indent + moved)) + each.trimStart();
+      const least = inside[at + 1];
+      const by = least === undefined ? moved : Math.max(moved, -least);
+      return " ".repeat(Math.max(0, indent + by)) + each.trimStart();
     }),
   ].join("\n");
 }
@@ -493,9 +504,13 @@ export function blockSegments(
           : token.type === "number"
             ? "number"
             : token.type === "text"
-              ? catalog !== undefined
-                ? "catalog"
-                : "text"
+              ? // Words between """ marks are only shown: a block's slot
+                // is one line of words in plain quotes.
+                token.long
+                ? undefined
+                : catalog !== undefined
+                  ? "catalog"
+                  : "text"
               : token.type === "variable"
                 ? readPropertyVariable(token.value)
                   ? "property"

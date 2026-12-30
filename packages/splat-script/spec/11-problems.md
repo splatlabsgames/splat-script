@@ -193,6 +193,7 @@ the same name.
 | `lex.too-many-lines`    | error | A script can be up to ‹max› lines long. I stop reading here.                           |
 | `lex.too-many-letters`  | error | A script can be up to ‹max› letters long. I stop reading here.                         |
 | `lex.open-quote`        | error | I can't find the end of these words. Put a " after them.                               |
+| `lex.open-long-quote`   | error | I can't find the end of these words. Put """ after them.                               |
 | `lex.reserved-variable` | error | ‹name› can't be a variable's name. Try another, like "@answer".                        |
 | `lex.long-variable`     | error | A variable's name can be up to ‹max› letters long. Pick a shorter one, like "@answer". |
 | `lex.bare-at`           | error | A "@" needs a name right after it, like "@answer": letters, numbers and \_.            |
@@ -205,6 +206,7 @@ the same name.
 | Code                          | Kind  | What it says                                                                     |
 | ----------------------------- | ----- | -------------------------------------------------------------------------------- |
 | `strict.open-quote`           | error | Close these quoted words with a double quote.                                    |
+| `strict.open-long-quote`      | error | I can't find the end of these words. Put """ after them.                         |
 | `strict.bare-at`              | error | A variable needs a name after @.                                                 |
 | `strict.path-needs-name`      | error | A dot after a variable needs a name after it, like @baker.hello or @people.@who. |
 | `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.                     |
@@ -327,9 +329,10 @@ the same name.
 
 ### Testing a check
 
-| Code               | Kind  | What it says                                                  |
-| ------------------ | ----- | ------------------------------------------------------------- |
-| `test.needs-check` | error | "test if" needs a check after it, like "test if @count \> 3". |
+| Code                 | Kind  | What it says                                                  |
+| -------------------- | ----- | ------------------------------------------------------------- |
+| `test.name-one-line` | error | A test's name goes on one line, like "The door is open".      |
+| `test.needs-check`   | error | "test if" needs a check after it, like "test if @count \> 3". |
 
 ### Lists
 
@@ -648,6 +651,7 @@ the same name.
 | `trigger.brought-only`               | error | "trigger ‹thing›" only works in a rule that brings it.                                                  |
 | `trigger.read-only`                  | error | "‹shown›" can be read, not changed. Keep it in a @variable of your own: @value = ‹shown›.               |
 | `trigger.needs-name`                 | error | Name the trigger in quotes, like trigger "alarm".                                                       |
+| `trigger.name-one-line`              | error | A trigger's name goes on one line, like "alarm".                                                        |
 | `trigger.values-named`               | error | Give every value its name, like "@count = 5", or give them all in order with no names.                  |
 | `trigger.values-after-with`          | error | After the name comes "with" and the values, like trigger "‹name›" with @count = 5.                      |
 | `trigger.id-outside-heard`           | error | {trigger id} only works in a "when" with a name, like when "alarm".                                     |

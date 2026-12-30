@@ -305,6 +305,10 @@ export abstract class CallReader extends StatementReader {
       this.error(line, this.say("test.needs-check"));
       return null;
     }
+    if (named && second.value.includes("\n")) {
+      this.error(line, this.say("test.name-one-line"));
+      return null;
+    }
     const checked: ScriptProblem[] = [];
     const condition = readScriptCondition(
       this.splat,

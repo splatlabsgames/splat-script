@@ -5,6 +5,12 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add words over several lines, between `"""` marks. They are words in quotes wherever those go, and can hold line breaks and plain `"` marks. A `#` in them is no comment and a line that looks like code is words. The line break after the opening mark and the one before the closing mark are left out, and so are the spaces all their lines start with and the spaces at the ends of their lines. Format and the blocks view move their lines together and keep what they say. A text token of them has `long`. `"""` was the error `lex.open-quote` before, so no script that read has it.
+
+- Add `scriptLongQuotes`, `scriptMaskedLines`, `scriptMaskedSource` and `scriptLongQuoteIndents`, for a host that takes a script apart line by line. They say which parts of which lines are such words, and give the lines with those parts hidden. `commentStart` and `scriptQuotedParts` know the marks when they are on one line. A line that is given to them alone, out of words that go over several, has to be a hidden one.
+
+- Add the errors `strict.open-long-quote` and `lex.open-long-quote` for such words that are never closed, on their first line, and `trigger.name-one-line` and `test.name-one-line` for a trigger's or a test's name with a line break in it.
+
 - Add `the timestamp`, which gives this moment as one number: the seconds since the start of 1970 at Greenwich, with thousandths. Add `the minute`, from 0 to 59. A function of a script's own can no longer have a name that starts with `minute` or `timestamp`.
 
 - Add seven built-in functions for dates and times, which work on a timestamp: `date parts`, `make date`, `add time`, `time between`, `format date`, `read date` and `format duration`. They get their values as the functions for words do, with commas, by place or by name: `add time @party, 2, "weeks"`. `format date` takes a pattern of letters, like `"dddd D MMMM YYYY [at] HH:mm"`. A date is read in the game's time zone, as `the hour` is. A function of a script's own can no longer be named exactly as one of them: `make date night` is fine, and `make date` is the error `learn.name-is-builtin`.
