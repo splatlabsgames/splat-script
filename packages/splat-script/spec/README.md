@@ -28,6 +28,8 @@ still change, and this changes with it.
 10. [Vocabulary](10-vocabulary.md): the words a game adds
 11. [Problems](11-problems.md): errors, warnings, tips and their codes
 12. [Reference](12-reference.md): the whole grammar and every limit
+13. [Windows](13-windows.md): a game's window, its settings and what happens
+    to it
 
 ## Three parts
 
@@ -63,7 +65,9 @@ them depends on a real one. A person in the village can `say "Hello"`,
 `when @coins >= 3`. The most steps of one `walk` is 50.
 
 Its people are the `{Baker}` and the `{Miller}`, and the `{Guards}` are a
-family. The player's own character is the `{Hero}`.
+family. The player's own character is the `{Hero}`. In
+[chapter 13](13-windows.md) the village has a window, whose script is the
+`{Window}`'s.
 
 Words like these, which are the village's and not the language's, are only here
 to make the examples do something. How long they take isn't said, so no example's

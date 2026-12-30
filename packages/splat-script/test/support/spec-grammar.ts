@@ -29,7 +29,7 @@ const SAME_WORDS: Readonly<Record<string, string>> = {
 // (A dot is a path's when it is right after a piece of one. A number's own
 // dot is read with the number, and a sentence's is in quotes.)
 const PIECE =
-  /(?<=[A-Za-z0-9_")])(?<dot>\.)(?<name>[A-Za-z0-9_]*)(?=["@(]|(?<=[A-Za-z0-9_]))|(?<space>[^\S\n]+)|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare>==|!=|<=|>=|[=<>])|(?<sign>[-+*/×÷(),])|(?<other>.)/gu;
+  /(?<=[A-Za-z0-9_")])(?<dot>\.)(?<name>[A-Za-z0-9_]*)(?=["@(]|(?<=[A-Za-z0-9_]))|(?<space>[^\S\n]+)|(?<key>[A-Za-z0-9_]+)(?=[^\S\n]*:)|(?<brace>\{\{|\}\})|"(?<text>(?:\\.|[^"\\\n])*)"|\{(?<id>[^}\n]*)\}(?:'s\b)?|@(?<variable>[A-Za-z0-9_]+)|(?<number>(?:\d+(?:\.\d+)?|\.\d+))(?<percent>%?)(?:(?:st|nd|rd|th)\b)?|(?<word>[A-Za-z][A-Za-z']*(?:-[A-Za-z][A-Za-z']*)*)|(?<compare>==|!=|<=|>=|[=<>])|(?<sign>[-+*/×÷(),[\]:])|(?<other>.)/gu;
 
 /** A script as the grammar's tokens, one `NEWLINE` after each line. */
 export function specTokens(source: string): SpecToken[] {
@@ -79,14 +79,55 @@ function withoutLongWords(source: string): string {
   return out;
 }
 
-/** Its lines, without comments, and one carried on by a comma as one. */
+/**
+ * The grammar on the page, and the list with bare commas that scripts
+ * written before 0.10 have: `@months = "Jan", "Feb"`. It still reads, so
+ * the old scripts the grammar is run on must fit, but the page no longer
+ * has it. It goes after `=` and `give back`, where it always went.
+ */
+export function withOldLists(grammar: string): string {
+  const places: readonly [string, string][] = [
+    ['"=" ( value | empty-list', '"=" ( value | old-list | empty-list'],
+    ['"back" value', '"back" ( value | old-list )'],
+  ];
+  let out = grammar;
+  for (const [page, old] of places) {
+    if (!out.includes(page))
+      throw new Error(`The grammar no longer has: ${page}`);
+    out = out.replaceAll(page, old);
+  }
+  return `${out}\nold-list = value "," value { "," value }\n`;
+}
+
+/** The brackets of lists and records, and what could hide one. */
+const BRACKET = /"(?:\\.|[^"\\])*"?|\{\{|\}\}|\{[^}\n]*\}?|\[|\]/g;
+
+/** How many lists and records a line leaves open, after `open` before it. */
+function openAfter(line: string, open: number): number {
+  let now = open;
+  for (const [piece] of line.matchAll(BRACKET))
+    if (piece === "[" || piece === "{{") now += 1;
+    else if (piece === "]" || piece === "}}") now = Math.max(0, now - 1);
+  return now;
+}
+
+/**
+ * Its lines, without comments. One carried on by a comma is one line, and
+ * so is a list or a record from its opening bracket to its closing one.
+ */
 function joinedLines(source: string): string[] {
   const lines: string[] = [];
   let depth = 0;
+  let open = 0;
   for (const raw of withoutLongWords(
     source.replace(/\r\n?/g, "\n").replace(/[“”„]/g, '"').replace(/[‘’]/g, "'"),
   ).split("\n")) {
     const line = withoutComment(raw).replace(/\t/g, "  ").trimEnd();
+    if (open > 0) {
+      lines[lines.length - 1] = `${lines.at(-1)!} ${line.trim()}`;
+      open = openAfter(line, open);
+      continue;
+    }
     if (!line.trim()) {
       depth = Infinity;
       continue;
@@ -99,6 +140,7 @@ function joinedLines(source: string): string[] {
       lines.push(line);
       depth = indent;
     }
+    open = openAfter(line, 0);
   }
   return lines;
 }
@@ -129,7 +171,11 @@ function lineTokens(line: string): SpecToken[] {
           type: /^\d+$/.test(piece.name) ? "NUMBER" : "NAME",
           value: piece.name,
         });
-    } else if (piece.text !== undefined)
+    } else if (piece.key !== undefined)
+      // A record's name for a value, kept as written: "a" and "the" too.
+      tokens.push({ type: "NAME", value: piece.key });
+    else if (piece.brace !== undefined) sign(piece.brace);
+    else if (piece.text !== undefined)
       tokens.push({ type: "TEXT", value: piece.text });
     else if (piece.id !== undefined)
       tokens.push({ type: "ID", value: piece.id });

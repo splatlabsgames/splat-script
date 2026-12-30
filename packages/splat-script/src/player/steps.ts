@@ -267,6 +267,7 @@ function goBy(turn: Turn, args: ScriptArgs, way: 1 | -1): void {
 function listIn(turn: Turn, name: string): ScriptListItem[] {
   const now = turn.variable(name);
   if (isScriptList(now)) return [...now];
+  // A lone yes or no starts a new list, as it always did.
   return now === NOTHING || typeof now === "boolean" ? [] : [now];
 }
 
@@ -285,7 +286,6 @@ function addToList(turn: Turn, args: ScriptArgs): void {
   const value = turn.value(args.value);
   const shown = turn.shown(args.variable);
   // A list added adds its values, but for one added to a list of lists.
-  // Nothing, yes or no add none, but to a list from JSON that has them.
   const added: ScriptListItem[] =
     isScriptList(value) && !(list.length > 0 && list.every(isScriptList))
       ? [...value]

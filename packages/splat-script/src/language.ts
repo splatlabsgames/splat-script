@@ -32,13 +32,17 @@ import {
   type ScriptLimits,
   type Vocabulary,
 } from "./vocabulary";
+import { withScriptWindow } from "./window";
 import { scriptWordsFor, type ScriptOwner, type WordDef } from "./words";
 
 /** Grammar generation carried by saved script containers and cache keys. */
 export const SCRIPT_SYNTAX_VERSION = 2 as const;
 
 export type SplatScript<V extends Vocabulary = Vocabulary> = {
-  /** The vocabulary it was made with. */
+  /**
+   * The vocabulary it was made with. For a game with a window and the
+   * "window" feature on, the window's words are in it too.
+   */
   readonly vocabulary: V;
   /** The current canonical grammar generation for newly written scripts. */
   readonly syntaxVersion: typeof SCRIPT_SYNTAX_VERSION;
@@ -142,15 +146,19 @@ function withNamesShown(
  * problem, saying each one (see defineVocabulary).
  */
 export function createSplatScript<const V extends Vocabulary>(
-  vocabulary: V,
+  given: V,
   { features = [] }: ScriptLanguageOptions = {},
 ): SplatScript<V> {
-  defineVocabulary(vocabulary);
+  defineVocabulary(given);
   for (const feature of features)
     if (!SCRIPT_FEATURES.includes(feature))
       throw new Error(
         `Splat Script has no feature called "${feature}". It has: ${SCRIPT_FEATURES.join(", ")}.`,
       );
+  // A game with a window gets the window's words, which are the language's.
+  const vocabulary = features.includes("window")
+    ? defineVocabulary(withScriptWindow(given))
+    : given;
   const messages: Readonly<Record<string, string>> = {
     ...SCRIPT_MESSAGES,
     ...vocabulary.messages,

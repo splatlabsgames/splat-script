@@ -58,14 +58,17 @@ export function mixedListProblems(
         if (statement.otherwise) walk(statement.otherwise);
       } else if (
         statement.type === "call" &&
-        scriptBuiltinOf(statement.name) === "list"
+        (scriptBuiltinOf(statement.name) === "list" ||
+          scriptBuiltinOf(statement.name) === "written_list")
       ) {
         const kinds = statement.values.flatMap((value) =>
           typeof value === "string"
             ? ["words"]
             : typeof value === "number"
               ? ["numbers"]
-              : [],
+              : typeof value === "boolean"
+                ? ["yes and no"]
+                : [],
         );
         const other = kinds.find((kind) => kind !== kinds[0]);
         if (!other) continue;

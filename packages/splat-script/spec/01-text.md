@@ -369,14 +369,20 @@ An **ID** is the name of a thing in the game, in curly brackets on one line:
 `{Mill door}`. Capitals don't matter in it, and several spaces count as one. An
 empty pair of brackets is skipped.
 
+Two curly brackets together, `{{`, never start an ID. They open a
+[record](03-values.md#writing-a-record).
+
 `'s` may follow an ID, where the line says whose something is: `{Baker}'s`. It
 is left out.
 
 ## Signs
 
 Arithmetic signs, binding and comparison operators, parentheses, and commas
-are pieces of their own. Other punctuation outside quoted text is an error:
-`when I start:` has an unexpected `:`, and `!` cannot replace `not`.
+are pieces of their own. So are the square brackets round a
+[list](03-values.md#lists), `[` and `]`, the two curly brackets round a
+[record](03-values.md#writing-a-record), `{{` and `}}`, and the `:` after a name
+in one. Other punctuation outside quoted text is an error: `when I start:` has
+an unexpected `:`, and `!` cannot replace `not`.
 
 A `(` right after a word, with no space, is only for
 [timings](08-timing.md), like `steps(4)`. Anywhere else it is the error
@@ -401,26 +407,37 @@ A reader gives this problem:
 
 <!-- /gives -->
 
-Commas separate list items, function parameters, call arguments, trigger values,
-and answer choices. They are not decorative punctuation.
+Commas separate a list's values, a record's names, function parameters, call
+arguments, trigger values, and answer choices. They are not decorative
+punctuation.
 
 ## A line that carries on
 
-A long line can go on over the next one. When a line ends in a comma, and the
-line right after it starts further in, the two are one line. This goes on for
-as long as each line ends in a comma.
+**A list or a record goes over as many lines as it needs.** From its opening
+bracket to its closing one, the end of a line is a space, however far in the
+lines start. A comment can end a line inside it, and a line can be empty. A
+word that starts a line there, like `end` or `if`, is only a word.
 
 <!-- script
 logs:
   A, B and C
+  Cellar
 -->
 
 ```splatscript
 when I start
-  @letters = "A",
+  @letters = [
+    "A", # the first
     "B",
-    "C"
+
+    "C",
+  ]
+  @room = {{
+    name: "Cellar",
+    end: 5,
+  }}
   log "@letters"
+  log "(@room.name)"
 end
 ```
 
@@ -430,15 +447,76 @@ It logs:
 
 ```text
 A, B and C
+Cellar
 ```
 
 <!-- /gives -->
 
-The lines that have steps under them never carry on: those that start with
-`when`, `every`, `after`, `if`, `else`, `repeat` or `learn`. What is under them
-is their steps.
+One that is never closed is a structural error: the strict reader reports
+`strict.open-written` on the line it opens on, and returns no executable rules
+for that script.
 
-An empty line, or one with only a comment, ends a line that was carrying on.
+<!-- script
+problems: error strict.open-written on 2
+-->
+
+```splatscript
+when I start
+  @letters = ["A", "B"
+  log "@letters"
+end
+```
+
+<!-- gives -->
+
+A reader gives this problem:
+
+- error `strict.open-written` on line 2
+
+<!-- /gives -->
+
+The lines that have steps under them are different. In a line that starts with
+`if`, `else` or `repeat`, a list or a record closes on the line it opens on:
+over more lines it is the error `strict.written-one-line`. What is under the
+line is its steps. A line that starts with `when` can't have one at all:
+`written.not-here`.
+
+**Any other long line can go on over the next one too.** When a line ends in a
+comma, and the line right after it starts further in, the two are one line.
+This goes on for as long as each line ends in a comma.
+
+<!-- script
+logs:
+  Ann and Bo
+-->
+
+```splatscript
+learn to pair with @first, @second
+  give back [@first, @second]
+end
+
+when I start
+  @names = pair with "Ann",
+    "Bo"
+  log "@names"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Ann and Bo
+```
+
+<!-- /gives -->
+
+The lines that have steps under them never carry on this way: those that start
+with `when`, `every`, `after`, `if`, `else`, `repeat` or `learn`.
+
+An empty line, or one with only a comment, ends a line that was carrying on
+after a comma.
 
 ## Short ways to say a time
 

@@ -104,16 +104,6 @@ export function writtenList(
     : undefined;
 }
 
-/** Why a written list can't be one: yes, no or nothing in it. */
-export function writtenListProblem(
-  splat: SplatScript,
-  values: readonly ScriptValueArg[],
-): ScriptSaid | undefined {
-  return values.some((value) => typeof value === "boolean" || value === null)
-    ? scriptSaid(splat, "list.no-yes-no")
-    : undefined;
-}
-
 /** One value in a call: undefined when the token can't be one. */
 export function callValue(
   token: PhraseToken | undefined,

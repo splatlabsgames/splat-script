@@ -70,6 +70,20 @@ export type ScriptToken =
    * "result" in its place.
    */
   | (Place & { type: "group"; tokens: ScriptToken[]; condition?: true })
+  /**
+   * A list written in square brackets, `["Jan", "Feb"]`, or a record written
+   * in two braces, `{{ name: "Alice", age: 23 }}`: one token from its opening
+   * bracket, with the tokens of each value in it. It can go over several
+   * lines: `end` is then the end of the line it opens on. The parser makes
+   * it a "result".
+   */
+  | (Place & {
+      type: "written";
+      kind: "list" | "record";
+      parts: ScriptWrittenPart[];
+      /** Stuck to what is before it, as in "@list[2]". */
+      stuck?: true;
+    })
   /** What the line's `value`th function gave back (made by the parser). */
   | (Place & { type: "result"; value: number })
   /**
@@ -79,6 +93,20 @@ export type ScriptToken =
   | (Place & { type: "broken" })
   | (Place & { type: "newline" })
   | (Place & { type: "end-of-script" });
+
+/** One value of a written list, or one name of a written record with its value. */
+export type ScriptWrittenPart = {
+  /** A record's name for it, as written. */
+  name?: string;
+  /** In a record, with no name and colon in front of it. */
+  unnamed?: true;
+  /** The value's tokens: one value, when it reads. */
+  tokens: ScriptToken[];
+  /** Where it is written, name and all. */
+  line: number;
+  start: number;
+  end: number;
+};
 
 /**
  * A math sign, a bracket or a comma, as the lexer first reads it.
@@ -143,6 +171,8 @@ export type StrictScriptLexProblem = {
     | "strict.malformed-operator"
     | "strict.open-quote"
     | "strict.open-long-quote"
+    | "strict.open-written"
+    | "strict.written-one-line"
     | "strict.bare-at"
     | "strict.path-needs-name"
     | "strict.unexpected-character";

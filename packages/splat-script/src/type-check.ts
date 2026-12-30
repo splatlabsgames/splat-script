@@ -27,7 +27,9 @@ import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "./ids";
 import type { SplatScript } from "./language";
 import {
   commentStart,
+  scriptLongQuotes,
   scriptMaskedSource,
+  SCRIPT_WRITTEN_MARK,
   readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
@@ -229,6 +231,20 @@ function valueType(
     if (called === undefined) return undefined;
     const id = scriptBuiltinOf(called.name);
     if (id === "list") return writtenListType(called.values, read, locals);
+    // A list in square brackets can hold yes and no, and lists: there is no
+    // kind of list for those, so it holds anything.
+    if (id === "written_list") {
+      const inside = called.values.map((each) => valueType(each, read, locals));
+      return inside.some(
+        (type) =>
+          type === "yes_no" ||
+          type === "mixed" ||
+          (typeof type === "object" && "list" in type),
+      )
+        ? "mixed"
+        : writtenListType(called.values, read, locals);
+    }
+    if (id === "written_record") return "record";
     if (id === "item")
       return itemSetType(valueType(called.values[1], read, locals));
     if (id === "random_one" && called.values.length === 1)
@@ -934,10 +950,14 @@ export function scriptTypeProblems(
     locals: ReadonlySet<string>,
   ) => {
     const id = scriptBuiltinOf(statement.name);
-    if (id === "list") {
+    if (id === "list" || id === "written_list") {
       let first: ScriptType | undefined;
       for (const value of statement.values) {
-        const one = scriptListTypeOf(typeOfValue(value, locals));
+        const type = typeOfValue(value, locals);
+        // A list in square brackets keeps a list in it as one value.
+        if (id === "written_list" && typeof type === "object" && "list" in type)
+          continue;
+        const one = scriptListTypeOf(type);
         if (!one) continue;
         if (first && !joinScriptTypes(splat, first, one)) {
           note(
@@ -1082,19 +1102,8 @@ export function scriptTypeProblems(
         const type = typeOf(args.variable, locals);
         const value = typeOfValue(args.value, locals);
         // "set item 2 of @months to …": one value goes in one place.
-        if (
-          word.id === "set_item" &&
-          (value === "yes_no" || isScriptListType(value))
-        )
-          note(
-            statement.line,
-            args.variable,
-            say(
-              value === "yes_no"
-                ? "type.list-no-yes-no"
-                : "type.list-place-one",
-            ),
-          );
+        if (word.id === "set_item" && isScriptListType(value))
+          note(statement.line, args.variable, say("type.list-place-one"));
         if (notAList(type))
           note(
             statement.line,
@@ -1253,6 +1262,39 @@ export function scriptOwnVariableTypes(
   source: string,
 ): { name: string; type?: ScriptType }[] {
   const found = new Map<string, ScriptType | undefined>();
+  // A list in square brackets or a record in two braces is hidden in the
+  // masked lines: it is found again by where its opening bracket is.
+  const lines = source.split("\n");
+  const quotes =
+    source.includes("[") || source.includes("{{")
+      ? scriptLongQuotes(lines)
+      : undefined;
+  const writtenAt = (offset: number): ScriptType | undefined => {
+    let line = 0;
+    let start = offset;
+    while (line < lines.length && start > lines[line]!.length) {
+      start -= lines[line]!.length + 1;
+      line += 1;
+    }
+    const value = quotes?.[line]?.find(
+      (each) => each.value && each.start === start,
+    )?.value;
+    if (!value) return undefined;
+    if (value.kind === "record") return "record";
+    const each = value.parts.map((part) =>
+      part.inside.length
+        ? ""
+        : part.pieces
+            .map((piece) => lines[piece.at]!.slice(piece.start, piece.end))
+            .join(" ")
+            .trim(),
+    );
+    if (!each.length) return undefined;
+    if (each.every((one) => /^"[^"]*"$/.test(one))) return { list: "words" };
+    if (each.every((one) => /^-?\d+(\.\d+)?$/.test(one)))
+      return { list: "number" };
+    return undefined;
+  };
   for (const match of scriptMaskedSource(source).matchAll(
     /^[ \t]*(?:log[ \t]+)?(?:secret[ \t]+)?my[ \t]+@([a-z0-9_]+)[ \t]*=(?!=)[ \t]*(.*)$/gim,
   )) {
@@ -1274,21 +1316,23 @@ export function scriptOwnVariableTypes(
         : scriptListOfNames(splat).get(emptyOf.toLowerCase());
     found.set(
       name,
-      empty !== undefined
-        ? { list: empty }
-        : /^-?\d+(\.\d+)?%?$/.test(written)
-          ? "number"
-          : /^"[^"]*"$/.test(written)
-            ? "words"
-            : /^(yes|no)$/i.test(written)
-              ? "yes_no"
-              : /^\{[^}]+\}$/.test(written)
-                ? { pointer: SCRIPT_THING }
-                : listOf('"[^"]*"').test(written)
-                  ? { list: "words" }
-                  : listOf("-?\\d+(\\.\\d+)?").test(written)
-                    ? { list: "number" }
-                    : undefined,
+      written === SCRIPT_WRITTEN_MARK
+        ? writtenAt(match.index + match[0].indexOf(SCRIPT_WRITTEN_MARK))
+        : empty !== undefined
+          ? { list: empty }
+          : /^-?\d+(\.\d+)?%?$/.test(written)
+            ? "number"
+            : /^"[^"]*"$/.test(written)
+              ? "words"
+              : /^(yes|no)$/i.test(written)
+                ? "yes_no"
+                : /^\{[^}]+\}$/.test(written)
+                  ? { pointer: SCRIPT_THING }
+                  : listOf('"[^"]*"').test(written)
+                    ? { list: "words" }
+                    : listOf("-?\\d+(\\.\\d+)?").test(written)
+                      ? { list: "number" }
+                      : undefined,
     );
   }
   return [...found].map(([name, type]) => ({

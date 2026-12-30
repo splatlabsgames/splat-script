@@ -38,6 +38,7 @@ export type {
   ScriptThings,
   ScriptTurn,
 } from "./options";
+export type { ScriptWindow } from "./window";
 export type {
   ScriptArgsOf,
   ScriptAsking,

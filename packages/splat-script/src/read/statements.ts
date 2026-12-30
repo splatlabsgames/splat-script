@@ -38,6 +38,7 @@ import {
   type ScriptTreeNode,
 } from "../tree";
 import { NOTHING } from "../values";
+import { isWindowSetting } from "../window";
 import { scriptWordFits, scriptWordOf } from "../words";
 import { ControlReader } from "./control";
 import { builtinClash, readLearnHeader } from "./names";
@@ -201,6 +202,12 @@ export class Parser extends ControlReader {
    * "every 3 seconds and @count is 3" is its event with a check of its own.
    */
   protected readWhen(header: ScriptLine): ScriptCall | null {
+    // A list or a record can't be written out in a "when" line, as a
+    // function can't be called in one.
+    if (header.tokens.some((token) => token.type === "written")) {
+      this.error(header, this.say("written.not-here"));
+      return null;
+    }
     const text = { ...header.text, number: header.number };
     const heard: ScriptProblem[] = [];
     const event = readScriptPhrase(
@@ -429,6 +436,7 @@ export class Parser extends ControlReader {
       if (
         // A line of the game's that starts with an ID but is a step of the
         // script's own.
+        !isWindowSetting(this.splat, line) &&
         !this.hooks.ownStep?.(line, this.reading) &&
         (line.tokens[0]?.type === "id" ||
           // "all {Ghosts} attack": a whole family.

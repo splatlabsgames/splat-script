@@ -3,6 +3,7 @@
  * (which run before it), calls to the script's own functions, and checks
  * kept as values.
  */
+import { SCRIPT_RECORD_DEPTH } from "../records";
 import type { ScriptFamilyRule, ScriptLearned, ScriptOwnCall } from "../ast";
 import {
   readScriptBuiltin,
@@ -48,7 +49,6 @@ import {
   valuesByName,
   wordOf,
   writtenList,
-  writtenListProblem,
 } from "./statement-helpers";
 
 /** The brackets in some words that aren't inside others, each "(…)" whole. */
@@ -65,6 +65,13 @@ function outerBrackets(text: string): string[] {
 }
 
 /** "the lines in "riddles.txt"": the words of a file take "of". */
+/** Words other languages have for yes, no and nothing. */
+const WRITTEN_WORDS: ReadonlyMap<string, string> = new Map([
+  ["true", "yes"],
+  ["false", "no"],
+  ["null", "nothing"],
+]);
+
 const IN_FOR_OF = /\b(json|text|lines)\s+in\b/i;
 
 /** "the keys in @prices": what a record has are names. */
@@ -551,8 +558,82 @@ export abstract class CallReader extends StatementReader {
           const value = side(token.value);
           return isScriptMath(value) ? { ...token, value } : token;
         }
+        if (token.type === "written")
+          return {
+            type: "result",
+            value: written(token),
+            line: token.line,
+            start: token.start,
+            end: token.end,
+          };
         return token;
       });
+    /**
+     * A list written in square brackets or a record written in two braces,
+     * made before the line: its place.
+     */
+    let writtenDepth = 0;
+    const written = (
+      token: Extract<PhraseToken, { type: "written" }>,
+    ): number => {
+      const values: ScriptValueArg[] = [];
+      const names = new Set<string>();
+      writtenDepth += 1;
+      if (writtenDepth === SCRIPT_RECORD_DEPTH + 1)
+        fail(this.say("written.too-deep", { max: SCRIPT_RECORD_DEPTH }));
+      for (const part of token.parts) {
+        const tokens = resolve(
+          scopedVariables(
+            phraseTokens(this.splat, part.tokens as PhraseToken[]),
+          ),
+        );
+        const only = tokens.length === 1 ? tokens[0] : undefined;
+        const word = only?.type === "word" ? only.value : undefined;
+        const value = callValue(only);
+        if (token.kind === "record") {
+          if (part.name === undefined || part.unnamed) {
+            fail(this.say("record.needs-name"));
+            continue;
+          }
+          if (names.has(part.name))
+            fail(this.say("record.name-twice", { name: part.name }));
+          names.add(part.name);
+        }
+        if (tokens.length === 0) fail(this.say("written.needs-value"));
+        else if (word !== undefined && WRITTEN_WORDS.has(word))
+          fail(
+            this.say("written.yes-no", {
+              word,
+              now: WRITTEN_WORDS.get(word)!,
+            }),
+          );
+        else if (value === undefined) fail(this.say("written.one-value"));
+        else if (
+          token.kind === "record" &&
+          typeof value === "object" &&
+          value !== null &&
+          "id" in value
+        )
+          fail(this.say("record.no-things", { id: value.id }));
+        else {
+          if (token.kind === "record") values.push(part.name!);
+          values.push(value);
+        }
+      }
+      writtenDepth -= 1;
+      if (token.stuck) fail(this.say("list.place-dot"));
+      if (failed) return 0;
+      calls.push({
+        type: "call",
+        name: scriptBuiltinName(
+          token.kind === "list" ? "written_list" : "written_record",
+        ),
+        values,
+        line: line.number,
+        result: calls.length,
+      });
+      return calls.length - 1;
+    };
     /** `tokens[from..to)`, a function without brackets, made its result. */
     const bare = (tokens: PhraseToken[], from: number, to: number) => {
       const first = tokens[from];
@@ -777,27 +858,23 @@ export abstract class CallReader extends StatementReader {
         tokens = bare(tokens, 2, tokens.length);
       // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
       else if (listed) {
-        const wrong = writtenListProblem(this.splat, listed);
-        if (wrong) fail(wrong);
-        else {
-          calls.push({
-            type: "call",
-            name: scriptBuiltinName("list"),
-            values: listed,
-            line: line.number,
-            result: calls.length,
-          });
-          tokens = [
-            ...tokens.slice(0, 2),
-            {
-              type: "result",
-              value: calls.length - 1,
-              line: value[0].line,
-              start: value[0].start,
-              end: value.at(-1)!.end,
-            },
-          ];
-        }
+        calls.push({
+          type: "call",
+          name: scriptBuiltinName("list"),
+          values: listed,
+          line: line.number,
+          result: calls.length,
+        });
+        tokens = [
+          ...tokens.slice(0, 2),
+          {
+            type: "result",
+            value: calls.length - 1,
+            line: value[0].line,
+            start: value[0].start,
+            end: value.at(-1)!.end,
+          },
+        ];
       }
     } else if (checkAt > 0) {
       tokens = [

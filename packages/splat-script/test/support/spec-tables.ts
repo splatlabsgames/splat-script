@@ -34,7 +34,10 @@ import {
   SCRIPT_REPEAT_LIMITS,
   SCRIPT_VALUE_MAX_LETTERS,
   SCRIPT_VARIABLE_MAX,
+  SCRIPT_WINDOW_LIMITS,
+  SCRIPT_WINDOW_TITLE_LETTERS,
   SCRIPT_WORD_DEPTH,
+  scriptWindowWords,
   type ScriptBuiltinWord,
   type ScriptMessageCode,
   type WordDef,
@@ -51,7 +54,8 @@ export function writeSpecTables(
   pages: ReadonlyMap<string, string>,
 ): Map<string, string> {
   const tables: Record<string, () => string> = {
-    words: wordsTable,
+    words: () => wordsTable(SCRIPT_CORE_WORD_LIST),
+    "window-words": () => wordsTable(scriptWindowWords({ owner: {} })),
     builtins: () => valuesTable(SCRIPT_BUILTINS),
     files: () => valuesTable(SCRIPT_FILE_BUILTINS),
     filters: () => valuesTable(SCRIPT_FILTERS),
@@ -149,15 +153,17 @@ const READ_ITSELF: Readonly<Record<string, readonly string[]>> = {
   set_whether: ["{variable} = whether check"],
 };
 
-function wordsTable(): string {
+function wordsTable(all: readonly WordDef[]): string {
   return table(
     ["Name", "Written", "Kind", "Example"],
-    SCRIPT_CORE_WORD_LIST.filter((word) => !word.unlisted).map((word) => [
-      code(word.id),
-      orList(word.patterns.length ? word.patterns : READ_ITSELF[word.id]!),
-      KINDS[word.kind],
-      code(word.example),
-    ]),
+    all
+      .filter((word) => !word.unlisted)
+      .map((word) => [
+        code(word.id),
+        orList(word.patterns.length ? word.patterns : READ_ITSELF[word.id]!),
+        KINDS[word.kind],
+        code(word.example),
+      ]),
   );
 }
 
@@ -273,6 +279,11 @@ function limitsTable(): string {
       ["Letters of `{text}`, usually", between(slot.text)],
       ["Answers to pick from", between(slot.answers)],
       ["Letters in an answer", `${SCRIPT_ANSWER_MAX_LETTERS}`],
+      ["A window's `columns` and `rows`", between(SCRIPT_WINDOW_LIMITS.cells)],
+      ["A window's `tile size`", between(SCRIPT_WINDOW_LIMITS.tileSize)],
+      ["A window's `width` and `height`", between(SCRIPT_WINDOW_LIMITS.size)],
+      ["A window's `x` and `y`", between(SCRIPT_WINDOW_LIMITS.place)],
+      ["Letters in a window's `title`", `${SCRIPT_WINDOW_TITLE_LETTERS}`],
     ],
   );
 }
@@ -382,6 +393,7 @@ const PARTS: Readonly<Record<string, string>> = {
   whether: "Keeping a check",
   test: "Testing a check",
   list: "Lists",
+  written: "Lists and records written out",
   math: "Math",
   timing: "Timings",
   check: "Checks",
@@ -403,6 +415,7 @@ const PARTS: Readonly<Record<string, string>> = {
   import: "Importing",
   feature: "Features",
   file: "Files",
+  window: "The window",
   call: "Using functions",
   function: "Where functions go",
   "give-back": "`give back`",

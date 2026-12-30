@@ -424,6 +424,7 @@ which a game can turn on or off:
 | `import` | [Libraries](04-math-and-functions.md#libraries), which come from wherever the game keeps them |
 | `files`  | [Reading and writing](06-steps.md#files) JSON and text files                                  |
 | `exit`   | [Ending the game](06-steps.md#exit) from a script                                             |
+| `window` | [The game's window](13-windows.md): its settings, and what happens to it                      |
 
 - Every feature must be off until the game turns it on.
 - A script that uses one that is off has the error `feature.off`, which

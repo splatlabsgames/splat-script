@@ -5,6 +5,40 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add a list written in square brackets: `["Larry", "Moe"]`, `["up"]`, `[]`. It is a value, so it goes after `=` and `give back`, as a function's value, after `add … to`, as a side of `==`, and inside a list or a record. A list in a list stays a list, `[[1, 0], [0, 1]]`, and is shown in words with its brackets. A comma may follow the last value. `@list[2]` is the error `list.place-dot`: a place is written `@list.2`.
+
+- Add a record written in two curly brackets: `{{ name: "Alice", age: 23, met: no }}`. A name is one plain word or words in quotes, and a value is any value but a thing. `{{}}` is a record with nothing in it. The errors are `record.needs-name`, `record.name-twice`, and `record.no-things` for a thing's ID. One curly bracket is still an ID, and `{ name: "Alice" }` gets the tip `record.two-braces`.
+
+- A list or a record goes over several lines, from its opening bracket to its closing one, and a comment can end a line inside it. One that is never closed is the error `strict.open-written` (`lex.open-written`). In a line that starts with `if`, `else` or `repeat` it closes on its line, `strict.written-one-line`, and it can't be in a `when` line: `written.not-here`. More than 10 inside each other is `written.too-deep`.
+
+- In a list or a record, a value that is missing is the error `written.needs-value`, two with no comma between them are `written.one-value`, and `true`, `false` and `null` are `written.yes-no`, with `yes`, `no` or `nothing` to put there.
+
+- A list can hold yes and no. `[yes, no]` is a list, and `add yes to @flags` adds to one. `list.no-yes-no` and `type.list-no-yes-no` are gone. A list still holds one kind of value, and `nothing` still can't be added to one.
+
+- At the top of a script a list or a record holds only what is written out: numbers, words, yes, no, nothing, and lists and records of those.
+
+- The list with bare commas, `@v = "Larry", "Moe"`, reads and runs exactly as it did, with its own rules: two values or more, and a list in it adds its values. It is no longer in the specification, and the messages that showed one now show square brackets.
+
+- Format lays lists and records out. One written on a line stays on it, with a space after each comma and colon. One written over several lines, or too long for its line, gets a value on each line, a comma after the last, and its closing bracket under the line it opens on. Format changes no words, so a list with bare commas stays one.
+
+- `scriptRoles` colors a record's names as `property`, and each value as it is colored outside one.
+
+- A token can be `written`: a list or a record, with its `parts`. `scriptLongQuotes` and `scriptMaskedLines` now hide lists and records as they hide words over several lines, with `SCRIPT_WRITTEN_MARK` where one opens, and a part has a `value` that says what was written. A host that takes a script apart line by line and already uses them keeps a record's lines together without a change.
+
+- When a variable brings a thing into a record that is written out, its name holds nothing, and the script's log says so.
+
+- The specification says that a JSON file's `true`, `false` and `null` are `yes`, `no` and `nothing` once it is read, so a script never checks against `true`.
+
+- Add a fourth feature, `window`, for a game that has a window. With it on, and a `window` in the vocabulary that says whose script is the window's, the language has the window's words, the same in every game. The window's own script sets its layout at the top (`my columns`, `my rows`, `my tile size`, `my perspective`) and its settings anywhere: `my title`, `my icon`, `my background`, `my width`, `my height`, `my x`, `my y` and `my state`. Any other script sets them by name, `{Window} title = "Bakery"`, and every script can read them: `my width`, `{Window}'s width`. Chapter 13 of the specification is new, and says it all.
+
+- Add five rules to the window's script: `when I open`, `when I close`, `when I minimize`, `when I maximize` and `when I resize`. A game starts them with `turn.fire` and `SCRIPT_WINDOW_EVENTS`. The window's rules run side by side.
+
+- Add `window` to the player's options, for a game with the feature on: `is`, `read` and `set`, and `show` if it has a use for it. What a script gives a setting is checked before the game gets it. `scriptWindowOpening` gives what the top of the window's script says the window is as it opens. `scriptWindowColor`, `scriptWindowState`, `scriptWindowTitle` and `isScriptWindowIcon` are the checks, and `scriptWindowWords` the words.
+
+- Add the errors `window.no-color`, `window.no-state`, `window.icon-png` and `window.no-perspective` for what a setting can't be, and `window.written-out` and `window.at-top` for a layout that a game can't read before it starts. A script that sets something of the `{Window}` in a game with the feature off has `feature.off`, which stops the game.
+
+- With the feature on, `splat.vocabulary` of a game with a window has the window's words, its `{Window}` and its properties in it too. A game's own words, slots, properties, entities and kinds of thing can't have the names those have: `createSplatScript` says which is there twice.
+
 ## 0.9.0 (2026-12-30)
 
 - Add words over several lines, between `"""` marks. They are words in quotes wherever those go, and can hold line breaks and plain `"` marks. A `#` in them is no comment and a line that looks like code is words. The line break after the opening mark and the one before the closing mark are left out, and so are the spaces all their lines start with and the spaces at the ends of their lines. Format and the blocks view move their lines together and keep what they say. A text token of them has `long`. `"""` was the error `lex.open-quote` before, so no script that read has it.

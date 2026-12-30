@@ -31,7 +31,7 @@ export const SPLAT_LABS_MESSAGES = {
   "family.none-yet":
     'This isn\'t in a family yet, so "trigger my family" does nothing. Pick a family in the Family menu.',
   "list.setup-written":
-    'A list at the top of a script is words or numbers written out. To put @variables or things in it, set it in a rule, like "when the game starts".',
+    'A list or a record at the top of a script is written out: words, numbers, yes, no and nothing. To put @variables or things in it, set it in a rule, like "when the game starts".',
   "top.no-functions":
     'Functions and filters can\'t go in a line at the top of a script. Put this line in a rule, like "when the game starts".',
   "step.outside-rule":

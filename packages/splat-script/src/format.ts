@@ -20,9 +20,12 @@ import {
 } from "./blocks";
 import type { SplatScript } from "./language";
 import {
+  commentStart,
   scriptLongQuoteIndents,
   scriptLongQuotes,
+  scriptMaskedLines,
   scriptQuotedParts,
+  type ScriptWritten,
 } from "./lexer";
 import { scriptReadWords, type ScriptOwner } from "./words";
 
@@ -67,6 +70,168 @@ function wrapLongLine(text: string): string[] {
   return parts.filter((part) => part !== "");
 }
 
+/** Stands in for a written list or record while what is round it is tidied. */
+const VALUE_HERE = "\uE014";
+
+/**
+ * A step with lists in square brackets or records in two braces, laid out:
+ * one written on a single line stays on it, with one space after each comma
+ * and colon; one written over several lines, or too long for its line, has
+ * a value to a line, one level deeper, and its closing bracket back under
+ * the line it opens on. Comments keep their lines. Undefined when the step
+ * has none, or has something this can't move safely (words over several
+ * lines among them, or one that is never closed): it is then laid out as
+ * any step is.
+ */
+function layWritten(
+  lines: readonly string[],
+  depth: number,
+): string | undefined {
+  if (!lines.some((line) => line.includes("[") || line.includes("{{")))
+    return undefined;
+  const quotes = scriptLongQuotes(lines);
+  const top = quotes.flatMap((each) =>
+    each.flatMap((quote) => (quote.value ? [quote.value] : [])),
+  );
+  if (!top.length) return undefined;
+  const within = (at: number) =>
+    top.find((value) => value.at < at && at <= value.endAt);
+  // Words over several lines aren't moved by this.
+  if (
+    top.some(
+      (value) =>
+        !value.closed ||
+        value.quotes
+          .slice(value.at, value.endAt + 1)
+          .some((each) => each.some((quote) => !quote.opens || !quote.closes)),
+    ) ||
+    quotes.some(
+      (each, at) =>
+        !within(at) &&
+        each.some((quote) => !quote.value && (!quote.opens || !quote.closes)),
+    )
+  )
+    return undefined;
+  const masked = scriptMaskedLines(lines, quotes);
+  const comments = lines.map((line, at) => {
+    const from = commentStart(masked[at]!);
+    return from < 0 ? "" : line.slice(from).trimEnd();
+  });
+  /** The lines whose comment has been put somewhere. */
+  const used = new Set<number>();
+  const comment = (at: number) => {
+    if (used.has(at) || !comments[at]) return "";
+    used.add(at);
+    return ` ${comments[at]}`;
+  };
+  const indent = (level: number) => "  ".repeat(level);
+
+  type Piece = { at: number; start: number; end: number };
+  const pieces = (
+    all: readonly Piece[],
+    inside: readonly ScriptWritten[],
+    level: number,
+    long?: ScriptWritten,
+  ): string => {
+    const values: string[] = [];
+    const text = all
+      .map((piece) => {
+        let out = "";
+        let from = piece.start;
+        for (const inner of inside) {
+          if (inner.at !== piece.at || inner.start < from) continue;
+          out += `${lines[piece.at]!.slice(from, inner.start)}"${VALUE_HERE}${values.length}"`;
+          values.push(
+            value(inner, level, inner.endAt > inner.at || inner === long),
+          );
+          from = inner.endAt === piece.at ? inner.end : piece.end;
+        }
+        return out + lines[piece.at]!.slice(from, piece.end);
+      })
+      .join(" ");
+    return tidyWords(text).replace(
+      new RegExp(`"${VALUE_HERE}(\\d+)"`, "g"),
+      (_all, at: string) => values[Number(at)]!,
+    );
+  };
+  const value = (
+    written: ScriptWritten,
+    level: number,
+    spread: boolean,
+  ): string => {
+    const [open, close] = written.kind === "list" ? ["[", "]"] : ["{{", "}}"];
+    const named = (part: ScriptWritten["parts"][number], deep: number) => {
+      const first = part.pieces[0];
+      const name = lines[part.at]!.slice(
+        part.start,
+        first && first.at === part.at ? first.start : part.end,
+      ).trim();
+      const held = pieces(part.pieces, part.inside, deep);
+      return written.kind === "record" && part.colon
+        ? `${name.replace(/\s*:$/, "")}: ${held}`
+        : `${name && !first ? name : ""}${held}`;
+    };
+    if (!spread) {
+      const all = written.parts.map((part) => named(part, level)).join(", ");
+      return written.kind === "list"
+        ? `[${all}]`
+        : all
+          ? `{{ ${all} }}`
+          : "{{}}";
+    }
+    const rows: string[] = [];
+    const ends = new Set(written.parts.map((part) => part.endAt));
+    let line = open + (ends.has(written.at) ? "" : comment(written.at));
+    rows.push(line);
+    let before = written.at;
+    const notes = (to: number) => {
+      for (let at = before + 1; at < to; at += 1) {
+        const note = comment(at);
+        if (note) rows.push(indent(level + 1) + note.trim());
+      }
+    };
+    written.parts.forEach((part, index) => {
+      notes(part.at);
+      const text = named(part, level + 1);
+      const last = written.parts[index + 1]?.endAt !== part.endAt;
+      rows.push(
+        `${indent(level + 1)}${text},${
+          last && part.endAt !== written.endAt ? comment(part.endAt) : ""
+        }`,
+      );
+      before = Math.max(before, part.endAt);
+    });
+    notes(written.endAt);
+    line = indent(level) + close;
+    rows.push(line);
+    return rows.join("\n");
+  };
+
+  const lay = (long?: ScriptWritten) => {
+    used.clear();
+    const all: Piece[] = [];
+    lines.forEach((line, at) => {
+      const open = within(at);
+      if (open && open.endAt !== at) return;
+      const from = commentStart(masked[at]!);
+      all.push({
+        at,
+        start: open ? open.end : 0,
+        end: from < 0 ? line.length : from,
+      });
+    });
+    const text = pieces(all, top, depth, long).trim();
+    const tail = comment(lines.length - 1);
+    return indent(depth) + text + tail;
+  };
+  let laid = lay();
+  // A single line that is too long has its first list or record spread.
+  if (!laid.includes("\n") && laid.length > SCRIPT_WRAP_LETTERS)
+    laid = lay(top[0]);
+  // A comment this found no place for stays where it is: nothing is lost.
+  return comments.some((each, at) => each && !used.has(at)) ? undefined : laid;
+}
+
 /** Stands in for words over several lines while the rest of a line is tidied. */
 const WORDS_HERE = '""';
 
@@ -77,6 +242,8 @@ const WORDS_HERE = '""';
  */
 function formatLine(line: BlockLine, depth: number, wrap = false): BlockLine {
   const lines = line.raw.split("\n");
+  const laid = layWritten(lines, depth);
+  if (laid !== undefined) return { ...line, raw: laid, depth, before: [] };
   // One long line of parts is wrapped; one already carried on stays so.
   const written =
     wrap && lines.length === 1 ? wrapLongLine(tidyWords(lines[0]!)) : lines;

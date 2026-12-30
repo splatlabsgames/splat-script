@@ -15,10 +15,14 @@ import {
   type ScriptScopes,
 } from "../../src/index";
 
-/** Whose script an example is: a person's, or the village's own. */
+/**
+ * Whose script an example is: a person's, the village's own, or the
+ * window's (with the "window" feature on).
+ */
 export const SPEC_OWNERS = {
   person: { traits: { who: "person" } },
   village: { traits: { who: "village" } },
+  window: { traits: { who: "window" } },
 } satisfies Record<string, ScriptOwner>;
 
 export type SpecOwner = keyof typeof SPEC_OWNERS;
@@ -44,6 +48,7 @@ export const SPEC_GAME = defineVocabulary({
       values: {
         person: { name: "people", one: "a person", thing: "person" },
         village: { name: "the village", one: "the village" },
+        window: { name: "the window", one: "the window" },
       },
     },
   ],
@@ -222,6 +227,10 @@ export const SPEC_GAME = defineVocabulary({
     // Only the ones that see checks come true all the time can say it.
     { ...SCRIPT_CORE_WORDS.becomes_true },
   ],
+  window: {
+    owner: { who: ["window"] },
+    others: { who: ["person", "village"] },
+  },
   everyRule: [{ traits: { who: ["village"] } }],
   familyRules: { notFor: [{ traits: { who: ["village"] } }] },
   examples: {

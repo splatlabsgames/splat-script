@@ -2,15 +2,15 @@
 
 ## Kinds of value
 
-| Kind      | Written               | Shown in words as  |
-| --------- | --------------------- | ------------------ |
-| Number    | `3`, `-0.5`           | `3`, `-0.5`        |
-| Words     | `"Hello"`             | `Hello`            |
-| Yes or no | `yes`, `no`           | `yes`, `no`        |
-| Thing     | `{Baker}`             | `Baker`            |
-| List      | `"Jan", "Feb", "Mar"` | `Jan, Feb and Mar` |
-| Record    | `empty record`        | its names: `met`   |
-| Nothing   | `nothing`             | no letters at all  |
+| Kind      | Written                 | Shown in words as  |
+| --------- | ----------------------- | ------------------ |
+| Number    | `3`, `-0.5`             | `3`, `-0.5`        |
+| Words     | `"Hello"`               | `Hello`            |
+| Yes or no | `yes`, `no`             | `yes`, `no`        |
+| Thing     | `{Baker}`               | `Baker`            |
+| List      | `["Jan", "Feb", "Mar"]` | `Jan, Feb and Mar` |
+| Record    | `{{ met: no }}`         | its names: `met`   |
+| Nothing   | `nothing`               | no letters at all  |
 
 `nothing` is what a variable holds before anything sets it, and what a function
 gives back when it doesn't say.
@@ -31,26 +31,46 @@ words, yes, no, nothing, things, lists and records.
 
 ## Lists
 
-A list is two or more values separated by commas, such as
-`"Jan", "Feb", "Mar"`. Do not put `and` before the last value.
+A list is values in square brackets, with commas between them:
+`["Jan", "Feb", "Mar"]`. Do not put `and` before the last value.
 
 ```ebnf
-list       = value "," value { "," value }
+list       = "[" [ value { "," value } [ "," ] ] "]"
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
            | "empty" "record"
 ```
 
-- A list holds numbers, words, things and [records](#records). It can't hold yes, no,
-  nothing or another list. A list put in a list adds its values, not itself.
-- A list holds one kind of value. One written with two kinds is the error
-  `list.mixed`.
+| Written                 | Is                                            |
+| ----------------------- | --------------------------------------------- |
+| `["Jan", "Feb", "Mar"]` | A list of three                               |
+| `["up"]`                | A list of one                                 |
+| `[]`                    | A list with nothing in it, as `empty list` is |
+| `[yes, no, yes]`        | A list of yes and no                          |
+| `[[1, 0], [0, 1]]`      | A list of two lists                           |
+
+- A list is a [value](04-math-and-functions.md#a-value): it goes wherever one does,
+  but not in a line that starts with `when`. That is the error `written.not-here`.
+  [Chapter 1](01-text.md#a-line-that-carries-on) says how it goes over several lines.
+- Each value in it is any value: a number, words, yes, no, a sum, a variable, a
+  thing, a function in round brackets, a [record](#records) or another list.
+  A comma may follow the last one.
+- **A list holds one kind of value.** One written with two kinds, `["Jan", 3]`,
+  is the error `list.mixed`. `nothing` fits any kind.
+- **A list in a list stays a list.** `[@row1, @row2]` is a list of two lists, and
+  not their values in one. A list of lists can hold lists of any kind, and a list
+  inside a list can't hold a thing.
 - **A list that came from [a JSON file](06-steps.md#files) can hold anything a file
-  can**: many kinds at once, yes, no, nothing and other lists. A step can then put in
-  any value of a kind that is there already, and any value at all when there are many.
-  A list of lists takes a list as one value. A list inside a list can't hold a thing.
-- `an empty list` has nothing in it. `a list of words` is empty too, and says what
-  will go in it, for a reader that checks [kinds](#a-variable-keeps-one-kind).
-- The first value is item 1. `@months.2` is the second value of `@months`.
+  can**: many kinds at once. A step can then put in any value of a kind that is
+  there already, and any value at all when there are many.
+- `an empty list` has nothing in it, as `[]` has. `a list of words` is empty too,
+  and says what will go in it, for a reader that checks
+  [kinds](#a-variable-keeps-one-kind).
+- The first value is item 1. `@months.2` is the second value of `@months`. Square
+  brackets don't look into a list: `@months[2]` is the error `list.place-dot`.
+- In words, a list inside a list is shown in its brackets: `[1, 0] and [0, 1]`.
+- A value that isn't there, `[1, , 2]`, is the error `written.needs-value`, and
+  two with no comma between, `[1 2]`, is `written.one-value`. `true`, `false` and
+  `null` are the error `written.yes-no`: they are `yes`, `no` and `nothing`.
 
 [Chapter 6](06-steps.md#lists) has the steps that change a list.
 
@@ -58,15 +78,20 @@ empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
 logs:
   Jan, Feb and Mar
   3 months, and the 2nd is Feb
+  [1, 0] and [0, 1]
+  1
 -->
 
 ```splatscript
 when I start
-  @months = "Jan", "Feb", "Mar"
+  @months = ["Jan", "Feb", "Mar"]
   log "@months"
   @size = the number of @months
   @second = item 2 of @months
   log "@size months, and the 2nd is @second"
+  @grid = [[1, 0], [0, 1]]
+  log "@grid"
+  log "(@grid.2.2)"
 end
 ```
 
@@ -77,6 +102,8 @@ It logs:
 ```text
 Jan, Feb and Mar
 3 months, and the 2nd is Feb
+[1, 0] and [0, 1]
+1
 ```
 
 <!-- /gives -->
@@ -112,6 +139,69 @@ Bring me 10 coins.
 ```
 
 <!-- /gives -->
+
+### Writing a record
+
+A whole record is written in two curly brackets: each name, a colon, and its
+value, with commas between them.
+
+```ebnf
+record   = "{{" [ pair { "," pair } [ "," ] ] "}}"
+pair     = ( NAME | TEXT ) ":" value
+```
+
+<!-- script
+logs:
+  Alice is 23
+  up and down
+  brass
+-->
+
+```splatscript
+when I start
+  @baker = {{ name: "Alice", age: 23, met: no }}
+  log "(@baker.name) is (@baker.age)"
+  @room = {{
+    name: "Cellar",
+    exits: ["up", "down"],
+    "Mill door": {{ locked: yes, key: "brass" }},
+  }}
+  log "(@room.exits)"
+  @door = @room."Mill door"
+  log "(@door.key)"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Alice is 23
+up and down
+brass
+```
+
+<!-- /gives -->
+
+- A record is a [value](04-math-and-functions.md#a-value), and goes where a
+  [list](#lists) does.
+- **A name** is one plain word, of letters, digits and `_`, or words in quotes.
+  It is kept as written, capitals and all. With no name, or no colon after it,
+  it is the error `record.needs-name`. The same name twice is `record.name-twice`.
+- **A value** is any value but a thing: a number, words, yes, no, nothing, a
+  sum, a variable, a function in round brackets, a list or another record.
+  `{{ who: {Baker} }}` is the error `record.no-things`.
+- **A comma only parts the names.** A name's value is one value, so several are
+  written as a list: `{{ exits: ["up", "down"] }}`. Two values for one name
+  are the error `written.one-value`, and a name with none is
+  `written.needs-value`.
+- `{{}}` is a record with nothing in it, as `empty record` is.
+- A comma may follow the last value.
+- `true`, `false` and `null` are the error `written.yes-no`: write `yes`, `no`
+  and `nothing`.
+- One curly bracket is an [ID](01-text.md#ids). `{ name: "Alice" }` gets the tip
+  `record.two-braces`.
 
 ### Paths
 
@@ -243,11 +333,13 @@ Numbers, words, yes, no, nothing, lists and other records.
 
 **It can't hold a thing.** Neither can a list inside it. A record can be written to
 [a file](06-steps.md#files), and `{Baker}` means nothing outside the game. `@x.who = {Baker}` is the error
-`record.no-things`. When a variable brings a thing, the step changes nothing. Keep the
-name instead, `"Baker"`.
+`record.no-things`. When a variable brings a thing, the step changes nothing. In a
+record [written out](#writing-a-record), the name holds nothing instead, and the
+script's log says so. Keep the name instead, `"Baker"`.
 
 A record holds at most 1000 names, and records and lists can be at most 10 deep inside
-each other. A step that would go past that changes nothing.
+each other. A step that would go past that changes nothing. Written out deeper than
+that, they are the error `written.too-deep`.
 
 ### Records in lists
 
@@ -262,9 +354,7 @@ logs:
 
 ```splatscript
 when I start
-  @ann.name = "Ann"
-  @bo.name = "Bo"
-  @people = @ann, @bo
+  @people = [{{ name: "Ann" }}, {{ name: "Bo" }}]
   @people.2.name = "Bob"
   repeat for @person in @people
     log "(@person.name)"
@@ -542,7 +632,8 @@ reader that knows the game's other scripts should warn about it, with
 change nothing about how the script runs, except where the table there says error.
 
 For this, the kinds are: a number, words, yes or no, a thing, a record, and a list of
-numbers, of words, of things or of records. `nothing` fits them all. What comes out of
+numbers, of words, of things or of records. `nothing` fits them all. A list of yes and
+no, or of lists, counts as one that could hold anything. What comes out of
 a record could be anything, so there is no warning about it. A game may tell its
 things apart by [kind](10-vocabulary.md#things), such as a person and a door.
 

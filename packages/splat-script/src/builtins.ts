@@ -27,10 +27,12 @@ import {
 } from "./phrases";
 import type { ScriptProblemData } from "./problems";
 import { callValues } from "./read/statement-helpers";
+import { SCRIPT_RECORD_DEPTH, scriptDepth } from "./records";
 import type { ScriptType } from "./types";
 import {
   isNothing,
   isScriptList,
+  isScriptPointer,
   isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
@@ -39,6 +41,7 @@ import {
   scriptNumber,
   scriptValueText,
   type ScriptListItem,
+  type ScriptRecordValue,
   type ScriptValue,
 } from "./values";
 import { SCRIPT_VALUE_MAX_LETTERS } from "./words";
@@ -102,7 +105,12 @@ export type ScriptBuiltinId =
   // run before the line as code there is.
   | "value"
   // Not a word kids write either: a list written out, `@x is "a", "b"`.
-  | "list";
+  | "list"
+  // A list written in square brackets, `["a", "b"]`: each value as it is.
+  | "written_list"
+  // A record written in two braces, `{{ name: "Alice" }}`: a name and its
+  // value, in turn.
+  | "written_record";
 
 /**
  * What comes after a built-in's words: nothing; one value; two or more (or
@@ -671,7 +679,13 @@ export function scriptBuiltinName(id: ScriptBuiltinId): string {
 export function scriptBuiltinOf(name: string): ScriptBuiltinId | undefined {
   if (!name.startsWith("#")) return undefined;
   const id = name.slice(1) as ScriptBuiltinId;
-  return id === "value" || id === "list" || BY_ID.has(id) ? id : undefined;
+  return id === "value" ||
+    id === "list" ||
+    id === "written_list" ||
+    id === "written_record" ||
+    BY_ID.has(id)
+    ? id
+    : undefined;
 }
 
 /**
@@ -1140,17 +1154,46 @@ export function scriptBuiltinValue(
     case "value":
       return values[0] ?? NOTHING;
     case "list":
-      // A list written out: a list in it (a family) gives its values,
-      // and nothing gives none.
+      // A list written out with bare commas: a list in it (a family) gives
+      // its values, and nothing gives none.
       return values
         .flatMap((value): ScriptListItem[] =>
-          isScriptList(value)
-            ? [...value]
-            : value === null || typeof value === "boolean"
-              ? []
-              : [value],
+          isScriptList(value) ? [...value] : value === null ? [] : [value],
         )
         .slice(0, SCRIPT_LIST_MOST);
+    case "written_list": {
+      // A list in square brackets holds each value as it is: a list in it
+      // stays a list, which can hold no thing.
+      const list = values
+        .slice(0, SCRIPT_LIST_MOST)
+        .map((value): ScriptListItem =>
+          isScriptList(value)
+            ? value.filter((one) => !isScriptPointer(one))
+            : value,
+        );
+      return scriptDepth(list) > SCRIPT_RECORD_DEPTH ? NOTHING : list;
+    }
+    case "written_record": {
+      // A name and its value, in turn. A record holds no thing: a name
+      // that is given one holds nothing.
+      const pairs: [string, ScriptRecordValue][] = [];
+      for (let at = 0; at + 1 < values.length; at += 2) {
+        const name = scriptValueText(values[at] ?? NOTHING);
+        const value = values[at + 1] ?? NOTHING;
+        const kept: ScriptRecordValue = isScriptPointer(value)
+          ? NOTHING
+          : isScriptList(value)
+            ? (value.filter(
+                (one) => !isScriptPointer(one),
+              ) as ScriptRecordValue)
+            : (value as ScriptRecordValue);
+        const same = pairs.findIndex(([each]) => each === name);
+        if (same >= 0) pairs[same] = [name, kept];
+        else if (pairs.length < SCRIPT_LIST_MOST) pairs.push([name, kept]);
+      }
+      const record = { record: pairs };
+      return scriptDepth(record) > SCRIPT_RECORD_DEPTH ? NOTHING : record;
+    }
     case "item": {
       // Item 1 is the first; past either end is nothing.
       const list = values[1] ?? NOTHING;

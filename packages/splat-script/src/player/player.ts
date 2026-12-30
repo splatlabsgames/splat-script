@@ -16,6 +16,7 @@ import {
   type ScriptProgram,
   type ScriptProgramWith,
 } from "./program";
+import { isScriptWindowWord, scriptWindowOf } from "../window";
 import type { ScriptOwner, WordDef } from "../words";
 import { beginState, runTurn } from "./run";
 import { ScriptStateUpgradeError } from "./state";
@@ -26,6 +27,7 @@ import {
   type ScriptStageOptions,
 } from "./stage";
 import { type PlayerParts, vocabularyParts } from "./turn";
+import { windowParts } from "./window";
 import type {
   ScriptEvent,
   ScriptGame,
@@ -105,13 +107,25 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
 ): ScriptPlayer<Game> {
   // Inside, a game's own types are only fields the player hands on.
   // aislop-ignore-next-line ai-slop/double-type-assertion -- a game's types can't be known here
-  const game = options as unknown as ScriptPlayerOptions;
-  const problems = optionProblems(splat, game);
+  const given = options as unknown as ScriptPlayerOptions;
+  const problems = optionProblems(splat, given);
   if (problems.length)
     throw new Error(
       `The Splat Script player for "${splat.vocabulary.name}" has ${problems.length === 1 ? "a problem" : `${problems.length} problems`}:\n` +
         problems.map((problem) => `- ${problem}`).join("\n"),
     );
+  // The window's words are the language's, which does them itself.
+  const window =
+    scriptWindowOf(splat) && given.window
+      ? windowParts(given.window)
+      : undefined;
+  const game: ScriptPlayerOptions = window
+    ? {
+        ...given,
+        steps: { ...given.steps, ...window.steps },
+        properties: { ...given.properties, ...window.properties },
+      }
+    : given;
   const parts: PlayerParts = {
     splat,
     game,
@@ -201,9 +215,12 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
 }
 
 /** Whether a word is the language's to do, and not the game's. */
-function isLanguagesOwn(word: WordDef): boolean {
+function isLanguagesOwn(splat: SplatScript, word: WordDef): boolean {
   return (
-    word.own === true || word.declares === true || isScriptCoreWord(word.id)
+    word.own === true ||
+    word.declares === true ||
+    isScriptCoreWord(word.id) ||
+    isScriptWindowWord(splat, word.id)
   );
 }
 
@@ -219,7 +236,7 @@ function missingParts(splat: SplatScript, game: ScriptPlayerOptions) {
           (word) =>
             word.kind !== "event" &&
             word.kind !== "mode" &&
-            !isLanguagesOwn(word),
+            !isLanguagesOwn(splat, word),
         )
         .map((word) => word.id),
       game.steps,
@@ -242,7 +259,15 @@ function missingParts(splat: SplatScript, game: ScriptPlayerOptions) {
  */
 function optionProblems(
   splat: SplatScript,
-  { steps, checks, properties, sources, files, exit }: ScriptPlayerOptions,
+  {
+    steps,
+    checks,
+    properties,
+    sources,
+    files,
+    exit,
+    window,
+  }: ScriptPlayerOptions,
 ): string[] {
   const { vocabulary } = splat;
   const problems: string[] = [];
@@ -258,6 +283,10 @@ function optionProblems(
     problems.push(
       `exit: the "exit" feature is on, so say how a script ends the game.`,
     );
+  if (scriptWindowOf(splat) && !window)
+    problems.push(
+      `window: the "window" feature is on and the game has a window, so say what its settings do.`,
+    );
   const words = new Map(splat.words.map((word) => [word.id, word]));
   for (const id of Object.keys(steps ?? {})) {
     const word = words.get(id);
@@ -268,7 +297,7 @@ function optionProblems(
       problems.push(
         `steps: "${id}" is a mode. It is kept in the state's mode.`,
       );
-    else if (isLanguagesOwn(word))
+    else if (isLanguagesOwn(splat, word))
       problems.push(`steps: the language does "${id}" itself.`);
   }
   // (A vocabulary's hooks can read checks it doesn't list.)
@@ -282,5 +311,7 @@ function optionProblems(
   for (const key of Object.keys(properties ?? {}))
     if (!keys.has(key))
       problems.push(`properties: no property has the key "${key}".`);
+    else if (scriptWindowOf(splat) && key.startsWith("window."))
+      problems.push(`properties: the language reads "${key}" itself.`);
   return problems;
 }

@@ -21,6 +21,7 @@ import {
   lexScript,
   scriptLongQuotes,
   scriptMaskedLines,
+  type ScriptWritten,
   readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
@@ -379,6 +380,7 @@ export function scriptRoles(
   const known = callable && knownCalls(splat, source, callable);
   const quotes = scriptLongQuotes(lines);
   const masked = scriptMaskedLines(lines, quotes);
+  const over = writtenRoles(splat, lines, quotes);
   return lines.map((line, index) => {
     const roles = markUnknownCall(
       scriptLineRoles(splat, masked[index]!, ends[index]),
@@ -386,8 +388,14 @@ export function scriptRoles(
       known,
     );
     // Words over several lines are words on each line they are on, with
-    // what is filled in in them.
-    for (const { start, end } of quotes[index]!)
+    // what is filled in in them. A list or a record written out has the
+    // colors of its values, and a record's names are a property's.
+    for (const { start, end } of quotes[index]!) {
+      const painted = over[index]?.slice(start, end);
+      if (painted && painted.length === end - start && painted[0]) {
+        roles.splice(start, end - start, ...(painted as ScriptPartRole[]));
+        continue;
+      }
       roles.splice(
         start,
         end - start,
@@ -396,8 +404,90 @@ export function scriptRoles(
           new Array<ScriptPartRole>(end - start).fill("text"),
         ),
       );
+    }
     return roles;
   });
+}
+
+/** What stands for a value while what is round it is colored. */
+const WRITTEN_LEAD = "@x = ";
+
+/**
+ * The colors of the lists and records written out in a script, for each
+ * line they are on: undefined where there is none.
+ */
+function writtenRoles(
+  splat: SplatScript,
+  lines: readonly string[],
+  quotes: ReturnType<typeof scriptLongQuotes>,
+): (ScriptPartRole | undefined)[][] {
+  const over: (ScriptPartRole | undefined)[][] = [];
+  const set = (
+    at: number,
+    start: number,
+    end: number,
+    role: ScriptPartRole,
+  ) => {
+    const row = (over[at] ??= []);
+    for (let each = start; each < end; each += 1) row[each] = role;
+  };
+  const paint = (value: ScriptWritten) => {
+    for (let at = value.at; at <= value.endAt; at += 1) {
+      const line = lines[at] ?? "";
+      const start = at === value.at ? value.start : 0;
+      const end = at === value.endAt ? value.end : line.length;
+      set(at, start, end, "plain");
+      // A comment that ends a line inside it.
+      const rest = line.slice(start, end);
+      const comment = commentStart(
+        scriptMaskedLines([rest], scriptLongQuotes([rest]))[0] ?? rest,
+      );
+      if (comment >= 0 && at !== value.endAt)
+        set(at, start + comment, end, "comment");
+    }
+    for (const part of value.parts) {
+      const first = part.pieces[0];
+      if (value.kind === "record" && part.colon) {
+        const line = lines[part.at] ?? "";
+        const to = first && first.at === part.at ? first.start : part.end;
+        const name = /^\s*("(?:[^"\\]|\\.)*"|[^\s:]+)/.exec(
+          line.slice(part.start, to),
+        );
+        if (name)
+          set(
+            part.at,
+            part.start + name[0].length - name[1]!.length,
+            part.start + name[0].length,
+            "property",
+          );
+      }
+      for (const piece of part.pieces) {
+        let text = (lines[piece.at] ?? "").slice(piece.start, piece.end);
+        // A list or record inside it is colored by itself: a 0 stands in.
+        for (const inner of part.inside) {
+          const from = inner.at === piece.at ? inner.start : piece.start;
+          const to = inner.endAt === piece.at ? inner.end : piece.end;
+          if (inner.at > piece.at || inner.endAt < piece.at || to <= from)
+            continue;
+          text =
+            text.slice(0, from - piece.start) +
+            "0".padEnd(to - from) +
+            text.slice(to - piece.start);
+        }
+        const roles = scriptLineRoles(splat, WRITTEN_LEAD + text).slice(
+          WRITTEN_LEAD.length,
+        );
+        roles.forEach((role, each) => {
+          if (text[each] !== " " && text[each] !== "\t")
+            set(piece.at, piece.start + each, piece.start + each + 1, role);
+        });
+      }
+      part.inside.forEach(paint);
+    }
+  };
+  for (const each of quotes)
+    for (const quote of each) if (quote.value) paint(quote.value);
+  return over;
 }
 
 /** The functions a script can call, each as its words: its own and `callable`. */
@@ -633,6 +723,8 @@ function lineRoles(
         return "function";
       case "result":
         return (fill(token.start, token.end, "function"), "function");
+      case "written":
+        return undefined;
       default:
         if (VALUE_WORDS.has(token.value))
           return (fill(token.start, token.end, "number"), "number");

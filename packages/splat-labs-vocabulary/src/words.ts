@@ -3430,7 +3430,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     ...SCRIPT_CORE_WORDS.set_variable,
     example: "@count = 0",
     characters: EVERYONE,
-    help: "Remember a number, words in quotes, yes or no in a @variable. Every character in the game shares it, until a new game starts. “@count = nothing” clears it. Put it in “say” to show it, like say “You have @count”. For a list, put commas between the values: @months = “Jan”, “Feb”, “Mar”. “@picked = a list of words” starts an empty one.",
+    help: "Remember a number, words in quotes, yes or no in a @variable. Every character in the game shares it, until a new game starts. “@count = nothing” clears it. Put it in “say” to show it, like say “You have @count”. For a list, put the values in square brackets, with commas between them: @months = [“Jan”, “Feb”, “Mar”]. “@picked = a list of words” starts an empty one. For a record, put each name and its value in two curly brackets: @baker = {{ name: “Alice”, age: 23 }}.",
   },
   {
     ...SCRIPT_CORE_WORDS.add_to_list,

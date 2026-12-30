@@ -43,6 +43,7 @@ import {
   type ScriptLiteral,
   type ScriptValue,
 } from "./values";
+import { windowWordProblem } from "./window";
 import {
   SCRIPT_ANSWER_MAX_LETTERS,
   SCRIPT_GLIDES,
@@ -2181,7 +2182,9 @@ function readLine(
           ? { timing: withTiming.withSpan }
           : {}),
       };
-      const checked = t.hooks.matched?.(match);
+      // The window's settings are the language's own to check.
+      const checked =
+        windowWordProblem(splat, match) ?? t.hooks.matched?.(match);
       if (checked && "code" in checked) return hooked(checked);
       const wordId = checked ? checked.word : word.id;
       // "add 2 to my health", "the {Hero}'s coins = 5": only @variables can
@@ -2629,6 +2632,7 @@ function tokenText(splat: SplatScript, token: PhraseToken): string {
           .join(" "),
       )
       .join(", ")})`;
+  if (token.type === "written") return token.kind === "list" ? "[…]" : "{{…}}";
   return token.value;
 }
 

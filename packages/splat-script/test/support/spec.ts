@@ -26,7 +26,8 @@
  *   spec-grammar.test.ts).
  *
  * A line of the block that says `# {Baker}'s script` starts another
- * script: the block is then several, by whose they are. One that says
+ * script: the block is then several, by whose they are. The `{Window}`'s
+ * script is always the window's own, whatever `owner` says of the others. One that says
  * `# The library "treasure"` starts a script the others can import.
  *
  * Any other block with `<!-- file dialog.json -->` right above it is a file
@@ -58,6 +59,10 @@ const FILE = /<!-- file (\S+) -->\s*```\w*\n([\s\S]*?)^```$/gm;
 const WHOSE = /^# \{([^}]+)\}'s script$/;
 const LIBRARY = /^# The library "([^"]+)"$/;
 const KEYS = new Set(["owner", "problems", "logs", "seconds", "skips"]);
+
+/** Whose a script of a block is: the block's owner, or the window. */
+export const specOwnerOf = (who: string, owner: string): string =>
+  who === "Window" ? "window" : owner;
 
 /** The specification's pages, by file name, in order. */
 export function specPages(folder: string): Map<string, string> {

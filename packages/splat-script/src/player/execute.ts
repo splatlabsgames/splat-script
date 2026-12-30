@@ -8,6 +8,7 @@ import type { ScriptCondition } from "../conditions";
 import { variableOfScriptId } from "../ids";
 import {
   isScriptList,
+  isScriptPointer,
   isScriptRecord,
   NOTHING,
   SCRIPT_LIST_MOST,
@@ -15,6 +16,7 @@ import {
   scriptNumber,
   type ScriptRecord,
   type ScriptValue,
+  scriptValueWritten,
 } from "../values";
 import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
 import { conditionHolds, explainCondition } from "./conditions";
@@ -499,6 +501,25 @@ function runBuiltin(
     ),
   );
   const list = given[1] ?? NOTHING;
+  // A record or a list in a list holds no thing: one a variable brings is
+  // left out, and the log says so.
+  if (turn.logging && (id === "written_record" || id === "written_list")) {
+    const thing = given.find((one, at) =>
+      id === "written_record"
+        ? at % 2 === 1 &&
+          (isScriptPointer(one) ||
+            (isScriptList(one) && one.some(isScriptPointer)))
+        : isScriptList(one) && one.some(isScriptPointer),
+    );
+    if (thing !== undefined)
+      turn.report(
+        `${id === "written_record" ? "A record" : "A list in a list"} can't hold ${scriptValueWritten(
+          isScriptList(thing) ? thing.find(isScriptPointer)! : thing,
+        )}, so ${
+          id === "written_record" ? "its name holds nothing" : "it's left out"
+        }. Keep its name in quotes instead`,
+      );
+  }
   if (log !== undefined) turn.report(`${log}: ${scriptLogValue(value)}`);
   // "item 9 of @months": past the end of the list.
   else if (

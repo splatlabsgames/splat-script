@@ -12,18 +12,20 @@ import type { SplatScript } from "./language";
 import { firstWord, type ScriptLine } from "./lines";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "./problems";
 import { readScriptTree, type ScriptTreeNode, scriptTreeLines } from "./tree";
+import { windowsOff } from "./check/window";
 
 /**
  * The parts of the language that reach outside a script. Each is off until
  * the host turns it on (createSplatScript's `features`).
  */
-export type ScriptFeature = "import" | "files" | "exit";
+export type ScriptFeature = "import" | "files" | "exit" | "window";
 
 /** Every feature there is. */
 export const SCRIPT_FEATURES: readonly ScriptFeature[] = [
   "import",
   "files",
   "exit",
+  "window",
 ];
 
 /**
@@ -94,6 +96,8 @@ class ImportReader {
       });
     for (const line of exitsOff(this.splat, source))
       add(line, this.say("feature.off", { feature: "exit" }));
+    for (const line of windowsOff(this.splat, source))
+      add(line, this.say("feature.off", { feature: "window" }));
     if (!this.splat.features.has("files"))
       for (const { line, start, end } of scriptFileUses(this.splat, source))
         problems.push({

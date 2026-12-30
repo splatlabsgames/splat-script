@@ -223,7 +223,19 @@ class BlockMaker {
     const problems: ScriptProblem[] = [];
     const call = readScriptPhrase(
       this.splat,
-      read.tokens,
+      // A list or a record written out is a value the reader makes before
+      // the line: here it stands as one already made.
+      read.tokens.map((token) =>
+        token.type === "written"
+          ? {
+              type: "result" as const,
+              value: 0,
+              line: token.line,
+              start: token.start,
+              end: token.end,
+            }
+          : token,
+      ),
       { ...read.text, number: read.number },
       kinds,
       this.owner,

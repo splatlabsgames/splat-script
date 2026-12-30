@@ -88,6 +88,9 @@ It can also add [properties](03-values.md#properties),
 [checks](05-checks.md#a-games-own-checks) and
 [words after `trigger`](07-triggers.md#hearing).
 
+A game with a [window](13-windows.md) says which script is the window's. The
+window's words are the language's own, and come with the `window` feature.
+
 ## Matching a line
 
 A line in a rule or function is taken as the first of these that it fits:

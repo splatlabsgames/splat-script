@@ -12,12 +12,13 @@ import {
   SPEC_OWNERS,
   type SpecOwner,
 } from "./fixtures/spec-game";
-import { specPages, specScripts } from "./support/spec";
+import { specOwnerOf, specPages, specScripts } from "./support/spec";
 import {
   readSpecGrammar,
   specGrammarAllows,
   specGrammarNames,
   specTokens,
+  withOldLists,
 } from "./support/spec-grammar";
 import { specGrammar } from "./support/spec-tables";
 
@@ -50,7 +51,10 @@ const WRONG_SHAPE = new Set([
 ]);
 
 const pages = specPages(SPEC);
-const grammar = readSpecGrammar(specGrammar(pages));
+const onPage = readSpecGrammar(specGrammar(pages));
+// The old scripts in the tests have lists with bare commas, which still
+// read. The page has only lists in square brackets.
+const grammar = readSpecGrammar(withOldLists(specGrammar(pages)));
 const village = createSplatScript(SPEC_GAME, { features: SCRIPT_FEATURES });
 const arena = createSplatScript(ARENA_VOCABULARY);
 
@@ -58,13 +62,14 @@ const allows = (source: string) =>
   specGrammarAllows(grammar, specTokens(source));
 
 test("every rule of the grammar is used, and every one used is there", () => {
-  const named = specGrammarNames(grammar);
+  const named = specGrammarNames(onPage);
+  assert.equal(onPage.has("old-list"), false);
   assert.deepEqual(
-    [...grammar.keys()].filter((name) => name !== "script" && !named.has(name)),
+    [...onPage.keys()].filter((name) => name !== "script" && !named.has(name)),
     [],
   );
   assert.deepEqual(
-    [...named].filter((name) => !grammar.has(name)),
+    [...named].filter((name) => !onPage.has(name)),
     [],
   );
 });
@@ -77,12 +82,15 @@ for (const [file, page] of pages)
     if (skipsGrammar) continue;
     test(`${at} fits the grammar if it reads`, () => {
       const sources = [
-        ...scripts.map(({ source }) => source),
-        ...libraries.values(),
+        ...scripts.map(({ who, source }) => ({
+          source,
+          owner: specOwnerOf(who, owner),
+        })),
+        ...[...libraries.values()].map((source) => ({ source, owner })),
       ];
-      for (const source of sources) {
+      for (const { source, owner: whose } of sources) {
         const { problems } = village.parseStrict(source, {
-          owner: SPEC_OWNERS[owner as SpecOwner],
+          owner: SPEC_OWNERS[whose as SpecOwner],
           ids: SPEC_IDS,
           sources: (name) => libraries.get(name),
         });

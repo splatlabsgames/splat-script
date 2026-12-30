@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { RUNNING_RULES } from "./fixtures/running-rules";
 import type { SpecOwner } from "./fixtures/spec-game";
-import { specPages, specScripts } from "./support/spec";
+import { specOwnerOf, specPages, specScripts } from "./support/spec";
 import { playVillage } from "./support/village-player";
 
 // The specification says what its examples write with `log`, and when. The
@@ -35,7 +35,10 @@ for (const [file, page] of specPages(SPEC))
     played += 1;
     test(`${at} writes what the page says`, () => {
       const lines = playVillage(
-        scripts.map((each) => ({ ...each, owner: owner as SpecOwner })),
+        scripts.map((each) => ({
+          ...each,
+          owner: specOwnerOf(each.who, owner) as SpecOwner,
+        })),
         seconds,
         libraries,
         files,

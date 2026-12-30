@@ -222,11 +222,26 @@ const SCRIPT_TYPES: {
   },
   list: {
     kidName: "a list",
+    // A list in a list is shown in its square brackets, so that its values
+    // don't run into the others.
     written: (value) =>
       value.length
-        ? joined(value.map((one) => scriptValueWritten(one)))
+        ? joined(
+            value.map((one) =>
+              isScriptList(one)
+                ? `[${one.map((each) => scriptValueWritten(each)).join(", ")}]`
+                : scriptValueWritten(one),
+            ),
+          )
         : "an empty list",
-    text: (value) => joined(value.map((one) => scriptValueText(one))),
+    text: (value) =>
+      joined(
+        value.map((one) =>
+          isScriptList(one)
+            ? `[${one.map((each) => scriptValueText(each)).join(", ")}]`
+            : scriptValueText(one),
+        ),
+      ),
     number: () => 0,
   },
   record: {

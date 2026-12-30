@@ -34,7 +34,7 @@ end      = [ note ] "end" NEWLINE
 
 setting  = [ note ] ( "my" game-words
          | "secret" ( piece - "learn" ) { piece }
-         | VARIABLE "=" ( value | list | empty-list )
+         | VARIABLE "=" ( value | empty-list )
          | "i" game-words
          | ID game-words ) NEWLINE
 
@@ -56,9 +56,12 @@ piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
 reserved   = "when" | "every" | "after" | "if" | "else" | "end" | "repeat"
            | "stop" | "learn" | "secret" | "my" | "not" | "and" | "or"
 
-list       = value "," value { "," value }
+list       = "[" [ value { "," value } [ "," ] ] "]"
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
            | "empty" "record"
+
+record   = "{{" [ pair { "," pair } [ "," ] ] "}}"
+pair     = ( NAME | TEXT ) ":" value
 
 variable = ( [ "my" | "shared" ] VARIABLE | ID VARIABLE ) { "." look }
 look     = NAME | NUMBER | TEXT | VARIABLE | "(" value ")"
@@ -67,7 +70,7 @@ property = ( "my" | ID ) WORD { WORD } [ ( "to" | "from" ) ( ID | "me" ) ]
          | WORD WORD { WORD }
 
 value    = result { "then" filter }
-result   = sum | TEXT | "yes" | "no" | "nothing" | ID | call
+result   = sum | TEXT | "yes" | "no" | "nothing" | ID | call | list | record
 sum      = product { ( "+" | "-" ) product }
 product  = number { ( "*" | "/" ) number }
 number   = NUMBER | "-" number | variable | property | brought
@@ -117,13 +120,13 @@ game-check = ( WORD | ID | ( "all" | "any" ) VARIABLE
            | VARIABLE ( "is" | "are" ) ) { piece }
 
 own-step = "wait" [ "for" ] duration
-         | variable "=" ( value | list | empty-list | "whether" check
+         | variable "=" ( value | empty-list | "whether" check
            | "random" "number" "from" sum "to" sum )
          | "add" value "to" variable
          | "remove" value "from" variable
          | "remove" variable
          | "set" "item" value "of" variable "to" value
-         | ( "give" | "gives" ) "back" ( value | list )
+         | ( "give" | "gives" ) "back" value
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
@@ -209,6 +212,11 @@ every game, so that a script reads the same everywhere.
 | Letters of `{text}`, usually              | 1 to 60                   |
 | Answers to pick from                      | 2 to 6                    |
 | Letters in an answer                      | 30                        |
+| A window's `columns` and `rows`           | 1 to 200                  |
+| A window's `tile size`                    | 4 to 256                  |
+| A window's `width` and `height`           | 100 to 8000               |
+| A window's `x` and `y`                    | -8000 to 16000            |
+| Letters in a window's `title`             | 60                        |
 
 <!-- /table -->
 

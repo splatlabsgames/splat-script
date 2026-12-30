@@ -22,6 +22,7 @@ import type {
   FunctionArg,
   ScriptLexProblem,
   ScriptRawToken,
+  ScriptWrittenPart,
   ScriptSymbolToken,
   ScriptToken,
   StrictScriptLexProblem,
@@ -794,6 +795,11 @@ export type ScriptLongQuote = {
    */
   written?: string[];
   closed?: boolean;
+  /**
+   * A list written in square brackets or a record written in two braces,
+   * and no words: it is kept over its lines the same way.
+   */
+  value?: ScriptWritten;
 };
 
 const NO_LONG_QUOTES: readonly ScriptLongQuote[] = [];
@@ -805,6 +811,16 @@ const NO_LONG_QUOTES: readonly ScriptLongQuote[] = [];
  * words is never read as code.
  */
 export function scriptLongQuotes(
+  lines: readonly string[],
+): readonly (readonly ScriptLongQuote[])[] {
+  const quotes = longQuotesOf(lines);
+  return lines.some((line) => line.includes("[") || line.includes("{{"))
+    ? withWritten(lines, quotes)
+    : quotes;
+}
+
+/** The words between `"""` marks alone (scriptLongQuotes). */
+function longQuotesOf(
   lines: readonly string[],
 ): readonly (readonly ScriptLongQuote[])[] {
   if (!lines.some((line) => /["“”„]{3}/.test(line)))
@@ -871,6 +887,288 @@ export function scriptLongQuotes(
 }
 
 /**
+ * Stands where a written list or record opens, on a line with it hidden: the
+ * lexers read it as one value there (scriptMaskedLines).
+ */
+export const SCRIPT_WRITTEN_MARK = "\uE013";
+
+/**
+ * A list written in square brackets or a record written in two braces, as
+ * it stands in a script: where it is, and where each of its values is.
+ */
+export type ScriptWritten = {
+  kind: "list" | "record";
+  /** Its opening bracket: the line (from 0) and the place on it. */
+  at: number;
+  start: number;
+  /** Just past its closing bracket, or where the script ends without one. */
+  endAt: number;
+  end: number;
+  closed: boolean;
+  /** Stuck to what is before it, as in "@list[2]". */
+  stuck: boolean;
+  parts: ScriptWrittenSpan[];
+  /** The lines it was read from, and the words over several lines on them. */
+  lines: readonly string[];
+  quotes: readonly (readonly ScriptLongQuote[])[];
+};
+
+/** One value of a written list, or one name and value of a written record. */
+export type ScriptWrittenSpan = {
+  /** A record's name for it. Undefined when none can be read. */
+  name?: string;
+  /** Whether a colon follows the name. */
+  colon: boolean;
+  /** Where it starts and ends, name and all. */
+  at: number;
+  start: number;
+  endAt: number;
+  end: number;
+  /** Where its value is written: a piece for each line it is on. */
+  pieces: { at: number; start: number; end: number }[];
+  /** The lists and records written in its value. */
+  inside: ScriptWritten[];
+};
+
+/**
+ * What is in one pair of braces when it is a record written with a brace too
+ * few: a name, a colon, and a value that no thing's ID would have there.
+ */
+const ONE_BRACE_RECORD =
+  /^\s*(?:"[^"]*"|[a-z0-9_]+)\s*:\s*(?:["[@]|(?:yes|no|nothing|true|false)\b)/i;
+
+/** A name a written record can have with no quotes. */
+const WRITTEN_NAME = /^[a-z0-9_]+/i;
+
+/** Reads the list or record that opens at `start` on line `at`. */
+function readWritten(
+  lines: readonly string[],
+  quotes: readonly (readonly ScriptLongQuote[])[],
+  at: number,
+  start: number,
+): ScriptWritten {
+  const record = lines[at]!.startsWith("{{", start);
+  const value: ScriptWritten = {
+    kind: record ? "record" : "list",
+    at,
+    start,
+    endAt: at,
+    end: start + (record ? 2 : 1),
+    closed: false,
+    stuck: start > 0 && /[a-z0-9_)"]/i.test(lines[at]![start - 1]!),
+    parts: [],
+    lines,
+    quotes,
+  };
+  let li = at;
+  let ci = value.end;
+  let part: ScriptWrittenSpan | undefined;
+  /** Where the piece being read starts on this line, or -1. */
+  let piece = -1;
+  /** How many round brackets are open: a comma in them parts nothing. */
+  let depth = 0;
+  const closePiece = (end: number) => {
+    if (part && piece >= 0) part.pieces.push({ at: li, start: piece, end });
+    piece = -1;
+  };
+  const closePart = (end: number) => {
+    closePiece(end);
+    if (part) {
+      part.endAt = li;
+      part.end = end;
+      value.parts.push(part);
+    }
+    part = undefined;
+    depth = 0;
+  };
+  for (;;) {
+    const line = lines[li];
+    if (line === undefined) {
+      // Never closed: it takes the rest of the script.
+      li = lines.length - 1;
+      const last = lines[li] ?? "";
+      const comment = commentStart(last);
+      closePart(comment < 0 ? last.length : comment);
+      value.endAt = Math.max(li, at);
+      value.end = Math.max(
+        comment < 0 ? last.length : comment,
+        li === at ? value.end : 0,
+      );
+      return value;
+    }
+    if (ci >= line.length || line[ci] === "#") {
+      closePiece(Math.min(ci, line.length));
+      li += 1;
+      ci = 0;
+      continue;
+    }
+    const char = line[ci]!;
+    if (/\s/.test(char)) {
+      ci += 1;
+      continue;
+    }
+    if (depth === 0 && (record ? line.startsWith("}}", ci) : char === "]")) {
+      closePart(ci);
+      value.closed = true;
+      value.endAt = li;
+      value.end = ci + (record ? 2 : 1);
+      return value;
+    }
+    if (depth === 0 && char === ",") {
+      // Two commas in a row leave a value out: a part with nothing in it.
+      part ??= {
+        colon: !record,
+        at: li,
+        start: ci,
+        endAt: li,
+        end: ci,
+        pieces: [],
+        inside: [],
+      };
+      closePart(ci);
+      ci += 1;
+      continue;
+    }
+    if (!part) {
+      part = {
+        colon: !record,
+        at: li,
+        start: ci,
+        endAt: li,
+        end: ci,
+        pieces: [],
+        inside: [],
+      };
+      if (record) {
+        let after = -1;
+        if (char === '"') {
+          const close = closingQuote(line, ci);
+          if (close >= 0) {
+            part.name = unescapeWords(line.slice(ci + 1, close)).trim();
+            after = close + 1;
+          }
+        } else {
+          const word = WRITTEN_NAME.exec(line.slice(ci));
+          if (word) {
+            part.name = word[0];
+            after = ci + word[0].length;
+          }
+        }
+        if (after >= 0) {
+          const colon = after + /^[ \t]*/.exec(line.slice(after))![0].length;
+          if (line[colon] === ":") {
+            part.colon = true;
+            ci = colon + 1;
+            continue;
+          }
+          // No colon: what was read is no name, and all of it is the value.
+          part.name = undefined;
+        }
+      }
+    }
+    if (piece < 0) piece = ci;
+    if (char === '"') {
+      const close = closingQuote(line, ci);
+      ci = close < 0 ? line.length : close + 1;
+      continue;
+    }
+    if (char === "[" || line.startsWith("{{", ci)) {
+      const inner = readWritten(lines, quotes, li, ci);
+      part.inside.push(inner);
+      if (inner.endAt !== li) {
+        closePiece(line.length);
+        li = inner.endAt;
+      }
+      ci = inner.end;
+      if (!inner.closed) {
+        closePart(ci);
+        value.endAt = li;
+        value.end = ci;
+        return value;
+      }
+      continue;
+    }
+    if (char === "{") {
+      // A thing's ID: its closing brace is no end of a record.
+      const close = line.indexOf("}", ci + 1);
+      ci = close < 0 ? ci + 1 : close + 1;
+      continue;
+    }
+    if (char === "(") depth += 1;
+    else if (char === ")") depth = Math.max(0, depth - 1);
+    ci += 1;
+  }
+}
+
+/**
+ * The words over several lines of a script with its written lists and
+ * records among them: each is on its lines as such words are, so whatever
+ * takes a script apart line by line keeps its lines together. One has its
+ * `value`.
+ */
+function withWritten(
+  lines: readonly string[],
+  quotes: readonly (readonly ScriptLongQuote[])[],
+): readonly (readonly ScriptLongQuote[])[] {
+  const hidden = scriptMaskedLines(
+    lines.map((line) => line.replace(/[“”„]/g, '"')),
+    quotes,
+  );
+  const found: ScriptWritten[] = [];
+  let li = 0;
+  let ci = 0;
+  while (li < hidden.length) {
+    const line = hidden[li]!;
+    const char = line[ci];
+    if (char === undefined || char === "#") {
+      li += 1;
+      ci = 0;
+    } else if (char === '"') {
+      const close = closingQuote(line, ci);
+      if (close < 0) {
+        li += 1;
+        ci = 0;
+      } else ci = close + 1;
+    } else if (char === "[" || line.startsWith("{{", ci)) {
+      const value = readWritten(hidden, quotes, li, ci);
+      found.push(value);
+      li = value.endAt;
+      ci = value.end;
+      if (!value.closed) break;
+    } else if (char === "{") {
+      const close = line.indexOf("}", ci + 1);
+      ci = close < 0 ? ci + 1 : close + 1;
+    } else ci += 1;
+  }
+  if (!found.length) return quotes;
+  const all = quotes.map((each) => [...each]);
+  for (const value of found) {
+    for (let at = value.at; at <= value.endAt; at += 1) {
+      const line = hidden[at]!;
+      const comment = commentStart(line);
+      const start = at === value.at ? value.start : 0;
+      const end =
+        at === value.endAt
+          ? value.end
+          : Math.max(start + 1, comment < 0 ? line.length : comment);
+      // Words over several lines in it are its own: they aren't the line's.
+      all[at] = all[at]!.filter(
+        (quote) => quote.end <= start || quote.start >= end,
+      );
+      all[at]!.push({
+        start,
+        end,
+        opens: at === value.at,
+        closes: at === value.endAt && value.closed,
+        ...(at === value.at ? { closed: value.closed, value } : {}),
+      });
+      all[at]!.sort((a, b) => a.start - b.start);
+    }
+  }
+  return all;
+}
+
+/**
  * A script's lines with its words over several lines hidden, each line as
  * long as it was: where such words open they look like plain words in
  * quotes with nothing in them, and the lines they go on over are spaces up
@@ -885,11 +1183,15 @@ export function scriptMaskedLines(
     if (!parts.length) return line;
     let masked = "";
     let from = 0;
-    for (const { start, end, opens } of parts) {
+    for (const { start, end, opens, value } of parts) {
       const length = end - start;
       masked +=
         line.slice(from, start) +
-        (opens ? `"${" ".repeat(length - 2)}"` : " ".repeat(length));
+        (value
+          ? SCRIPT_WRITTEN_MARK + " ".repeat(length - 1)
+          : opens
+            ? `"${" ".repeat(length - 2)}"`
+            : " ".repeat(length));
       from = end;
     }
     return masked + line.slice(from);
@@ -898,7 +1200,7 @@ export function scriptMaskedLines(
 
 /** A script with its words over several lines hidden (scriptMaskedLines). */
 export function scriptMaskedSource(source: string): string {
-  return /["“”„]{3}/.test(source)
+  return /["“”„]{3}|\[|\{\{/.test(source)
     ? scriptMaskedLines(source.split("\n")).join("\n")
     : source;
 }
@@ -1036,27 +1338,28 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
     if (long.at(-1)?.opens && !long.at(-1)!.closes) longSettings = settingsLine;
     const lineTokens: ScriptRawToken[] = [];
     lexLine(splat, code, line, lineTokens, problems, placeIds, settingsLine);
-    // The words over several lines on it, which were read as empty quotes.
-    for (const token of lineTokens) {
-      if (token.type !== "text") continue;
-      const words = long.find(
-        ({ opens, start }) => opens && start === token.start,
-      );
-      if (!words) continue;
-      const { value, spaces } = longQuoteWords(words.written!);
-      token.value = value;
-      token.long = true;
-      if (spaces) token.spaces = spaces;
-      else delete token.spaces;
-    }
+    // The words over several lines on it, which were read as empty quotes,
+    // and the written lists and records, which were read as a mark.
+    fillHidden(splat, lineTokens, long, problems, placeIds);
     if (neverClosed) {
       const end = raw.trimEnd().length;
       problems.push({
         line,
         start: neverClosed.start,
         end,
-        ...said(splat, "lex.open-long-quote"),
-        suggestion: `${raw.trim()}"""`,
+        ...(neverClosed.value
+          ? {
+              ...said(splat, "lex.open-written", {
+                close: neverClosed.value.kind === "list" ? "]" : "}}",
+              }),
+              suggestion: `${raw.trim()}${
+                neverClosed.value.kind === "list" ? "]" : " }}"
+              }`,
+            }
+          : {
+              ...said(splat, "lex.open-long-quote"),
+              suggestion: `${raw.trim()}"""`,
+            }),
       });
       lineTokens.push({ type: "broken", line, start: neverClosed.start, end });
     }
@@ -1087,6 +1390,132 @@ export function lexScript(splat: SplatScript, source: string): ScriptLexed {
     problems,
     lines: lines.slice(0, linesRead),
     placeIds,
+  };
+}
+
+/**
+ * A line's tokens with what was hidden on it put back: words over several
+ * lines get what they say, and each mark of a written list or record
+ * becomes its token.
+ */
+function fillHidden(
+  splat: SplatScript,
+  tokens: ScriptRawToken[],
+  hidden: readonly ScriptLongQuote[],
+  problems: ScriptLexProblem[],
+  placeIds: ScriptToken[],
+) {
+  tokens.forEach((token, at) => {
+    if (token.type !== "text") return;
+    const words = hidden.find(
+      ({ opens, start }) => opens && start === token.start,
+    );
+    if (!words) return;
+    if (words.value) {
+      if (words.closed !== false)
+        tokens[at] = writtenToken(splat, words.value, problems, placeIds);
+      return;
+    }
+    const { value, spaces } = longQuoteWords(words.written!);
+    token.value = value;
+    token.long = true;
+    if (spaces) token.spaces = spaces;
+    else delete token.spaces;
+  });
+}
+
+/** A piece of a written value's line, with the values written in it hidden. */
+function writtenCode(
+  value: ScriptWritten,
+  inside: readonly ScriptWritten[],
+  piece: { at: number; start: number; end: number },
+): string {
+  let code =
+    " ".repeat(piece.start) +
+    value.lines[piece.at]!.slice(piece.start, piece.end);
+  for (const inner of inside) {
+    if (inner.at !== piece.at) continue;
+    const end = inner.endAt === inner.at ? inner.end : piece.end;
+    code =
+      code.slice(0, inner.start) +
+      SCRIPT_WRITTEN_MARK +
+      " ".repeat(Math.max(0, end - inner.start - 1)) +
+      code.slice(end);
+  }
+  return code;
+}
+
+/** What is hidden on a piece of a written value's line: words and values. */
+function writtenHidden(
+  value: ScriptWritten,
+  inside: readonly ScriptWritten[],
+  at: number,
+): ScriptLongQuote[] {
+  return [
+    ...(value.quotes[at] ?? []),
+    ...inside
+      .filter((inner) => inner.at === at)
+      .map((inner) => ({
+        start: inner.start,
+        end: inner.end,
+        opens: true,
+        closes: inner.closed,
+        closed: inner.closed,
+        value: inner,
+      })),
+  ];
+}
+
+/** The token of a written list or record, with each value's tokens. */
+function writtenToken(
+  splat: SplatScript,
+  value: ScriptWritten,
+  problems: ScriptLexProblem[],
+  placeIds: ScriptToken[],
+): ScriptToken {
+  const parts = value.parts.map((part): ScriptWrittenPart => {
+    const raw: ScriptRawToken[] = [];
+    for (const piece of part.pieces) {
+      const lineTokens: ScriptRawToken[] = [];
+      lexLine(
+        splat,
+        writtenCode(value, part.inside, piece),
+        piece.at + 1,
+        lineTokens,
+        problems,
+        placeIds,
+      );
+      fillHidden(
+        splat,
+        lineTokens,
+        writtenHidden(value, part.inside, piece.at),
+        problems,
+        placeIds,
+      );
+      joinTokens(splat, lineTokens, placeIds);
+      raw.push(...lineTokens);
+    }
+    return {
+      ...(part.name === undefined ? {} : { name: part.name }),
+      ...(value.kind === "record" && !part.colon ? { unnamed: true } : {}),
+      tokens: raw.length
+        ? foldScriptMath(raw, problems, SHARED_VARIABLE, 0, (code, data) =>
+            splat.message(code, data),
+          )
+        : [],
+      line: part.at + 1,
+      start: part.start,
+      end: part.endAt === part.at ? part.end : value.lines[part.at]!.length,
+    };
+  });
+  return {
+    type: "written",
+    kind: value.kind,
+    parts,
+    ...(value.stuck ? { stuck: true } : {}),
+    line: value.at + 1,
+    start: value.start,
+    end: value.endAt === value.at ? value.end : value.lines[value.at]!.length,
   };
 }
 
@@ -1228,11 +1657,15 @@ function strictProblem(
         ? "I can't find the end of these words. Put a \" after them."
         : code === "strict.open-long-quote"
           ? 'I can\'t find the end of these words. Put """ after them.'
-          : code === "strict.bare-at"
-            ? "A variable needs a name after @."
-            : code === "strict.path-needs-name"
-              ? "A dot after a variable needs a name after it, like @baker.hello or @people.@who."
-              : `Unexpected character "${value}".`;
+          : code === "strict.open-written"
+            ? `I can't find the end of this. Put ${value} after it.`
+            : code === "strict.written-one-line"
+              ? `This goes over more than one line. In a line with steps under it, put ${value} on the same line, or keep it in a variable first.`
+              : code === "strict.bare-at"
+                ? "A variable needs a name after @."
+                : code === "strict.path-needs-name"
+                  ? "A dot after a variable needs a name after it, like @baker.hello or @people.@who."
+                  : `Unexpected character "${value}".`;
   return { line, start, end, code, message };
 }
 
@@ -1269,22 +1702,45 @@ export function lexStrictScript(source: string): StrictScriptLexed {
     const from = tokens.length;
     strictLexLine(code, line, tokens, problems);
     // The words over several lines on it, which were read as empty quotes.
+    // A written list or record was read as a mark: what is in it is held to
+    // the same grammar.
     for (const token of tokens.slice(from)) {
       if (token.type !== "text") continue;
       const words = long.find(
         ({ opens, start }) => opens && start === token.start,
       );
-      if (words) token.value = longQuoteWords(words.written!).value;
+      if (words?.value) {
+        strictLexWritten(words.value, problems);
+        // A line with steps under it stays one line.
+        if (
+          words.value.closed &&
+          words.value.endAt > words.value.at &&
+          /^\s*(if|else|repeat|when|whenever|every|after|learn)\b/i.test(raw)
+        )
+          problems.push(
+            strictProblem(
+              "strict.written-one-line",
+              line,
+              words.value.start,
+              raw.trimEnd().length,
+              words.value.kind === "list" ? "]" : "}}",
+            ),
+          );
+      } else if (words) token.value = longQuoteWords(words.written!).value;
     }
     if (neverClosed) {
       const end = raw.trimEnd().length;
       problems.push(
         strictProblem(
-          "strict.open-long-quote",
+          neverClosed.value ? "strict.open-written" : "strict.open-long-quote",
           line,
           neverClosed.start,
           end,
-          LONG_QUOTE,
+          neverClosed.value
+            ? neverClosed.value.kind === "list"
+              ? "]"
+              : "}}"
+            : LONG_QUOTE,
         ),
       );
       tokens.push({ type: "broken", line, start: neverClosed.start, end });
@@ -1302,6 +1758,38 @@ export function lexStrictScript(source: string): StrictScriptLexed {
   return { tokens, problems, lines };
 }
 
+/** What stands where a written list or record is hidden: empty words. */
+function writtenMarkToken(line: number, start: number) {
+  return { type: "text" as const, value: "", line, start, end: start + 1 };
+}
+
+/** Holds what is written in a list or record to the strict grammar. */
+function strictLexWritten(
+  value: ScriptWritten,
+  problems: StrictScriptLexProblem[],
+) {
+  for (const part of value.parts) {
+    for (const piece of part.pieces) {
+      const code = writtenCode(value, part.inside, piece);
+      const found: StrictScriptLexProblem[] = [];
+      strictLexLine(code, piece.at + 1, [], found);
+      // A colon with no name before it: the reader says a name is missing.
+      problems.push(
+        ...found.filter(
+          (each) =>
+            !(
+              value.kind === "record" &&
+              each.code === "strict.unexpected-character" &&
+              code[each.start] === ":"
+            ),
+        ),
+      );
+    }
+    for (const inner of part.inside)
+      if (inner.closed) strictLexWritten(inner, problems);
+  }
+}
+
 function strictLexLine(
   text: string,
   line: number,
@@ -1312,6 +1800,11 @@ function strictLexLine(
   while (index < text.length) {
     const char = text[index]!;
     if (/\s/.test(char)) {
+      index += 1;
+      continue;
+    }
+    if (char === SCRIPT_WRITTEN_MARK) {
+      tokens.push(writtenMarkToken(line, index));
       index += 1;
       continue;
     }
@@ -1551,6 +2044,12 @@ function lexLine(
   };
   while (index < text.length) {
     const char = text[index];
+    if (char === SCRIPT_WRITTEN_MARK) {
+      // A written list or record, hidden: its token takes this one's place.
+      tokens.push(writtenMarkToken(line, index));
+      index += 1;
+      continue;
+    }
     if (char === '"') {
       const close = closingQuote(text, index);
       if (close < 0) {
@@ -1715,6 +2214,24 @@ function lexLine(
       const close = text.indexOf("}", index + 1);
       const name =
         close < 0 ? "" : cleanScriptThing(text.slice(index + 1, close));
+      // "{ name: "Alice" }": a record with one brace, which no thing is
+      // called. An ID with a colon and a plain word or a number after it
+      // stays an ID.
+      if (close >= 0 && ONE_BRACE_RECORD.test(text.slice(index + 1, close))) {
+        problems.push({
+          line,
+          start: index,
+          end: close + 1,
+          ...said(splat, "record.two-braces"),
+          suggestion: (
+            text.slice(0, index) +
+            `{{ ${text.slice(index + 1, close).trim()} }}` +
+            text.slice(close + 1)
+          ).trim(),
+        });
+        tokens.push({ type: "broken", line, start: index, end: close + 1 });
+        return;
+      }
       if (name) {
         // "{boss, left head}", the old way to name a part: still read, so
         // the rest of the line is, but words are how it's written.

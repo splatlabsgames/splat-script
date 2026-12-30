@@ -12,6 +12,7 @@ import type { ScriptSources } from "../imports";
 import type { ScriptWho } from "../lexer";
 import type { ScriptValueArg } from "../phrases";
 import type { ScriptLog, ScriptTests } from "./log";
+import type { ScriptWindow } from "./window";
 import type { ScriptOwnerMarks, ScriptProgram } from "./program";
 import type {
   ScriptArgsOf,
@@ -322,6 +323,12 @@ export type ScriptPlayerOptions<Game extends ScriptGame = ScriptGame> = {
    * Script has the "exit" feature on.
    */
   exit?(ending: ScriptEnding, world: ScriptWorld<Game>): void;
+  /**
+   * The game's window, for the scripts that read and change it. Needed when
+   * the game's Splat Script has the "window" feature on and its vocabulary
+   * says whose script the window's is (Vocabulary.window).
+   */
+  window?: ScriptWindow<Game>;
   /** How a script's owner is told apart in its programs' keys. */
   ownerMarks?: ScriptOwnerMarks;
   /**

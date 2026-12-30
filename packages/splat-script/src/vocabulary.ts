@@ -22,6 +22,7 @@ import {
 } from "./problems";
 import type { RetiredWords } from "./retired";
 import type { ScriptType } from "./types";
+import type { ScriptWindowDef } from "./window";
 import {
   SCRIPT_CORE_ARG_LIMITS,
   type ArgKindDef,
@@ -403,6 +404,12 @@ export type Vocabulary = {
     notFor?: readonly OwnerTest[];
     noTip?: readonly OwnerTest[];
   };
+  /**
+   * The game has a window, and this says whose script is the window's.
+   * With the "window" feature on, the language adds the window's words for
+   * it (see window.ts). Absent: the game has no window, whatever is on.
+   */
+  window?: ScriptWindowDef;
   /** Words the colors need to be told of (see ColorsDef). */
   colors?: ColorsDef;
   /**
@@ -706,6 +713,12 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
     ...(vocabulary.familyRules?.noTip ?? []),
   ])
     owners("An owner test", test.traits);
+  if (vocabulary.window) {
+    owners("The window", vocabulary.window.owner);
+    owners(`The window, in "others",`, vocabulary.window.others);
+    if (!Object.keys(vocabulary.window.owner).length)
+      say("The window needs an owner: the one script that is the window's.");
+  }
   for (const word of vocabulary.checkThingWords ?? [])
     words(
       "A check's thing word",

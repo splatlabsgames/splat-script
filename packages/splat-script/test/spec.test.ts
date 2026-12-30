@@ -14,7 +14,7 @@ import {
   SPEC_OWNERS,
   type SpecOwner,
 } from "./fixtures/spec-game";
-import { specPages, specScripts } from "./support/spec";
+import { specOwnerOf, specPages, specScripts } from "./support/spec";
 import {
   specGrammar,
   specSeverities,
@@ -58,8 +58,8 @@ for (const { at, owner, scripts: cast, libraries, problems } of scripts)
   test(`${at} reads as the page says`, () => {
     assert.ok(Object.hasOwn(SPEC_OWNERS, owner), `${owner} owns scripts`);
     assert.deepEqual(
-      cast.flatMap(({ source }) =>
-        notes(source, owner as SpecOwner, libraries),
+      cast.flatMap(({ who, source }) =>
+        notes(source, specOwnerOf(who, owner) as SpecOwner, libraries),
       ),
       problems,
     );

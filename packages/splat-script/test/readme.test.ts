@@ -47,6 +47,8 @@ test("the README's code does what the README says", async () => {
       "yardLog",
       "left",
       "lost",
+      "opening",
+      "screenLog",
     ],
   )) as {
     read: ParsedScript;
@@ -64,6 +66,8 @@ test("the README's code does what the README says", async () => {
     yardLog: string[];
     left: unknown;
     lost: string;
+    opening: unknown;
+    screenLog: string[];
   };
 
   assert.deepEqual(
@@ -128,6 +132,12 @@ test("the README's code does what the README says", async () => {
     "4.5s Rosie roll -3",
   ]);
   assert.equal(made.again.tick, 200);
+  assert.deepEqual(made.opening, {
+    columns: 16,
+    rows: 12,
+    title: "Warehouse",
+  });
+  assert.deepEqual(made.screenLog, ["my width is 640"]);
   assert.deepEqual(made.yardLog, [
     "Back gate is shut, so I go by the other one",
   ]);

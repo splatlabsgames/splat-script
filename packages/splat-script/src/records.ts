@@ -52,6 +52,11 @@ export function scriptInside(value: ScriptValue, key: ScriptKey): ScriptValue {
   return NOTHING;
 }
 
+/** How deep lists and records are inside each other in a value. */
+export function scriptDepth(value: ScriptValue): number {
+  return depthOf(value);
+}
+
 /** How many records and lists are inside each other, this one too. */
 function depthOf(value: ScriptValue): number {
   const inside = isScriptRecord(value)
@@ -75,12 +80,12 @@ export function scriptListClash(
   added: readonly ScriptListItem[],
   was: readonly ScriptListItem[] = others,
 ): { holds: string; is: string } | undefined {
-  const first = others[0] ?? added[0];
+  // Nothing fits a list of any kind.
+  const all = [...others, ...added].filter((item) => item !== null);
+  const first = all[0];
   if (first === undefined || isMixed(was)) return undefined;
   const holds = scriptValueType(first);
-  const wrong = [...others, ...added].find(
-    (item) => scriptValueType(item) !== holds,
-  );
+  const wrong = all.find((item) => scriptValueType(item) !== holds);
   return wrong === undefined
     ? undefined
     : { holds: KINDS[holds][1], is: KINDS[scriptValueType(wrong)][0] };
@@ -97,18 +102,23 @@ export function scriptListTakes(
 ): boolean {
   const kind = scriptValueType(value);
   if (isScriptList(value) && value.some(isScriptPointer)) return false;
+  // Yes and no go in as words do. Nothing and a list are only put where
+  // there is one already, or many kinds, as it always was: a written list
+  // is how a new one gets them.
   return (
-    (kind !== "yes_no" && kind !== "nothing" && kind !== "list") ||
+    (kind !== "nothing" && kind !== "list") ||
     isMixed(list) ||
     list.some((one) => scriptValueType(one) === kind)
   );
 }
 
+/** More than one kind of value, not counting nothing, which fits any. */
 function isMixed(list: readonly ScriptListItem[]): boolean {
-  const first = list[0];
+  const some = list.filter((one) => one !== null);
+  const first = some[0];
   return (
     first !== undefined &&
-    list.some((one) => scriptValueType(one) !== scriptValueType(first))
+    some.some((one) => scriptValueType(one) !== scriptValueType(first))
   );
 }
 

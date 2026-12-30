@@ -6,7 +6,7 @@ Wherever a value goes, these can stand:
 
 ```ebnf
 value    = result { "then" filter }
-result   = sum | TEXT | "yes" | "no" | "nothing" | ID | call
+result   = sum | TEXT | "yes" | "no" | "nothing" | ID | call | list | record
 sum      = product { ( "+" | "-" ) product }
 product  = number { ( "*" | "/" ) number }
 number   = NUMBER | "-" number | variable | property | brought
@@ -14,7 +14,9 @@ number   = NUMBER | "-" number | variable | property | brought
 brought  = "trigger" ( VARIABLE | NUMBER "value" | WORD { WORD } )
 ```
 
-`brought` is what a [trigger](07-triggers.md) brought with it.
+`brought` is what a [trigger](07-triggers.md) brought with it. A `list` is
+[written in square brackets](03-values.md#lists), and a `record`
+[in two curly brackets](03-values.md#writing-a-record).
 
 Not every line takes every value. One that needs a time or a number of steps takes
 only a number, a variable or a sum. [Where functions go](#where-functions-go) says

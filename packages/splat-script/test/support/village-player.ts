@@ -6,8 +6,11 @@
 import {
   createSplatScript,
   SCRIPT_FEATURES,
+  SCRIPT_WINDOW_EVENTS,
   scriptIdKey,
+  scriptWindowOpening,
   type ScriptPointer,
+  type ScriptWindowSettings,
   type SplatScript,
 } from "../../src/index";
 import {
@@ -93,17 +96,75 @@ const VILLAGE: ScriptPlayerOptions<Village> = {
 
 export const villagePlayer = createScriptPlayer<Village>(village, VILLAGE);
 
-/** The same village with every feature on, whose scripts can import these. */
+/** How the village's window opens: 16 cells by 12, each 32 dots. */
+const OPENS: ScriptWindowSettings & { columns: number; rows: number } = {
+  columns: 16,
+  rows: 12,
+  title: "Village",
+  icon: "",
+  background: "black",
+  width: 512,
+  height: 384,
+  x: 100,
+  y: 50,
+  state: "normal",
+};
+
+/** What can happen to a window, as its rules are started. */
+type Happening = keyof typeof SCRIPT_WINDOW_EVENTS;
+
+/**
+ * The same village with every feature on, whose scripts can import these.
+ * Its window is only numbers and words: it opens as the game starts, the
+ * way the top of its script says, and what a script sets is what it then
+ * is. `window` is the script that is the window's, if the cast has one.
+ */
 function wholePlayer(
   libraries: ReadonlyMap<string, string>,
   given: ReadonlyMap<string, string>,
+  window: VillageScript | undefined,
 ) {
   const files = new Map(given);
   const whole: SplatScript = createSplatScript(SPEC_GAME, {
     features: SCRIPT_FEATURES,
   });
+  const now = {
+    ...OPENS,
+    ...(window &&
+      scriptWindowOpening(
+        whole.parse(window.source, { owner: SPEC_OWNERS.window }),
+      )),
+  };
+  /** What happened to the window since its script's last turn. */
+  const happened: Happening[] = [];
   return createScriptPlayer<Village>(whole, {
     ...VILLAGE,
+    starts(turn) {
+      VILLAGE.starts?.(turn);
+      if (turn.fresh && turn.world.id === window?.who)
+        turn.fire(SCRIPT_WINDOW_EVENTS.open);
+    },
+    events(turn) {
+      VILLAGE.events?.(turn);
+      if (turn.world.id !== window?.who) return;
+      for (const each of happened.splice(0))
+        turn.fire(SCRIPT_WINDOW_EVENTS[each]);
+    },
+    window: {
+      is: (id) =>
+        id !== undefined &&
+        (id === window?.who || scriptIdKey(id) === "window"),
+      read: (_turn, what) => now[what],
+      set(_turn, setting, value) {
+        if (now[setting] === value) return;
+        Object.assign(now, { [setting]: value });
+        if (setting === "width" || setting === "height")
+          happened.push("resize");
+        if (setting !== "state") return;
+        if (value === "minimized") happened.push("minimize");
+        if (value === "maximized") happened.push("maximize");
+      },
+    },
     exit() {
       // The stage stops by itself.
     },
@@ -145,7 +206,13 @@ export function playVillage(
   /** The files they can read, by name. */
   files: ReadonlyMap<string, string> = new Map(),
 ): { seconds: number; who: string; text: string }[] {
-  const player = libraries ? wholePlayer(libraries, files) : villagePlayer;
+  const player = libraries
+    ? wholePlayer(
+        libraries,
+        files,
+        scripts.find(({ owner }) => owner === "window"),
+      )
+    : villagePlayer;
   const lines: { seconds: number; who: string; text: string }[] = [];
   const stop = player.log.listen(({ who, text, seconds }) =>
     lines.push({ who: who.replace(/[{}]/g, ""), text, seconds }),

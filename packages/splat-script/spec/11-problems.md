@@ -194,6 +194,7 @@ the same name.
 | `lex.too-many-letters`  | error | A script can be up to ‹max› letters long. I stop reading here.                         |
 | `lex.open-quote`        | error | I can't find the end of these words. Put a " after them.                               |
 | `lex.open-long-quote`   | error | I can't find the end of these words. Put """ after them.                               |
+| `lex.open-written`      | error | I can't find the end of this. Put ‹close› after it.                                    |
 | `lex.reserved-variable` | error | ‹name› can't be a variable's name. Try another, like "@answer".                        |
 | `lex.long-variable`     | error | A variable's name can be up to ‹max› letters long. Pick a shorter one, like "@answer". |
 | `lex.bare-at`           | error | A "@" needs a name right after it, like "@answer": letters, numbers and \_.            |
@@ -203,25 +204,27 @@ the same name.
 
 ### Canonical syntax and block structure
 
-| Code                          | Kind  | What it says                                                                     |
-| ----------------------------- | ----- | -------------------------------------------------------------------------------- |
-| `strict.open-quote`           | error | Close these quoted words with a double quote.                                    |
-| `strict.open-long-quote`      | error | I can't find the end of these words. Put """ after them.                         |
-| `strict.bare-at`              | error | A variable needs a name after @.                                                 |
-| `strict.path-needs-name`      | error | A dot after a variable needs a name after it, like @baker.hello or @people.@who. |
-| `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.                     |
-| `strict.unexpected-character` | error | This character is not part of the language outside quoted text.                  |
-| `strict.block.end`            | error | Close each block with its own end.                                               |
-| `strict.end.label`            | error | Use one bare end for each block.                                                 |
-| `strict.end.stray`            | error | This end has no open block.                                                      |
-| `strict.else.stray`           | error | Else belongs inside an if block.                                                 |
-| `strict.header.then`          | error | An if header ends at its condition; remove then.                                 |
-| `strict.assignment.increment` | error | Write the new value explicitly, for example @count = @count + 1.                 |
-| `strict.assignment.start`     | error | Initial values use =, for example @count = 0.                                    |
-| `strict.assignment.is`        | error | Assignments use = instead of is.                                                 |
-| `strict.setting.compact`      | error | Put each setting on its own line, using =.                                       |
-| `strict.condition.operator`   | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                                 |
-| `strict.condition.assignment` | error | Use == to compare values; = assigns a value.                                     |
+| Code                          | Kind  | What it says                                                                                                                    |
+| ----------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `strict.open-quote`           | error | Close these quoted words with a double quote.                                                                                   |
+| `strict.open-long-quote`      | error | I can't find the end of these words. Put """ after them.                                                                        |
+| `strict.open-written`         | error | I can't find the end of this. Put ‹close› after it.                                                                             |
+| `strict.written-one-line`     | error | This goes over more than one line. In a line with steps under it, put ‹close› on the same line, or keep it in a variable first. |
+| `strict.bare-at`              | error | A variable needs a name after @.                                                                                                |
+| `strict.path-needs-name`      | error | A dot after a variable needs a name after it, like @baker.hello or @people.@who.                                                |
+| `strict.malformed-operator`   | error | Use one contiguous operator: =, ==, !=, \<, \<=, \>, or \>=.                                                                    |
+| `strict.unexpected-character` | error | This character is not part of the language outside quoted text.                                                                 |
+| `strict.block.end`            | error | Close each block with its own end.                                                                                              |
+| `strict.end.label`            | error | Use one bare end for each block.                                                                                                |
+| `strict.end.stray`            | error | This end has no open block.                                                                                                     |
+| `strict.else.stray`           | error | Else belongs inside an if block.                                                                                                |
+| `strict.header.then`          | error | An if header ends at its condition; remove then.                                                                                |
+| `strict.assignment.increment` | error | Write the new value explicitly, for example @count = @count + 1.                                                                |
+| `strict.assignment.start`     | error | Initial values use =, for example @count = 0.                                                                                   |
+| `strict.assignment.is`        | error | Assignments use = instead of is.                                                                                                |
+| `strict.setting.compact`      | error | Put each setting on its own line, using =.                                                                                      |
+| `strict.condition.operator`   | error | Compare values with ==, !=, \<, \<=, \>, or \>=.                                                                                |
+| `strict.condition.assignment` | error | Use == to compare values; = assigns a value.                                                                                    |
 
 ### Matching a line to a word
 
@@ -336,13 +339,23 @@ the same name.
 
 ### Lists
 
-| Code                 | Kind  | What it says                                                                                                        |
-| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
-| `list.unknown-kind`  | error | There's no list of ‹kind›. A list can be of ‹kinds›, like "a list of words".                                        |
-| `list.no-yes-no`     | error | A list holds words, numbers or things, not yes, no or nothing.                                                      |
-| `list.setup-written` | error | A list at the top of a script is words or numbers written out. To put @variables or things in it, set it in a rule. |
-| `list.one-kind`      | error | A list keeps one kind of value: all words, or all numbers.                                                          |
-| `list.mixed`         | error | A list keeps one kind of value: this one has ‹first› and ‹other›.                                                   |
+| Code                 | Kind  | What it says                                                                                                                                        |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list.place-dot`     | error | A place in a list is written with a dot, like @list.2, and not in square brackets.                                                                  |
+| `list.unknown-kind`  | error | There's no list of ‹kind›. A list can be of ‹kinds›, like "a list of words".                                                                        |
+| `list.setup-written` | error | A list or a record at the top of a script is written out: words, numbers, yes, no and nothing. To put @variables or things in it, set it in a rule. |
+| `list.one-kind`      | error | A list keeps one kind of value: all words, or all numbers.                                                                                          |
+| `list.mixed`         | error | A list keeps one kind of value: this one has ‹first› and ‹other›.                                                                                   |
+
+### Lists and records written out
+
+| Code                  | Kind  | What it says                                                                                                            |
+| --------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `written.needs-value` | error | A value is missing here. Take out the comma, or put a value in.                                                         |
+| `written.one-value`   | error | Each place here holds one value. A list in it goes in square brackets, like \["a", "b"\], and a function in round ones. |
+| `written.yes-no`      | error | "‹word›" is written "‹now›" here: yes, no and nothing are the words.                                                    |
+| `written.too-deep`    | error | That's too many lists and records inside each other. Use ‹max› at most.                                                 |
+| `written.not-here`    | error | A list or a record can't be written out here. Keep it in a variable first.                                              |
 
 ### Math
 
@@ -575,6 +588,17 @@ the same name.
 | `file.bad-name`           | error | "‹name›" can't be a file here. A name is for a file in the game's own folder, like "dialog.json" or "town/dialog.json". |
 | `file.needs-written-name` | error | At the top of a script a file's name is written out: the ‹what› of "example‹ending›". Use a variable for it in a rule.  |
 
+### The window
+
+| Code                    | Kind  | What it says                                                                                                        |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------- |
+| `window.no-color`       | error | "‹written›" isn't a color. Use a color's name, like "green", or its code, like "#FF0000".                           |
+| `window.no-state`       | error | "‹written›" isn't something a window can be. Use ‹states›.                                                          |
+| `window.icon-png`       | error | An icon is a PNG picture of the game's, with a name that ends in .png, like "icons/game.png".                       |
+| `window.no-perspective` | error | "‹written›" isn't a perspective. Use ‹perspectives›.                                                                |
+| `window.written-out`    | error | Write out what "‹said›" is, like this: ‹said› = ‹example›. It is read before the game starts.                       |
+| `window.at-top`         | error | "‹said›" goes at the top of the window's script, above its rules and functions. It is set once, for the whole game. |
+
 ### Using functions
 
 | Code                    | Kind    | What it says                                                                                                    |
@@ -769,47 +793,49 @@ the same name.
 
 ### Records
 
-| Code                | Kind  | What it says                                                       |
-| ------------------- | ----- | ------------------------------------------------------------------ |
-| `record.no-things`  | error | A record can't hold {‹id›}. Keep its name in quotes, like "‹id›".  |
-| `record.says-names` | error | A record has names, not keys. Write "the names in @‹name›".        |
-| `record.no-kind`    | error | A record can hold any kind of value, so write just "empty record". |
+| Code                | Kind  | What it says                                                                      |
+| ------------------- | ----- | --------------------------------------------------------------------------------- |
+| `record.two-braces` | error | A record is written in two braces: {{ and }}. One brace is a thing's ID.          |
+| `record.needs-name` | error | Each value in a record has a name and a colon in front of it, like name: "Alice". |
+| `record.name-twice` | error | This record has the name "‹name›" twice.                                          |
+| `record.no-things`  | error | A record can't hold {‹id›}. Keep its name in quotes, like "‹id›".                 |
+| `record.says-names` | error | A record has names, not keys. Write "the names in @‹name›".                       |
+| `record.no-kind`    | error | A record can hold any kind of value, so write just "empty record".                |
 
 ### Kinds of value
 
-| Code                          | Kind             | What it says                                                                                                                |
-| ----------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `type.starts-at`              | warning          | @‹name› starts at ‹declared› ‹place›, so it can't hold ‹type›. A @variable keeps one kind of value.                         |
-| `type.changes`                | warning          | @‹name› gets ‹type› here, and ‹other› ‹place›. A @variable keeps one kind of value.                                         |
-| `type.not-things`             | error            | @‹name› holds ‹type›, not things.                                                                                           |
-| `type.list-of-things`         | error            | @‹name› holds a list of things. ‹fix›                                                                                       |
-| `type.lists-not-compared`     | error            | Lists can't be under or over each other: only numbers can. To count a list, use "the number of @‹name›".                    |
-| `type.things-not-compared`    | error            | Things can't be under or over each other: only numbers can. Check them with == or !=.                                       |
-| `type.never-equal`            | error            | This checks whether ‹left› is ‹right›, which is never true.                                                                 |
-| `type.in-not-list`            | error or warning | @‹name› holds ‹type›, not a list. "is in" checks whether a list has a value.                                                |
-| `type.in-words`               | error            | @‹name› holds words, not a list, and "is in" never looks inside words. To look inside them, write "contains @‹name›, …".    |
-| `type.check-not-yes-no`       | error            | "‹name›" gives back ‹type›, not yes or no, so this check is never true. Compare what it gives back, with == or \>.          |
-| `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                              |
-| `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                       |
-| `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                             |
-| `type.no-names`               | warning          | @‹name› holds ‹type›, and only a record has names.                                                                          |
-| `type.no-values`              | warning          | @‹name› holds ‹type›, not a record or a list.                                                                               |
-| `type.holds-not-list`         | error or warning | @‹name› holds ‹type›, not a list.                                                                                           |
-| `type.is-not-list`            | error or warning | This is ‹type›, not a list.                                                                                                 |
-| `type.holds-not-list-letters` | error or warning | @‹name› holds ‹type›, not a list. To count its letters, write "the number of letters in @‹name›".                           |
-| `type.is-not-list-letters`    | error or warning | This is ‹type›, not a list. To count its letters, write "the number of letters in @words".                                  |
-| `type.item-place`             | error or warning | An item's place in the list is a number, like "item 2 of @‹name›".                                                          |
-| `type.repeat-not-list`        | warning          | @‹name› holds ‹type›, not a list, so this goes round once.                                                                  |
-| `type.answers-one`            | error            | @‹name› holds ‹type›, which is one answer, and asking needs at least 2. Give a list, like "@‹name› = "yes", "no", "maybe"". |
-| `type.answers-things`         | error            | @‹name› holds ‹type›. Answers are words or numbers, like "@‹name› = "yes", "no", "maybe"".                                  |
-| `type.list-no-yes-no`         | error            | A list holds words, numbers or things, not yes or no.                                                                       |
-| `type.list-place-one`         | error            | One place in a list holds one value, not a list.                                                                            |
-| `type.add-not-list`           | error            | @‹name› holds ‹type›, not a list. Make it a list first, like "@‹name› = "a", "b"".                                          |
-| `type.never-in-list`          | warning          | @‹name› holds ‹type›, so ‹given› is never in it.                                                                            |
-| `type.not-a-thing`            | error            | @‹name› holds ‹type›, not a thing.                                                                                          |
-| `type.wrong-kind`             | error            | @‹name› holds ‹kind›, and only ‹what›.                                                                                      |
-| `type.family-differs-named`   | warning          | @‹name› is ‹type› in the ‹family› family, so this one should be too: the family's lines use it.                             |
-| `type.family-differs`         | warning          | @‹name› is ‹type› in the family, so this one should be too: the family's lines use it.                                      |
+| Code                          | Kind             | What it says                                                                                                                    |
+| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `type.starts-at`              | warning          | @‹name› starts at ‹declared› ‹place›, so it can't hold ‹type›. A @variable keeps one kind of value.                             |
+| `type.changes`                | warning          | @‹name› gets ‹type› here, and ‹other› ‹place›. A @variable keeps one kind of value.                                             |
+| `type.not-things`             | error            | @‹name› holds ‹type›, not things.                                                                                               |
+| `type.list-of-things`         | error            | @‹name› holds a list of things. ‹fix›                                                                                           |
+| `type.lists-not-compared`     | error            | Lists can't be under or over each other: only numbers can. To count a list, use "the number of @‹name›".                        |
+| `type.things-not-compared`    | error            | Things can't be under or over each other: only numbers can. Check them with == or !=.                                           |
+| `type.never-equal`            | error            | This checks whether ‹left› is ‹right›, which is never true.                                                                     |
+| `type.in-not-list`            | error or warning | @‹name› holds ‹type›, not a list. "is in" checks whether a list has a value.                                                    |
+| `type.in-words`               | error            | @‹name› holds words, not a list, and "is in" never looks inside words. To look inside them, write "contains @‹name›, …".        |
+| `type.check-not-yes-no`       | error            | "‹name›" gives back ‹type›, not yes or no, so this check is never true. Compare what it gives back, with == or \>.              |
+| `type.math-on-thing`          | error            | @‹name› holds ‹type›, and math is for numbers.                                                                                  |
+| `type.builtin-holds`          | error or warning | @‹name› holds ‹type›, and "‹builtin›" is for ‹wants›.                                                                           |
+| `type.builtin-is`             | error or warning | This is ‹type›, and "‹builtin›" is for ‹wants›.                                                                                 |
+| `type.no-names`               | warning          | @‹name› holds ‹type›, and only a record has names.                                                                              |
+| `type.no-values`              | warning          | @‹name› holds ‹type›, not a record or a list.                                                                                   |
+| `type.holds-not-list`         | error or warning | @‹name› holds ‹type›, not a list.                                                                                               |
+| `type.is-not-list`            | error or warning | This is ‹type›, not a list.                                                                                                     |
+| `type.holds-not-list-letters` | error or warning | @‹name› holds ‹type›, not a list. To count its letters, write "the number of letters in @‹name›".                               |
+| `type.is-not-list-letters`    | error or warning | This is ‹type›, not a list. To count its letters, write "the number of letters in @words".                                      |
+| `type.item-place`             | error or warning | An item's place in the list is a number, like "item 2 of @‹name›".                                                              |
+| `type.repeat-not-list`        | warning          | @‹name› holds ‹type›, not a list, so this goes round once.                                                                      |
+| `type.answers-one`            | error            | @‹name› holds ‹type›, which is one answer, and asking needs at least 2. Give a list, like "@‹name› = \["yes", "no", "maybe"\]". |
+| `type.answers-things`         | error            | @‹name› holds ‹type›. Answers are words or numbers, like "@‹name› = \["yes", "no", "maybe"\]".                                  |
+| `type.list-place-one`         | error            | One place in a list holds one value, not a list.                                                                                |
+| `type.add-not-list`           | error            | @‹name› holds ‹type›, not a list. Make it a list first, like "@‹name› = \["a", "b"\]".                                          |
+| `type.never-in-list`          | warning          | @‹name› holds ‹type›, so ‹given› is never in it.                                                                                |
+| `type.not-a-thing`            | error            | @‹name› holds ‹type›, not a thing.                                                                                              |
+| `type.wrong-kind`             | error            | @‹name› holds ‹kind›, and only ‹what›.                                                                                          |
+| `type.family-differs-named`   | warning          | @‹name› is ‹type› in the ‹family› family, so this one should be too: the family's lines use it.                                 |
+| `type.family-differs`         | warning          | @‹name› is ‹type› in the family, so this one should be too: the family's lines use it.                                          |
 
 ### Old wordings
 

@@ -210,9 +210,12 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
       problems.push({ ...issue, severity: "error" });
   }
   // Words that are never closed take the rest of the script with them, so
-  // an "end" after them wasn't read: only the words are reported.
+  // an "end" after them wasn't read: only the words are reported. A list or
+  // a record that is never closed is the same.
   const open = lexed.problems.some(
-    (issue) => issue.code === "strict.open-long-quote",
+    (issue) =>
+      issue.code === "strict.open-long-quote" ||
+      issue.code === "strict.open-written",
   );
   if (!open) for (const block of blocks) missing(block);
   return problems;

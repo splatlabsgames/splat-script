@@ -36,13 +36,13 @@ in [chapter 2](02-shape.md#rules) and [chapter 9](09-running.md#what-starts-a-ru
 
 ```ebnf
 own-step = "wait" [ "for" ] duration
-         | variable "=" ( value | list | empty-list | "whether" check
+         | variable "=" ( value | empty-list | "whether" check
            | "random" "number" "from" sum "to" sum )
          | "add" value "to" variable
          | "remove" value "from" variable
          | "remove" variable
          | "set" "item" value "of" variable "to" value
-         | ( "give" | "gives" ) "back" ( value | list )
+         | ( "give" | "gives" ) "back" value
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "test" [ TEXT ] "if" check
@@ -106,17 +106,21 @@ It logs:
 
 ## Lists
 
-- `add "May" to @months` puts a value at the end. A list adds each of its values.
-  A variable that holds nothing, yes or no is first made an empty list, and one
-  that holds any other value a list of that one.
+- `@months = ["Jan", "Feb"]` makes a [list](03-values.md#lists), and `@months = []`
+  one with nothing in it.
+- `add "May" to @months` puts a value at the end. A list adds each of its values:
+  `add ["May", "Jun"] to @months` adds two. Only a list of lists takes a list as
+  one value. A variable that holds nothing, yes or no is first made an empty list,
+  and one that holds any other value a list of that one.
 - `remove "May" from @months` takes out the first value that is the same.
 - `@months.2 = "Feb"` changes the value at a place, and `remove @months.2` takes it
   out. The place is rounded to a whole number. `set item 2 of @months to "Feb"` is
   another way to write the first.
 
 A step that can't be done changes nothing: a place the list doesn't have, a value
-that isn't in it, one of another kind than those it holds, `nothing`, `yes` or
-`no`, or one more than a list can hold.
+that isn't in it, one of another kind than those it holds, `nothing`, or one more
+than a list can hold. A list of yes and no takes `yes` and `no` as any list takes
+its kind.
 
 <!-- script
 logs:
@@ -126,8 +130,7 @@ logs:
 
 ```splatscript
 when I start
-  @l = empty list
-  add 1 to @l
+  @l = [1]
   add 2 to @l
   add 2 to @l
   add yes to @l
@@ -208,7 +211,7 @@ when I start
   repeat for @n from 5 to 1 by 2
     log "@n"
   end
-  @months = "Jan", "Feb", "Mar"
+  @months = ["Jan", "Feb", "Mar"]
   repeat for @n, @month in @months
     log "@n @month"
     if @month == "Feb"
@@ -240,7 +243,8 @@ spread out.
 ## `give back`
 
 Ends the [function](04-math-and-functions.md#functions-of-your-own) it is in, with
-a value. Outside a function it is the error `give-back.outside-function`.
+a value: `give back @total`, `give back [@first, @second]`. Outside a function it is
+the error `give-back.outside-function`.
 
 ## Files
 
@@ -324,6 +328,11 @@ object is a [record](03-values.md#records) with its names in the same order, an 
 a list, `true` and `false` are yes and no, and `null` is `nothing`. A name that is in one
 object twice makes the file one that can't be used. Numbers are rounded as a variable's
 are.
+
+**A script never sees `true`, `false` or `null`.** Once a file is read they are `yes`,
+`no` and `nothing`, so a check is written `@game.done == yes`. `true` isn't a word of
+the language: `@game.done == true` is the error `check.against-value`. `write the json of`
+turns them back into `true`, `false` and `null` in the file.
 
 **A text file** is UTF-8. `the lines of` gives a list with each line as words, so line 5
 of the file is item 5 of the list, and an empty line is empty words. A line can end as on

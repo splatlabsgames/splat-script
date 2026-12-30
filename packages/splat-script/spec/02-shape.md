@@ -290,7 +290,7 @@ A line outside any rule sets the script's owner up, before anything runs.
 ```ebnf
 setting  = [ note ] ( "my" game-words
          | "secret" ( piece - "learn" ) { piece }
-         | VARIABLE "=" ( value | list | empty-list )
+         | VARIABLE "=" ( value | empty-list )
          | "i" game-words
          | ID game-words ) NEWLINE
 ```
@@ -307,6 +307,10 @@ can start: `my color = red`, `secret my @plan = "run"`, `@coins = 10`,
   not settings. The migration tool expands old compact settings.
 - A setting is worked out before anything has run, so it can't use a function, a
   filter or [code in quotes](01-text.md#code-in-quotes) that has one.
+- A [list](03-values.md#lists) or a [record](03-values.md#writing-a-record) in a
+  setting holds only what is written out: numbers, words, yes, no, nothing, and
+  lists and records of those. A variable or a sum in one is the error
+  `list.setup-written`.
 
 <!-- script
 problems: error strict.setting.compact on 1

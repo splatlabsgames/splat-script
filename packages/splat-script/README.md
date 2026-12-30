@@ -205,6 +205,13 @@ words is all spaces, and where they open they look like `"  "`. A `#` or a
 `when` in them is then never mistaken for a comment or for code.
 `scriptLongQuotes(lines)` says where on each line they are.
 
+A list in square brackets and a record in two curly brackets go over several
+lines too, and are hidden the same way: where one opens there is one
+`SCRIPT_WRITTEN_MARK` and then spaces. So a name in a record, like `end: 5`,
+is never mistaken for a line of code. In what `scriptLongQuotes` gives, such
+a part has a `value`: its kind, where it opens and closes, and each of its
+values and names.
+
 ## Imports, and errors that stop the game
 
 `import "treasure"` lets a script use the functions of another script, a library.
@@ -277,6 +284,106 @@ const withFiles = createScriptPlayer(reading, {
   a dot, and ends in `.json` or `.txt`. Links in the folder are yours to look out for.
 - `scriptFileUses(reading, source)` lists the files a script names, so that a tool can say
   when one isn't there.
+
+### A window
+
+A game with a window turns on `window`, and its vocabulary says which script is the
+window's. The language then has the window's words, the same in every game. The
+window's own script sets `my title = "Warehouse"` and has rules like `when I resize`.
+Any other script names it: `{Window} title = "Night shift"`.
+[Chapter 13](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/13-windows.md)
+of the specification has them all.
+
+```ts
+import {
+  SCRIPT_WINDOW_EVENTS,
+  scriptWindowOpening,
+} from "@splatlabsgames/splat-script";
+
+const SCREENED = defineVocabulary({
+  ...ROBOTS,
+  ownerTraits: [
+    {
+      key: "model",
+      values: {
+        roller: { name: "rollers", one: "a roller" },
+        lifter: { name: "lifters", one: "a lifter" },
+        screen: { name: "the window", one: "the window" },
+      },
+    },
+  ],
+  // The one script that is the window's.
+  window: { owner: { model: ["screen"] } },
+});
+const screened = createSplatScript(SCREENED, { features: ["window"] });
+const screen = { traits: { model: "screen" } };
+
+const windowScript = `my columns = 16
+my rows = 12
+my title = "Warehouse"
+
+when I resize
+  log my width
+end`;
+
+// How the top of the script says the window opens.
+const opening = scriptWindowOpening(
+  screened.parse(windowScript, { owner: screen }),
+);
+// { columns: 16, rows: 12, title: "Warehouse" }
+```
+
+This package never opens a window. You give the player yours: what its settings are
+now, and what setting one does. What a script gives a setting has been checked by
+then, so a color is one CSS knows and a number is within its limits. You also tell
+the window's script what happened to its window, with `turn.fire`.
+
+```ts
+const shown: Record<string, string | number> = { ...opening, width: 512 };
+let resized = false;
+
+const withWindow = createScriptPlayer(screened, {
+  starts(turn) {
+    if (turn.fresh) turn.fire("when_power_on");
+  },
+  window: {
+    // Whose title and width these are: the window's script, and {Window}.
+    is: (id) => id === "Window",
+    read: (_turn, what) => shown[what],
+    set(_turn, setting, value) {
+      resized ||= setting === "width" && shown.width !== value;
+      shown[setting] = value;
+    },
+  },
+  // What happened to the window starts its rules.
+  events(turn) {
+    if (turn.world.id !== "Window" || !resized) return;
+    resized = false;
+    turn.fire(SCRIPT_WINDOW_EVENTS.resize);
+  },
+});
+
+const screenLog: string[] = [];
+withWindow.log.listen(({ text }) => screenLog.push(text));
+const screenStage = withWindow.stage([
+  { id: "Window", owner: screen, source: windowScript },
+  {
+    id: "Rosie",
+    owner: roller,
+    source: "when I power on\n  {Window} width = 640\nend",
+  },
+]);
+for (let tick = 0; tick < 3; tick += 1) screenStage.step();
+
+screenLog; // ["my width is 640"]
+```
+
+- `is` is asked with the ID that `turn.whose` gives. Here the window's script has the
+  ID `Window`, so one check does for `my width` and for `{Window}'s width`.
+- Fire `SCRIPT_WINDOW_EVENTS.open`, `close`, `minimize`, `maximize` and `resize` on the
+  window's own turn, whoever changed the window: the one playing, or a script.
+- The layout (`my columns`, `my rows`, `my tile size`, `my perspective`) is only at the
+  top of the script, and `scriptWindowOpening` is how you read it.
 
 ## Run scripts in your game
 

@@ -17,6 +17,31 @@ export {
   scriptFileUses,
 } from "./files";
 export type { ScriptFileAs, ScriptFileRead, ScriptFileUse } from "./files";
+export {
+  isScriptWindowIcon,
+  SCRIPT_WINDOW_EVENTS,
+  SCRIPT_WINDOW_FACTS,
+  SCRIPT_WINDOW_LIMITS,
+  SCRIPT_WINDOW_PERSPECTIVES,
+  SCRIPT_WINDOW_SETTINGS,
+  SCRIPT_WINDOW_SHOW,
+  SCRIPT_WINDOW_STATES,
+  SCRIPT_WINDOW_TITLE_LETTERS,
+  scriptWindowColor,
+  scriptWindowOpening,
+  scriptWindowState,
+  scriptWindowTitle,
+  scriptWindowWords,
+} from "./window";
+export type {
+  ScriptWindowDef,
+  ScriptWindowFact,
+  ScriptWindowLayout,
+  ScriptWindowPerspective,
+  ScriptWindowSetting,
+  ScriptWindowSettings,
+  ScriptWindowState,
+} from "./window";
 export { strictSyntaxProblems } from "./strict-validation";
 export type { StrictSyntaxProblem } from "./strict-validation";
 
@@ -209,6 +234,7 @@ export {
   SCRIPT_PLAIN_WORD,
   SCRIPT_RESULT_MARK,
   SCRIPT_VARIABLE_MAX,
+  SCRIPT_WRITTEN_MARK,
   scriptLongQuoteIndents,
   scriptLongQuotes,
   scriptMaskedLines,
@@ -238,6 +264,8 @@ export type {
   ScriptLongQuote,
   ScriptPropertyValue,
   ScriptWho,
+  ScriptWritten,
+  ScriptWrittenSpan,
   StrictScriptLexed,
 } from "./lexer";
 

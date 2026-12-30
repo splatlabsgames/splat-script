@@ -16,6 +16,9 @@ export const SCRIPT_MESSAGES = {
   "strict.open-quote": "Close these quoted words with a double quote.",
   "strict.open-long-quote":
     'I can\'t find the end of these words. Put """ after them.',
+  "strict.open-written": "I can't find the end of this. Put ${close} after it.",
+  "strict.written-one-line":
+    "This goes over more than one line. In a line with steps under it, put ${close} on the same line, or keep it in a variable first.",
   "strict.bare-at": "A variable needs a name after @.",
   "strict.path-needs-name":
     "A dot after a variable needs a name after it, like @baker.hello or @people.@who.",
@@ -43,6 +46,24 @@ export const SCRIPT_MESSAGES = {
   "lex.open-quote": "I can't find the end of these words. Put a \" after them.",
   "lex.open-long-quote":
     'I can\'t find the end of these words. Put """ after them.',
+  "lex.open-written": "I can't find the end of this. Put ${close} after it.",
+  "written.needs-value":
+    "A value is missing here. Take out the comma, or put a value in.",
+  "written.one-value":
+    'Each place here holds one value. A list in it goes in square brackets, like ["a", "b"], and a function in round ones.',
+  "written.yes-no":
+    '"${word}" is written "${now}" here: yes, no and nothing are the words.',
+  "written.too-deep":
+    "That's too many lists and records inside each other. Use ${max} at most.",
+  "written.not-here":
+    "A list or a record can't be written out here. Keep it in a variable first.",
+  "list.place-dot":
+    "A place in a list is written with a dot, like @list.2, and not in square brackets.",
+  "record.two-braces":
+    "A record is written in two braces: {{ and }}. One brace is a thing's ID.",
+  "record.needs-name":
+    'Each value in a record has a name and a colon in front of it, like name: "Alice".',
+  "record.name-twice": 'This record has the name "${name}" twice.',
   "lex.reserved-variable":
     "${name} can't be a variable's name. Try another, like \"@answer\".",
   "lex.long-variable":
@@ -275,8 +296,6 @@ export const SCRIPT_MESSAGES = {
     "A function's name can't start with \"${word}\": Splat Script uses it. Try another name.",
   "learn.name-like-word":
     '"${name}" is too like Splat Script\'s own "${example}". Give your function another name.',
-  "list.no-yes-no":
-    "A list holds words, numbers or things, not yes, no or nothing.",
   "call.takes-nothing": '"${name}" takes nothing: write just "${name}".',
   "call.no-such-value": '"${name}" has no @${given}. Its values are ${values}.',
   "call.value-twice": "@${name} is given twice.",
@@ -401,7 +420,7 @@ export const SCRIPT_MESSAGES = {
   "repeat.for-in-list-name":
     '@${name} is the list, so the repeat\'s own @variables need other names, like "repeat for @month in @months".',
   "list.setup-written":
-    "A list at the top of a script is words or numbers written out. To put @variables or things in it, set it in a rule.",
+    "A list or a record at the top of a script is written out: words, numbers, yes, no and nothing. To put @variables or things in it, set it in a rule.",
   "list.one-kind": "A list keeps one kind of value: all words, or all numbers.",
   "repeat.counter-variable":
     'After "repeat for" comes the @variable that counts, like "${example}".',
@@ -511,6 +530,18 @@ export const SCRIPT_MESSAGES = {
   "call.idle-steps":
     '"${name}" has steps ${owner} can\'t do, so they do nothing here: ${steps}.',
   "feature.off": "This game has ${feature} turned off.",
+  "window.no-color":
+    '"${written}" isn\'t a color. Use a color\'s name, like "green", or its code, like "#FF0000".',
+  "window.no-state":
+    '"${written}" isn\'t something a window can be. Use ${states}.',
+  "window.icon-png":
+    'An icon is a PNG picture of the game\'s, with a name that ends in .png, like "icons/game.png".',
+  "window.no-perspective":
+    '"${written}" isn\'t a perspective. Use ${perspectives}.',
+  "window.written-out":
+    'Write out what "${said}" is, like this: ${said} = ${example}. It is read before the game starts.',
+  "window.at-top":
+    '"${said}" goes at the top of the window\'s script, above its rules and functions. It is set once, for the whole game.',
   "import.needs-name":
     'Write one name in quotes after "import", like "import "treasure"".',
   "import.has-ending":
@@ -619,14 +650,12 @@ export const SCRIPT_MESSAGES = {
   "type.repeat-not-list":
     "@${name} holds ${type}, not a list, so this goes round once.",
   "type.answers-one":
-    '@${name} holds ${type}, which is one answer, and asking needs at least 2. Give a list, like "@${name} = "yes", "no", "maybe"".',
+    '@${name} holds ${type}, which is one answer, and asking needs at least 2. Give a list, like "@${name} = ["yes", "no", "maybe"]".',
   "type.answers-things":
-    '@${name} holds ${type}. Answers are words or numbers, like "@${name} = "yes", "no", "maybe"".',
-  "type.list-no-yes-no":
-    "A list holds words, numbers or things, not yes or no.",
+    '@${name} holds ${type}. Answers are words or numbers, like "@${name} = ["yes", "no", "maybe"]".',
   "type.list-place-one": "One place in a list holds one value, not a list.",
   "type.add-not-list":
-    '@${name} holds ${type}, not a list. Make it a list first, like "@${name} = "a", "b"".',
+    '@${name} holds ${type}, not a list. Make it a list first, like "@${name} = ["a", "b"]".',
   "type.never-in-list": "@${name} holds ${type}, so ${given} is never in it.",
   "type.not-a-thing": "@${name} holds ${type}, not a thing.",
   "type.wrong-kind": "@${name} holds ${kind}, and only ${what}.",

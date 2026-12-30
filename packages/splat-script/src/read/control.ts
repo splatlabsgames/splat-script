@@ -15,17 +15,24 @@ import { readScriptCondition } from "../conditions";
 import { scriptIdKey, scriptVariableId } from "../ids";
 import { TRIGGER_ID_KEY } from "../lexer";
 import { isElseLine, isWordToken, type ScriptLine } from "../lines";
-import { clampAmount, type PhraseToken, type ScriptValueArg } from "../phrases";
+import {
+  clampAmount,
+  SCRIPT_VALUE_WORDS,
+  type PhraseToken,
+  type ScriptValueArg,
+} from "../phrases";
 import type { ScriptSaid } from "../problems";
 import type { ScriptTreeBody, ScriptTreeNode } from "../tree";
-import type { ScriptList } from "../values";
-import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
+import { SCRIPT_RECORD_DEPTH, scriptDepth } from "../records";
 import {
-  callValue,
-  wordOf,
-  writtenList,
-  writtenListProblem,
-} from "./statement-helpers";
+  isScriptList,
+  scriptValueType,
+  type ScriptList,
+  type ScriptRecordValue,
+  type ScriptValue,
+} from "../values";
+import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
+import { callValue, wordOf, writtenList } from "./statement-helpers";
 import { TellReader } from "./tells";
 
 export abstract class ControlReader extends TellReader {
@@ -323,7 +330,7 @@ export abstract class ControlReader extends TellReader {
    */
   protected readSetupList(
     line: ScriptLine,
-  ): { line: ScriptLine; values: ScriptList } | null | undefined {
+  ): { line: ScriptLine; values: ScriptValue } | null | undefined {
     const tokens = line.tokens;
     const at = tokens.findIndex(
       (token, index) =>
@@ -334,16 +341,52 @@ export abstract class ControlReader extends TellReader {
     );
     if (at < 0 || at > 2) return undefined;
     const from = at + (isWordToken(tokens[at + 1], "is") ? 2 : 3);
+    // "my @months = ["Jan", "Feb"]", "my @baker = {{ name: "Alice" }}": worked
+    // out here, as nothing runs before a line at the top.
+    const only = tokens.length === from + 1 ? tokens[from] : undefined;
+    if (only?.type === "written") {
+      const value = writtenValue(only);
+      if (value === undefined) {
+        this.error(line, this.say("list.setup-written"));
+        return null;
+      }
+      if (
+        isScriptList(value) &&
+        new Set(
+          value
+            .filter((one) => one !== null)
+            .map((one) => scriptValueType(one)),
+        ).size > 1
+      ) {
+        this.error(line, this.say("list.one-kind"));
+        return null;
+      }
+      return {
+        line: {
+          ...line,
+          tokens: [
+            ...tokens.slice(0, from),
+            {
+              type: "number",
+              value: 0,
+              percent: false,
+              line: only.line,
+              start: only.start,
+              end: only.end,
+            },
+          ],
+        },
+        values: value,
+      };
+    }
     const written = writtenList(line, tokens.slice(from));
     if (!written) return undefined;
-    const wrong = writtenListProblem(this.splat, written);
     if (
-      wrong ||
       !written.every(
         (value) => typeof value === "string" || typeof value === "number",
       )
     ) {
-      this.error(line, wrong ?? this.say("list.setup-written"));
+      this.error(line, this.say("list.setup-written"));
       return null;
     }
     if (new Set(written.map((value) => typeof value)).size > 1) {
@@ -520,4 +563,40 @@ export abstract class ControlReader extends TellReader {
     };
     return [...checking(branches[0].calls), build(0)];
   }
+}
+
+/**
+ * What a written list or record is when everything in it is written out:
+ * numbers, words, yes, no, nothing, and lists and records of those.
+ * Undefined when something in it has to be worked out, or can't be read.
+ */
+function writtenValue(
+  token: Extract<PhraseToken, { type: "written" }>,
+): ScriptValue | undefined {
+  const values: ScriptRecordValue[] = [];
+  const names: string[] = [];
+  for (const part of token.parts) {
+    const only = part.tokens.length === 1 ? part.tokens[0] : undefined;
+    if (!only) return undefined;
+    if (token.kind === "record") {
+      if (part.name === undefined || part.unnamed) return undefined;
+      if (names.includes(part.name)) return undefined;
+      names.push(part.name);
+    }
+    if (only.type === "number" && !only.percent) values.push(only.value);
+    else if (only.type === "text") values.push(only.value);
+    else if (only.type === "word" && SCRIPT_VALUE_WORDS.has(only.value))
+      values.push(SCRIPT_VALUE_WORDS.get(only.value)!);
+    else if (only.type === "written") {
+      const inside = writtenValue(only);
+      if (inside === undefined) return undefined;
+      values.push(inside as ScriptRecordValue);
+    } else return undefined;
+  }
+  if (token.stuck) return undefined;
+  const value: ScriptValue =
+    token.kind === "list"
+      ? values
+      : { record: names.map((name, at) => [name, values[at]!] as const) };
+  return scriptDepth(value) > SCRIPT_RECORD_DEPTH ? undefined : value;
 }

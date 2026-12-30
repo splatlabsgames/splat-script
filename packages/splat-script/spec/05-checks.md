@@ -195,7 +195,7 @@ logs:
 
 ```splatscript
 when I start
-  @months = "Jan", "Feb"
+  @months = ["Jan", "Feb"]
   if "FEB" is in @months
     log "a month"
   end

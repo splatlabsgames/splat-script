@@ -61,6 +61,7 @@ import type {
   ScriptTriggerIndex,
 } from "./reading";
 import { pathProblems } from "./check/paths";
+import { windowReview } from "./check/window";
 import { quotedPathTips } from "./check/quoted-paths";
 import { redLines, runsDespiteRed, withoutRedLines } from "./red-lines";
 import { retiredWordProblems } from "./retired";
@@ -480,6 +481,7 @@ function readScript(
   };
   // The game's checks, then the caller's, in the order they are given.
   const hooks: readonly ReviewHook[] = [
+    ...windowReview(splat),
     ...(splat.vocabulary.hooks?.review ?? []),
     ...(context.review ?? []),
   ];
