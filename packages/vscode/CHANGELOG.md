@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Color the date and time functions: `the timestamp`, `the minute`, `date parts`, `make date`, `add time`, `time between`, `format date`, `read date` and `format duration`. Color `{Game} timestamp` in the Splat Labs words.
+
 ## 0.6.0 (2026-12-29)
 
 - Color the functions for words: `split`, `join`, `slice`, `letter`, `find`, `trim`, `pad left`, `pad right`, `format`, `copies`, `contains`, `starts with` and `ends with`.

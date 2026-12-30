@@ -90,6 +90,21 @@ learn to read with @answer
   end
   find the key with @answer
 end
+
+learn to plan the party with @party
+  @now = the timestamp
+  @when = date parts (the timestamp)
+  @later = add time @party, 2, "weeks"
+  @days = time between @now, @later, "days"
+  @shown = format date @later, "D MMM YYYY [at] HH:mm"
+  @took = {Game} timestamp - @start
+  @clock = format duration @took, 1
+  if the minute == 0
+    @party = read date "2027-06-12 15:30"
+    @party = make date 2027, 6, 12
+  end
+  make date night with @party
+end
 `;
 
 /**
