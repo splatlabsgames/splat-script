@@ -192,6 +192,16 @@ export const SPLAT_LABS_RULES: HighlightRules = {
         role: "text",
         inside: ["quotes"],
       },
+      {
+        begin: "\\{\\{",
+        end: "\\}\\}",
+        inside: ["names", "values"],
+      },
+      {
+        begin: "\\[",
+        end: "\\]",
+        inside: ["values"],
+      },
       [["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?", "id"]],
       [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
       [["(?<![!<>=])=(?![!<>=])", "set"]],
@@ -284,6 +294,10 @@ export const SPLAT_LABS_RULES: HighlightRules = {
           "property",
         ],
       ],
+    ],
+    names: [
+      [['"[^"\\n]*"(?=[ \\t]*:)', "property"]],
+      [["[a-z0-9_]+(?=[ \\t]*:)", "property"]],
     ],
     quotes: [
       [["\\\\.", "text"]],

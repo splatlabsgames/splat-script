@@ -4,6 +4,9 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Color a list in square brackets and a record in two curly brackets, `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`, also over several lines. Square brackets close themselves and are matched as a pair.
+- The parser inside knows the `window` feature, for games that have a window. Splat Labs has none, so its scripts read and are colored as before.
+
 ## 0.7.0 (2026-12-30)
 
 - Color the date and time functions: `the timestamp`, `the minute`, `date parts`, `make date`, `add time`, `time between`, `format date`, `read date` and `format duration`. Color `{Game} timestamp` in the Splat Labs words.

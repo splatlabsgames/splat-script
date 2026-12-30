@@ -51,22 +51,36 @@ const word = (rule: WordRule, within?: ColoredRole): HighlightjsMode => {
 };
 
 export function toHighlightjs(rules: HighlightRules): HighlightjsLanguage {
+  // A list can hold a record that holds a list, so each is made once for
+  // what it is in, and found again from inside itself.
+  const made = new Map<
+    StretchRule,
+    Map<ColoredRole | undefined, HighlightjsMode>
+  >();
+  const stretch = (rule: StretchRule, within?: ColoredRole) => {
+    const known =
+      made.get(rule) ?? new Map<ColoredRole | undefined, HighlightjsMode>();
+    made.set(rule, known);
+    const before = known.get(within);
+    if (before) return before;
+    const fresh: HighlightjsMode = {
+      ...scopeIn(rule.role, within),
+      begin: rule.begin,
+      end: rule.end,
+    };
+    known.set(within, fresh);
+    fresh.contains = rule.inside.flatMap((group) =>
+      rules.groups[group].map((each) =>
+        each === rule ? "self" : mode(each, rule.role),
+      ),
+    );
+    return fresh;
+  };
   const mode = (
     rule: WordRule | StretchRule,
     within?: ColoredRole,
   ): HighlightjsMode =>
-    "begin" in rule
-      ? {
-          ...scopeIn(rule.role, within),
-          begin: rule.begin,
-          end: rule.end,
-          contains: rule.inside.flatMap((group) =>
-            rules.groups[group].map((each) =>
-              each === rule ? "self" : mode(each, rule.role),
-            ),
-          ),
-        }
-      : word(rule, within);
+    "begin" in rule ? stretch(rule, within) : word(rule, within);
   const inside = (groups: readonly RuleGroup[]) =>
     groups.flatMap((group) => rules.groups[group].map((rule) => mode(rule)));
   return {

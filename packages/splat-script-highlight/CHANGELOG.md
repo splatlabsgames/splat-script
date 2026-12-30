@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Color a list in square brackets and a record in two curly brackets: `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`. What they hold has its own colors, a record's names are colored as properties, and both go on over lines until they close. `{{ }}` is no longer taken for a thing's ID.
+- Color the window's words for a game that has a window: `my title`, `{Window} width = 640`, `when I resize`, `show` and the rest. `highlightjsLanguage` and `shikiLanguage` take them from a vocabulary whose `window` says whose script the window's is. The ready-made languages are for Splat Labs, which has no window, and are as they were.
+
 ## 0.7.0 (2026-12-30)
 
 - Color the date and time functions: `the timestamp`, `the minute`, `date parts`, `make date`, `add time`, `time between`, `format date`, `read date` and `format duration`. Color `{Game} timestamp` in the Splat Labs words.

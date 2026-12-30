@@ -189,6 +189,91 @@ test("each kind of line and value has its role", () => {
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });
 
+test("a game with a window has the window's words colored", () => {
+  const windowed = defineVocabulary({
+    name: "windowed",
+    ownerTraits: [
+      {
+        key: "who",
+        values: {
+          robot: { name: "robots" },
+          screen: { name: "the window" },
+        },
+      },
+    ],
+    window: { owner: { who: ["screen"] } },
+  });
+  const paint = highlightjsPainter(highlightjsLanguage(windowed));
+  const source = [
+    'my title = "Village"',
+    "when I resize",
+    "  show",
+    "  {Window} width = 640",
+    "end",
+  ].join("\n");
+  const painted = paint(source);
+  for (const [word, role] of [
+    ["title", "property"],
+    ["when", "event"],
+    ["resize", "event"],
+    ["show", "step"],
+    ["width", "property"],
+    ["640", "number"],
+  ] as const)
+    assert.equal(roleOf(painted, source, word), role, word);
+  // A game without one doesn't know them.
+  const plain = highlightjsPainter(
+    highlightjsLanguage(defineVocabulary({ name: "plain" })),
+  )(source);
+  assert.notEqual(roleOf(plain, source, "show"), "step");
+});
+
+test("a list and a record are colored by what they hold, over their lines", () => {
+  const source = [
+    "when I start",
+    '  @names = ["Larry", "Moe", yes]',
+    "  @room = {{",
+    '    name: "Cellar", # a note',
+    '    exits: ["up", {{ steps: 12 }}],',
+    '    "Mill door": {{ locked: yes, key: @brass }},',
+    "  }}",
+    '  greet with ["Ann", {Hero}], 3',
+    "  patrol",
+    "end",
+  ].join("\n");
+  const parsed = splat.roles(source);
+  for (const paint of [byHighlightjs, byShiki]) {
+    const painted = paint(source);
+    for (const [word, role] of [
+      ['"Larry"', "text"],
+      ["yes]", "number"],
+      ["name:", "property"],
+      ['"Cellar"', "text"],
+      ["# a note", "comment"],
+      ["exits:", "property"],
+      ['"up"', "text"],
+      ["steps:", "property"],
+      ["12", "number"],
+      ['"Mill door"', "property"],
+      ["locked:", "property"],
+      ["key:", "property"],
+      ["@brass", "variable"],
+      ['"Ann"', "text"],
+      ["{Hero}", "id"],
+      ["patrol", "mode"],
+    ] as const) {
+      assert.equal(roleOf(painted, source, word), role, word);
+      assert.equal(roleOf(parsed, source, word), role, `parser: ${word}`);
+    }
+    // Its brackets and commas have no color, and none is taken for an ID.
+    for (const sign of ["[", "{{", "}}", "]"])
+      assert.equal(roleOf(painted, source, sign), "plain", sign);
+  }
+  // One left open goes on, as the parser has it; a list in quotes is words.
+  assert.equal(byHighlightjs('@a = [\n"b"')[1]![0], "text");
+  assert.equal(byHighlightjs('say "[1, 2]"')[0]![5], "text");
+});
+
 test("import, local, exit and write are words of the language only where they work", () => {
   for (const [line, role] of [
     ['import "treasure"', "learn"],

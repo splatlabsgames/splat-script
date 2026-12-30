@@ -56,13 +56,19 @@ export function toShiki(rules: HighlightRules): ShikiLanguage {
     groups.map((group) => ({ include: `#${group}` }));
   // Its letters get its name one at a time, and not all it holds at once:
   // some themes have another color for a variable that is in a string.
-  const stretch = ({ begin, end, role, inside }: StretchRule) => ({
-    begin: `(?i)${begin}`,
-    beginCaptures: { "0": { name: scope(role) } },
-    end,
-    endCaptures: { "0": { name: scope(role) } },
-    patterns: [...include(inside), { name: scope(role), match: "." }],
-  });
+  const stretch = ({ begin, end, role, inside }: StretchRule) => {
+    const named = role ? { "0": { name: scope(role) } } : undefined;
+    return {
+      begin: `(?i)${begin}`,
+      ...(named ? { beginCaptures: named } : {}),
+      end,
+      ...(named ? { endCaptures: named } : {}),
+      patterns: [
+        ...include(inside),
+        ...(role ? [{ name: scope(role), match: "." }] : []),
+      ],
+    };
+  };
   return {
     name: "splatscript",
     displayName: "Splat Script",

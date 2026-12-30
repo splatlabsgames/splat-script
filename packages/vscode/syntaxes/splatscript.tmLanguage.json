@@ -545,6 +545,27 @@
           ]
         },
         {
+          "begin": "(?i)\\{\\{",
+          "end": "\\}\\}",
+          "patterns": [
+            {
+              "include": "#names"
+            },
+            {
+              "include": "#values"
+            }
+          ]
+        },
+        {
+          "begin": "(?i)\\[",
+          "end": "\\]",
+          "patterns": [
+            {
+              "include": "#values"
+            }
+          ]
+        },
+        {
           "name": "entity.name.type.id.splatscript",
           "match": "(?i)(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?"
         },
@@ -680,6 +701,18 @@
         {
           "name": "variable.other.property.splatscript",
           "match": "(?i)(?<![\\w'-])(?:rest[ \\t]+between[ \\t]+presses|sinks[ \\t]+when[ \\t]+stood[ \\t]+on|starting[ \\t]+direction|press[ \\t]+direction|feed[ \\t]+direction|press[ \\t]+distance|rest[ \\t]+at[ \\t]+bottom|warning[ \\t]+labels|initial[ \\t]+delay|launch[ \\t]+speed|notice[ \\t]+right|stand[ \\t]+height|belt[ \\t]+length|internal[ \\t]+id|notice[ \\t]+left|rest[ \\t]+at[ \\t]+top|belt[ \\t]+speed|down[ \\t]+speed|goes[ \\t]+right|head[ \\t]+width|walk[ \\t]+right|direction|goes[ \\t]+down|goes[ \\t]+left|timestamp|walk[ \\t]+left|distance|leads[ \\t]+to|max[ \\t]+tilt|up[ \\t]+speed|goes[ \\t]+up|message|opacity|warning|column|effect|facing|health|hearts|hero's|labels|travel|weapon|angle|level|lives|speed|from|look|size|tilt|hue|row|id|to)(?![\\w'-])"
+        }
+      ]
+    },
+    "names": {
+      "patterns": [
+        {
+          "name": "variable.other.property.splatscript",
+          "match": "(?i)\"[^\"\\n]*\"(?=[ \\t]*:)"
+        },
+        {
+          "name": "variable.other.property.splatscript",
+          "match": "(?i)[a-z0-9_]+(?=[ \\t]*:)"
         }
       ]
     },

@@ -34,8 +34,11 @@ export type WordRule = readonly RulePart[];
 export type StretchRule = {
   begin: string;
   end: string;
-  /** What it is, where nothing in it says otherwise. */
-  role: ColoredRole;
+  /**
+   * What it is, where nothing in it says otherwise. A list or a record has
+   * none: its brackets are plain, and what it holds has its own colors.
+   */
+  role?: ColoredRole;
   /** What else can be in it. It can be in one of these groups itself. */
   inside: readonly RuleGroup[];
 };
@@ -56,6 +59,8 @@ export type RuleGroup =
   | "counting"
   | "setting"
   | "properties"
+  /** The names in a record: the "age" of `{{ age: 23 }}`. */
+  | "names"
   /** What is in quotes. */
   | "quotes"
   /** What is in the brackets of code in quotes: "(@coins + 1)". */
@@ -142,9 +147,17 @@ type GameWords = {
 /** A setting's line, up to its name: "my ", "level ", "{Game} ". */
 const SETTING = /^(my |level |\{[^{}]+\} )([a-z][a-z' -]*?) =(?!=)/i;
 
+/**
+ * A game's language, with the window's words where the game has a window:
+ * those are the language's own, and are colored like the game's.
+ */
+const withWindow = (vocabulary: Vocabulary) =>
+  createSplatScript(vocabulary, { features: ["window"] });
+
 /** The words of the language and the game, by what Splat Script reads them as. */
-function gameWords(vocabulary: Vocabulary): GameWords {
-  const splat = createSplatScript(vocabulary);
+function gameWords(given: Vocabulary): GameWords {
+  const splat = withWindow(given);
+  const { vocabulary } = splat;
   const found: GameWords = {
     commands: new Map(),
     i: new Map(),
@@ -193,7 +206,8 @@ function byRole(words: Map<string, ColoredRole>): [ColoredRole, string[]][] {
 }
 
 /** The rules for the scripts of a game with this vocabulary. */
-export function highlightRules(vocabulary: Vocabulary): HighlightRules {
+export function highlightRules(given: Vocabulary): HighlightRules {
+  const { vocabulary } = withWindow(given);
   const line = (
     words: readonly string[],
     role: ColoredRole,
@@ -214,7 +228,7 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
     ];
   };
 
-  const words = gameWords(vocabulary);
+  const words = gameWords(given);
   const checks = ["values", "checks", "properties"] as const;
   const units = anyOf([
     ...TIME_UNITS,
@@ -303,6 +317,10 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
         // closes with its last three. Left open, they take the rest.
         { begin: '"""', end: '"""(?!")', role: "text", inside: ["quotes"] },
         { begin: '"', end: '"|$', role: "text", inside: ["quotes"] },
+        // A record and a list, which go on over lines until they close. They
+        // hold values, and each other.
+        { begin: "\\{\\{", end: "\\}\\}", inside: ["names", "values"] },
+        { begin: "\\[", end: "\\]", inside: ["values"] },
         [[`${ID}(?:'s)?`, "id"]],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
         [["(?<![!<>=])=(?![!<>=])", "set"]],
@@ -369,6 +387,10 @@ export function highlightRules(vocabulary: Vocabulary): HighlightRules {
           : []),
       ],
       properties: [word("property", ...properties)],
+      names: [
+        [['"[^"\\n]*"(?=[ \\t]*:)', "property"]],
+        [["[a-z0-9_]+(?=[ \\t]*:)", "property"]],
+      ],
       quotes: [
         ESCAPED,
         brackets("\\((?=[@{])"),
