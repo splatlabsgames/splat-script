@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.8.0 (2026-12-30)
+
 - Color a list in square brackets and a record in two curly brackets, `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`, also over several lines. Square brackets close themselves and are matched as a pair.
 - The parser inside knows the `window` feature, for games that have a window. Splat Labs has none, so its scripts read and are colored as before.
 
