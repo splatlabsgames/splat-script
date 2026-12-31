@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.13.0 (2026-12-31)
+
 - Show what is wrong with a script as it is written, in Splat Script's own words. A file doesn't say whose script it is, so a line is an error only when it is one for every kind of script. An `import` is read from the script's folder, or one above it.
 - Offer the words that fit where the cursor is: rules, steps, settings, checks, functions, the script's own `@variables` and names in braces. Tab takes one. Enter always starts a new line, which `editor.acceptSuggestionOnEnter` changes.
 - Show what a word, a check or a function does when it is pointed at, and whose scripts can say it.
