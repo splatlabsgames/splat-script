@@ -9,6 +9,15 @@
         "--extensionDevelopmentPath=${workspaceFolder}",
         "${workspaceFolder}/../../examples"
       ]
+    },
+    {
+      "name": "Try the extension with another game's words",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "${workspaceFolder}/../../examples/castle"
+      ]
     }
   ]
 }

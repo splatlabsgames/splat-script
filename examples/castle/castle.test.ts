@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
+
+import { vocabularyData } from "@splatlabsgames/splat-script";
 
 import {
   castleCast,
@@ -34,6 +37,14 @@ test("the castle does something for each of its words", () => {
     checks: [],
     properties: [],
   });
+});
+
+test("vocabulary.json has the castle's words, as write-vocabulary.ts writes them", () => {
+  const file = new URL("vocabulary.json", import.meta.url);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(file, "utf8")),
+    JSON.parse(JSON.stringify(vocabularyData(castleScript.vocabulary))),
+  );
 });
 
 test("a slip in a script is explained", () => {

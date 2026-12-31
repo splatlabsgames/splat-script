@@ -55,11 +55,14 @@ learn to keep with @who
 end
 `;
 
+/** The scripts in the examples. */
+export const EXAMPLES: readonly string[] = [
+  ...examples.matchAll(/```splatscript\n([\s\S]*?)```/g),
+].map((match) => match[1]!);
+
 /** The scripts the tests color: whole ones, and every word's own example. */
 export const SCRIPTS: readonly string[] = [
   TOUR,
-  ...[...examples.matchAll(/```splatscript\n([\s\S]*?)```/g)].map(
-    (match) => match[1]!,
-  ),
+  ...EXAMPLES,
   ...(SPLAT_LABS.words ?? []).map((word) => word.example),
 ];

@@ -1,7 +1,8 @@
 # Splat Script for VS Code
 
-Colors for [Splat Script](https://splatscript.com), the game scripting
-language that reads like plain English.
+Colors, error checks, autocomplete and help for
+[Splat Script](https://splatscript.com), the game scripting language that reads
+like plain English.
 
 Splat Script comes from [Splat Labs](https://splatlabs.games), where kids use
 it to tell the characters in their games what to do:
@@ -19,6 +20,10 @@ end
 
 - Colors files that end in `.splatscript`.
 - Colors ` ```splatscript ` code blocks in Markdown files.
+- Underlines what's wrong as you type, and says how to put it right.
+- Offers the words that fit where you are. Press Tab to take one, and Tab again
+  to go to the next part to fill in.
+- Tells you what a word does, and who can say it, when you point at it.
 - Closes `{` and `"` for you, indents as you type, and folds rules.
 
 The colors come from the theme you already use, light or dark.
@@ -28,14 +33,47 @@ it does on that line, just like in the Splat Labs script editor. It knows every
 word of the Splat Labs games.
 
 It works in VS Code on your computer and in the browser at
-[vscode.dev](https://vscode.dev). It has no settings, and sends nothing
-anywhere.
+[vscode.dev](https://vscode.dev), and sends nothing anywhere.
+
+## What it can't know
+
+A file doesn't say whose script it is, or what else is in the game. So:
+
+- A line is only an error when it is one for every kind of script. An enemy's
+  word in a villager's script isn't underlined.
+- `import "treasure"` looks for `treasure.splatscript` in the script's folder,
+  then in the ones above it, up to the folder you opened.
+- A function that is only in the game's own script can't be found, so a step that
+  uses it is an error here.
+- Scripts in Markdown files get their colors, and nothing more.
+
+## Scripts for another game
+
+It knows the words of the Splat Labs games. For a game with
+[words of its own](https://github.com/splatlabsgames/splat-script/tree/main/packages/splat-script#host-your-own-game),
+save its vocabulary as a JSON file:
+
+```js
+import { writeFileSync } from "node:fs";
+import { vocabularyData } from "@splatlabsgames/splat-script";
+
+writeFileSync("vocabulary.json", JSON.stringify(vocabularyData(MY_GAME)));
+```
+
+Then name the file in your folder's `.vscode/settings.json`:
+
+```json
+{ "splatScript.vocabulary": "vocabulary.json" }
+```
+
+The file can't hold the vocabulary's `hooks`, which are code. A line that only a
+hook can read is an error here. Colors in Markdown stay those of Splat Labs.
 
 ## Something looks wrong?
 
 Tell us in the
 [issues](https://github.com/splatlabsgames/splat-script/issues), with the line
-that has the wrong color.
+that has the wrong color, or an error it shouldn't have.
 
 ## License
 

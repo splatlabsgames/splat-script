@@ -4,6 +4,11 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Show what is wrong with a script as it is written, in Splat Script's own words. A file doesn't say whose script it is, so a line is an error only when it is one for every kind of script. An `import` is read from the script's folder, or one above it.
+- Offer the words that fit where the cursor is: rules, steps, settings, checks, functions, the script's own `@variables` and names in braces. Tab takes one. Enter always starts a new line, which `editor.acceptSuggestionOnEnter` changes.
+- Show what a word, a check or a function does when it is pointed at, and whose scripts can say it.
+- Add the `splatScript.vocabulary` setting: a JSON file with the words of another game, for its scripts to be colored and checked by.
+
 ## 0.12.0 (2026-12-31)
 
 - Know a spy on a function and a spy's answers and values, which Splat Script now has: `@spy = spy on double`, `@spy.answers = ["yes"]` and `trigger @spy with 4`. They are read without errors in a rule for testing, and colored.

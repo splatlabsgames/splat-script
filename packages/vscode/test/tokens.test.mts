@@ -79,9 +79,13 @@ test("the scripts here use every role a file can have", () => {
 });
 
 test("the extension's own code uses no Node", () => {
-  for (const file of ["extension", "roles", "tokens"])
+  const src = new URL("../src/", import.meta.url);
+  const files = fs.readdirSync(src);
+  assert.ok(files.includes("extension.ts"));
+  for (const file of files)
     assert.doesNotMatch(
-      fs.readFileSync(new URL(`../src/${file}.ts`, import.meta.url), "utf8"),
+      fs.readFileSync(new URL(file, src), "utf8"),
       /\bprocess\b|\brequire\(|from "node:/,
+      file,
     );
 });

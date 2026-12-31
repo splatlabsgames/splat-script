@@ -3,7 +3,7 @@
   "displayName": "Splat Script",
   "version": "0.12.0",
   "private": true,
-  "description": "Colors for Splat Script, the game scripting language that reads like plain English.",
+  "description": "Colors, error checks, autocomplete and help for Splat Script, the game scripting language that reads like plain English.",
   "publisher": "splatlabsgames",
   "license": "MIT",
   "homepage": "https://splatscript.com",
@@ -72,11 +72,24 @@
         }
       }
     ],
+    "configuration": {
+      "title": "Splat Script",
+      "properties": {
+        "splatScript.vocabulary": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "The words of the game these scripts are for: a JSON file, by its path from the workspace folder, such as `game/vocabulary.json`. It holds what `vocabularyData` gives for the game's vocabulary. Leave it empty for the [Splat Labs](https://splatlabs.games) games."
+        }
+      }
+    },
     "configurationDefaults": {
       "[splatscript]": {
         "editor.semanticHighlighting.enabled": true,
         "editor.insertSpaces": true,
-        "editor.tabSize": 2
+        "editor.tabSize": 2,
+        "editor.acceptSuggestionOnEnter": "off",
+        "editor.wordBasedSuggestions": "off"
       }
     },
     "semanticTokenTypes": [

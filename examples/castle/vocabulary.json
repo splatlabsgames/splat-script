@@ -1,0 +1,148 @@
+{
+  "name": "castle",
+  "ownerTraits": [
+    {
+      "key": "who",
+      "values": {
+        "thief": {
+          "name": "thieves",
+          "one": "a thief",
+          "thing": "character"
+        },
+        "guard": {
+          "name": "guards",
+          "one": "a guard",
+          "thing": "character"
+        },
+        "dog": {
+          "name": "dogs",
+          "one": "a dog",
+          "thing": "character"
+        }
+      }
+    }
+  ],
+  "thingKinds": [
+    {
+      "id": "character",
+      "name": ["a character", "characters"]
+    },
+    {
+      "id": "place",
+      "name": ["a place", "places"]
+    }
+  ],
+  "argKinds": {
+    "paces": {
+      "type": "number",
+      "units": ["pace", "paces"],
+      "unit": ["pace", "paces"],
+      "limits": {
+        "min": 0,
+        "max": 10
+      },
+      "needs": "how many paces"
+    }
+  },
+  "properties": [
+    {
+      "key": "gold",
+      "words": ["gold"]
+    }
+  ],
+  "checks": [
+    {
+      "id": "open",
+      "patterns": ["{id} is open"],
+      "opposite": ["{id} is shut"],
+      "example": "the {Gate} is open",
+      "help": "Whether a gate is open."
+    },
+    {
+      "id": "at",
+      "patterns": ["I am at {id}"],
+      "opposite": ["I am not at {id}"],
+      "example": "I am at the {Gate}",
+      "help": "Whether I am next to something."
+    }
+  ],
+  "checkThingWords": ["open", "shut"],
+  "words": [
+    {
+      "id": "when_night",
+      "kind": "event",
+      "patterns": ["when the night starts"],
+      "example": "when the night starts",
+      "help": "As the game begins."
+    },
+    {
+      "id": "when_see",
+      "kind": "event",
+      "patterns": ["when I see {id}"],
+      "example": "when I see the {Thief}",
+      "help": "When someone comes near enough to see."
+    },
+    {
+      "id": "when_caught",
+      "kind": "event",
+      "patterns": ["when I am caught"],
+      "example": "when I am caught",
+      "help": "When the one chasing me gets me."
+    },
+    {
+      "id": "my_speed",
+      "kind": "look",
+      "patterns": ["my speed = {paces}"],
+      "example": "my speed = 3 paces",
+      "help": "How far I go in a second."
+    },
+    {
+      "id": "chase",
+      "kind": "mode",
+      "patterns": ["chase {id}"],
+      "example": "chase the {Thief}",
+      "help": "Run after someone, until I catch them.",
+      "owners": {
+        "who": ["guard", "dog"]
+      }
+    },
+    {
+      "id": "say",
+      "kind": "step",
+      "patterns": ["say {text}"],
+      "example": "say \"Who goes there?\"",
+      "help": "Say something, for a second."
+    },
+    {
+      "id": "walk_to",
+      "kind": "step",
+      "patterns": ["walk to {id}"],
+      "example": "walk to the {Tower}",
+      "help": "Go there, or as far as a shut gate."
+    },
+    {
+      "id": "open_gate",
+      "kind": "step",
+      "patterns": ["open {id}"],
+      "example": "open the {Gate}",
+      "help": "Open a gate next to me. It takes 2 seconds."
+    },
+    {
+      "id": "shut_gate",
+      "kind": "step",
+      "patterns": ["shut {id}"],
+      "example": "shut the {Gate}",
+      "help": "Shut a gate next to me."
+    },
+    {
+      "id": "take",
+      "kind": "step",
+      "patterns": ["take {id}"],
+      "example": "take the {Treasure}",
+      "help": "Take the gold that is there.",
+      "owners": {
+        "who": ["thief"]
+      }
+    }
+  ]
+}

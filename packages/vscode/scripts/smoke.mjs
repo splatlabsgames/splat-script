@@ -46,8 +46,38 @@ try {
   assert.deepEqual(small(files), small(FILES));
 
   // As the browser's VS Code runs it: no Node, only `require("vscode")`.
-  let registered;
+  const registered = {};
+  const shown = new Map();
+  const nothing = { dispose() {} };
+  const on = () => nothing;
+  const script = {
+    languageId: "splatscript",
+    version: 1,
+    isClosed: false,
+    isUntitled: true,
+    uri: { scheme: "untitled", path: "guard", toString: () => "guard" },
+    getText: () => "when I start\r\n  jump 3 blocks\r\n  juggle\r\nend",
+  };
+  const plain = (...names) =>
+    class {
+      constructor(...given) {
+        names.forEach((name, at) => (this[name] = given[at]));
+      }
+    };
   const vscode = {
+    CompletionItem: plain("label", "kind"),
+    CompletionItemKind: {},
+    Diagnostic: plain("range", "message", "severity"),
+    DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2 },
+    EventEmitter: class {
+      event = on;
+      fire() {}
+      dispose() {}
+    },
+    Hover: plain("contents", "range"),
+    MarkdownString: plain("value"),
+    Range: plain("line", "start", "endLine", "end"),
+    SnippetString: plain("value"),
     SemanticTokensLegend: class {
       constructor(types) {
         this.types = types;
@@ -66,10 +96,39 @@ try {
       }
     },
     languages: {
-      registerDocumentSemanticTokensProvider(selector, provider, legend) {
-        registered = { selector, provider, legend };
-        return { dispose() {} };
+      createDiagnosticCollection: () => ({
+        set: (uri, problems) => shown.set(uri.toString(), problems),
+        delete: (uri) => shown.delete(uri.toString()),
+        dispose() {},
+      }),
+      registerCompletionItemProvider(selector, provider) {
+        registered.completion = { selector, provider };
+        return nothing;
       },
+      registerDocumentSemanticTokensProvider(selector, provider, legend) {
+        registered.colors = { selector, provider, legend };
+        return nothing;
+      },
+      registerHoverProvider(selector, provider) {
+        registered.hover = { selector, provider };
+        return nothing;
+      },
+    },
+    workspace: {
+      createFileSystemWatcher: () => ({
+        onDidChange: on,
+        onDidCreate: on,
+        onDidDelete: on,
+        dispose() {},
+      }),
+      fs: { isWritableFileSystem: () => undefined },
+      getConfiguration: () => ({ get: (name, usual) => usual }),
+      getWorkspaceFolder: () => undefined,
+      onDidChangeConfiguration: on,
+      onDidChangeTextDocument: on,
+      onDidCloseTextDocument: on,
+      onDidOpenTextDocument: on,
+      textDocuments: [script],
     },
   };
   const module = { exports: {} };
@@ -78,6 +137,10 @@ try {
     {
       module,
       exports: module.exports,
+      // Browsers have these too.
+      clearTimeout,
+      setTimeout,
+      TextDecoder,
       require: (name) => {
         assert.equal(name, "vscode");
         return vscode;
@@ -86,27 +149,45 @@ try {
   );
   const subscriptions = [];
   module.exports.activate({ subscriptions });
-  assert.equal(subscriptions.length, 1);
-  assert.equal(registered.selector.language, "splatscript");
-  const tokens = registered.provider.provideDocumentSemanticTokens({
-    getText: () => "when I start\r\n  jump 3 blocks",
-  });
-  assert.equal(
-    JSON.stringify(tokens),
-    JSON.stringify([
-      [0, 0, 4, "splatEvent"],
-      [0, 5, 1, "splatWho"],
-      [0, 7, 5, "splatEvent"],
-      [1, 2, 4, "splatStep"],
-      [1, 7, 1, "splatNumber"],
-      [1, 9, 6, "splatNumber"],
-    ]),
+  for (const { selector } of Object.values(registered))
+    assert.equal(selector.language, "splatscript");
+  // What the bundle makes is from another realm: compared as JSON.
+  const same = (given, wanted) =>
+    assert.equal(JSON.stringify(given), JSON.stringify(wanted));
+  same(await registered.colors.provider.provideDocumentSemanticTokens(script), [
+    [0, 0, 4, "splatEvent"],
+    [0, 5, 1, "splatWho"],
+    [0, 7, 5, "splatEvent"],
+    [1, 2, 4, "splatStep"],
+    [1, 7, 1, "splatNumber"],
+    [1, 9, 6, "splatNumber"],
+    [2, 2, 6, "splatFunction"],
+    [3, 0, 3, "splatEvent"],
+  ]);
+  const place = { line: 0, character: 6 };
+  const hover = await registered.hover.provider.provideHover(script, place);
+  assert.match(hover.contents[0].value, /^```splatscript\nwhen I start\n/);
+  const items = await registered.completion.provider.provideCompletionItems(
+    script,
+    { line: 2, character: 4 },
   );
+  assert.ok(items.some((item) => item.label === "jump"));
+  while (!shown.size) await new Promise((done) => setTimeout(done, 10));
+  same(
+    shown
+      .get("guard")
+      .map(({ range, severity, code }) => [range.line, severity, code]),
+    [
+      [1, 0, "phrase.not-understood-meant"],
+      [2, 0, "phrase.unknown-word"],
+    ],
+  );
+  for (const part of subscriptions) part.dispose();
   const { contributes } = JSON.parse(
     fs.readFileSync(path.join(inside, "package.json"), "utf8"),
   );
   assert.deepEqual(
-    [...registered.legend.types],
+    [...registered.colors.legend.types],
     contributes.semanticTokenTypes.map((type) => type.id),
   );
   console.log(
