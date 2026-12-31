@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0 (2026-12-31)
+
 - Color `dump` as `log` is colored.
 
 ## 0.10.0 (2026-12-31)
