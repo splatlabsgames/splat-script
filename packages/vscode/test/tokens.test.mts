@@ -81,7 +81,9 @@ test("the scripts here use every role a file can have", () => {
 test("the extension's own code uses no Node", () => {
   const src = new URL("../src/", import.meta.url);
   // It loads Node only as it is used, which the smoke test tries.
-  const files = fs.readdirSync(src).filter((file) => file !== "computer.ts");
+  const files = fs
+    .readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts") && file !== "computer.ts");
   assert.ok(files.includes("extension.ts"));
   for (const file of files)
     assert.doesNotMatch(

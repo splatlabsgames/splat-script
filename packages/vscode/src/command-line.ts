@@ -33,7 +33,7 @@ export async function jobFor(
  * The nearest folder above a script with a game in it, found the way splat
  * does: a game reads nothing whose name starts with a dot.
  */
-async function gameAround(
+export async function gameAround(
   path: string,
   namesIn: (folder: string) => Promise<readonly string[]>,
 ): Promise<string | undefined> {

@@ -67,7 +67,7 @@ test("what nobody can say is a problem", () => {
   ]);
   const [check] = fileProblems(
     splat,
-    'when I start\n  if my helth < 50\n    log "x"\n  end\nend',
+    'when I start\n  if my health <\n    log "x"\n  end\nend',
   );
   assert.equal(check?.line, 1);
   assert.equal(check?.severity, "error");
@@ -125,4 +125,83 @@ test("a vocabulary that isn't one says why", () => {
   assert.throws(() => splatFromJson("["));
   assert.throws(() => splatFromJson("[]"), /isn't a vocabulary/);
   assert.throws(() => splatFromJson('{"words":[{"id":"x"}]}'));
+});
+
+/** A line in a rule. */
+const inRule = (line: string) => `when I start\n  ${line}\nend`;
+
+test("a property the words don't have is no error", () => {
+  // At the top of a script, as a game's own properties are set.
+  for (const line of [
+    "my health = 5",
+    "my attack damage = 2",
+    'my mood = "happy"',
+    "my x = 1",
+    "my family = {goblins}",
+    "my mood = my zeal + 1",
+  ])
+    assert.deepEqual(brief(line), [], line);
+  for (const line of [
+    "my attack damage = 2",
+    "my mood = my mood + 1 # my mood",
+    "{Hero}'s mood = 3",
+    "the {bat}'s attack damage = 9",
+    '{Window} title = "Den"',
+    "@x = my mood",
+    "@x = the {Hero}’s mood",
+    "@x = {Game} level",
+    "@x = my anger to the {Hero}",
+    "log my mood",
+    "say my mood",
+    "wait my mood seconds",
+    "repeat my mood times\n    jump\n  end",
+    "if my mood > 3 and the {Hero}'s mood < my zeal\n    jump\n  end",
+    'if my mood == "sad"\n    jump\n  end',
+  ])
+    assert.deepEqual(brief(inRule(line)), [], line);
+});
+
+test("a line with a property can still be wrong", () => {
+  const said = (script: string) =>
+    fileProblems(splat, script).map(
+      ({ line, start, end, message }) => `${line}:${start}-${end} ${message}`,
+    );
+  // It says what is wrong with the line, and not that "mood" is unknown.
+  assert.deepEqual(said("my mood = 5 +"), [
+    '0:12-13 A "+" needs a number or a @variable after it, like "@count + 2".',
+  ]);
+  assert.deepEqual(said("my mood ="), [
+    `0:0-9 I don't understand "my mood =".`,
+  ]);
+  for (const line of [
+    "my = 5",
+    "my health",
+    "my health 5",
+    "my health == 5",
+    "my health =",
+    "health = 5",
+    "my friend jumps",
+    "my friend jumps with 5",
+    "slowly my mood = 3",
+    "@x = [my mood, 2]",
+    "if my mood\n    jump\n  end",
+    "if my mood >\n    jump\n  end",
+    "if my friend sparkles\n    jump\n  end",
+    // One the words do have, with what it can't be.
+    'my size = "big"',
+  ]) {
+    const problems = fileProblems(splat, inRule(line));
+    assert.ok(
+      problems.some((each) => each.line === 1 && each.severity === "error"),
+      line,
+    );
+    for (const { message } of problems)
+      assert.doesNotMatch(message, /@property_/, line);
+  }
+});
+
+test("a line with a property the words don't have hides no other line's error", () => {
+  assert.deepEqual(brief("my mood = 3\nwhen I start\n  juggle\nend"), [
+    "2:2-8 error phrase.unknown-word",
+  ]);
 });

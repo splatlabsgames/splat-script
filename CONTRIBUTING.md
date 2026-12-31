@@ -46,7 +46,9 @@ four are here:
       [The colors](#the-colors).
 - [ ] The VS Code extension, which has the parser inside it. It needs a release
       of its own, with notes in its changelog, even when only the language
-      changed.
+      changed. It has a copy of the `splat` command's words too, which `pnpm words`
+      in `packages/vscode` makes again. See
+      [The VS Code extension](#the-vs-code-extension).
 
 And these are elsewhere, for maintainers. They get what is new once it is
 released:
@@ -117,3 +119,9 @@ do.
 
 It is in `packages/vscode`. To try it, open that folder in VS Code, run
 `pnpm build`, and press F5.
+
+`src/terminal` is a copy of the words of the
+[`splat` command](https://github.com/splatlabsgames/cli), for the scripts it runs. When
+they change there, run `pnpm words` in `packages/vscode`, with that repository beside
+this one, and commit what it writes. The copy has to fit the language here: after a
+change to the language that the command needs changing for, change the command first.

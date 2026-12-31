@@ -169,7 +169,7 @@
           "type": "string",
           "default": "",
           "scope": "resource",
-          "markdownDescription": "The words of the game these scripts are for: a JSON file, by its path from the workspace folder, such as `game/vocabulary.json`. It holds what `vocabularyData` gives for the game's vocabulary. Leave it empty for the [Splat Labs](https://splatlabs.games) games."
+          "markdownDescription": "The words of the game these scripts are for: a JSON file, by its path from the workspace folder, such as `game/vocabulary.json`. It holds what `vocabularyData` gives for the game's vocabulary. Or `splat`, for scripts that the `splat` command runs, or `splat-labs`, for the [Splat Labs](https://splatlabs.games) games. Leave it empty to have a script in a game's folder read with the words of `splat`, and any other with those of Splat Labs."
         },
         "splatScript.splatPath": {
           "type": "string",
@@ -371,6 +371,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "words": "node --import tsx scripts/terminal.mts && prettier --write src/terminal",
     "grammar": "node --import tsx scripts/grammar.mts && prettier --write package.json syntaxes",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test scripts",

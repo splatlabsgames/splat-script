@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   commandFrom,
+  gameAround,
   isMissingCommand,
   isSafeName,
   jobFor,
@@ -47,6 +48,14 @@ test("a game reads nothing that starts with a dot", async () => {
     await jobFor("run", "/home/cellar/.old/cook.splatscript", namesIn),
     { folder: "/home/cellar/.old", args: ["run", "cook.splatscript"] },
   );
+});
+
+test("a script is in a game when a folder above it has one", async () => {
+  assert.equal(
+    await gameAround("/home/castle/families/goblins.splatscript", namesIn),
+    "/home/castle",
+  );
+  assert.equal(await gameAround("/home/maths.splatscript", namesIn), undefined);
 });
 
 test("test names the script, in a game too", async () => {

@@ -8,6 +8,7 @@ import {
   wordOf,
   type Verb,
 } from "./command-line";
+import { namesIn } from "./games";
 
 const INSTALL = "https://github.com/splatlabsgames/cli#install";
 const SOURCE = "Splat Script";
@@ -39,16 +40,7 @@ async function start(verb: Verb, given?: vscode.Uri) {
   }
   if (!(await saveScripts())) return;
 
-  const job = await jobFor(verb, uri.path, async (path) => {
-    try {
-      const entries = await vscode.workspace.fs.readDirectory(
-        uri.with({ path }),
-      );
-      return entries.map(([name]) => name);
-    } catch {
-      return []; // A folder that can't be read has no game to play.
-    }
-  });
+  const job = await jobFor(verb, uri.path, namesIn(uri));
   if (!job.args.every(isSafeName)) {
     void vscode.window.showWarningMessage(
       "This script has a quote mark, a “%” or “${” in its file name. Rename it to run or test it here.",

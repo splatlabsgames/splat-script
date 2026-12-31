@@ -4,6 +4,9 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Don't show an error for a property the extension doesn't know, like `my attack damage = 2` or `{Hero}'s mood`. Which there are is up to the game. The rest of the line is still checked.
+- Read the scripts of a game for the `splat` command with that command's own words, like `terminal clear`. They were read with those of Splat Labs, and had errors they shouldn't. A game is a folder with a `game.splatscript` or a `levels` folder in it. For a script by itself, set `splatScript.vocabulary` to `splat`.
+
 ## 0.13.0 (2026-12-31)
 
 - Show what is wrong with a script as it is written, in Splat Script's own words. A file doesn't say whose script it is, so a line is an error only when it is one for every kind of script. An `import` is read from the script's folder, or one above it.

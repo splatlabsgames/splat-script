@@ -2,15 +2,20 @@ import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
 import type { SplatScript } from "@splatlabsgames/splat-script";
 import * as vscode from "vscode";
 
+import { Games } from "./games";
 import { splatFor, splatFromJson } from "./language";
+import { WINDOWED } from "./terminal/vocabulary";
 
 const SECTION = "splatScript";
 const SETTING = "vocabulary";
 
 /** Splat Script for each file, with the words of the game it is for. */
 export class Vocabularies implements vscode.Disposable {
-  /** For a file whose folder names no game. */
   readonly splatLabs = splatFor(SPLAT_LABS);
+  /** For the scripts that the splat command runs. */
+  private readonly terminal = splatFor(WINDOWED);
+
+  private readonly games = new Games();
 
   private readonly loaded = new Map<string, Promise<SplatScript | undefined>>();
   private readonly watchers = new Map<string, vscode.Disposable>();
@@ -20,6 +25,7 @@ export class Vocabularies implements vscode.Disposable {
   readonly onDidChange = this.changes.event;
 
   constructor() {
+    this.games.onDidChange(() => this.changes.fire());
     this.settings = vscode.workspace.onDidChangeConfiguration((change) => {
       if (!change.affectsConfiguration(`${SECTION}.${SETTING}`)) return;
       this.forget();
@@ -33,8 +39,12 @@ export class Vocabularies implements vscode.Disposable {
       .getConfiguration(SECTION, document.uri)
       .get<string>(SETTING, "")
       .trim();
+    if (path === "splat") return this.terminal;
+    if (path === "splat-labs") return this.splatLabs;
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-    if (!path || !folder) return this.splatLabs;
+    // Nobody has said, but only the splat command has games in folders.
+    if (!path || !folder)
+      return (await this.games.has(document)) ? this.terminal : this.splatLabs;
     const uri = vscode.Uri.joinPath(folder.uri, path);
     const key = uri.toString();
     let splat = this.loaded.get(key);
@@ -89,6 +99,7 @@ export class Vocabularies implements vscode.Disposable {
   dispose() {
     this.forget();
     this.settings.dispose();
+    this.games.dispose();
     this.changes.dispose();
   }
 }

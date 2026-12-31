@@ -6,6 +6,14 @@ import type {
 } from "@splatlabsgames/splat-script";
 
 import { ANYONE, ownersOf, plainLineEnds } from "./language";
+import {
+  NOT_KNOWING,
+  placeWritten,
+  saidOfProperties,
+  type Swap,
+  swapped,
+  waysToSwap,
+} from "./properties";
 
 /** A problem as the editor shows it: its line counted from 0. */
 export type FileProblem = {
@@ -23,10 +31,16 @@ const GAME_KNOWS: ReadonlySet<string> = new Set([
   "family.none-yet",
 ]);
 
+/** Problems a line only has for how a property was swapped (see properties.ts). */
+const OF_SWAPPING: ReadonlySet<string> = new Set([
+  "splat-labs/my-variable-top",
+  "step.outside-rule",
+  "word.wrong-owner",
+]);
+
 /**
- * The problems in a script, whoever's it is. A file doesn't say whose, and
- * "I see the {Hero}" is right for an enemy and wrong for a villager. So a line
- * has a problem only when it has one for every kind of owner.
+ * The problems in a script. A property the words don't have isn't one, as which
+ * there are is up to the game (see properties.ts).
  */
 export function fileProblems(
   splat: SplatScript,
@@ -34,6 +48,85 @@ export function fileProblems(
   sources?: ScriptSources,
 ): FileProblem[] {
   const source = plainLineEnds(text);
+  const problems = anyonesProblems(splat, source, sources);
+  const lines = source.split("\n");
+
+  let made = 0;
+  const variable = () => {
+    do made += 1;
+    while (source.includes(`@property_${made}`));
+    return `@property_${made}`;
+  };
+  const ways = new Map<number, Swap[][]>();
+  for (const { line, severity, code } of problems) {
+    if (severity !== "error" || !NOT_KNOWING.has(code) || ways.has(line))
+      continue;
+    const found = waysToSwap(lines[line]!, variable);
+    if (found.length) ways.set(line, found);
+  }
+  if (!ways.size) return problems;
+
+  const read = (swaps: ReadonlyMap<number, Swap[]>) =>
+    anyonesProblems(
+      splat,
+      lines.map((line, at) => swapped(line, swaps.get(at) ?? [])).join("\n"),
+      sources,
+    );
+  /** The lines that were only wrong for their properties. */
+  const right = new Map<number, Swap[]>();
+  /** Those with something else wrong, which is what to say. */
+  const wrong = new Map<number, Swap[]>();
+  const most = Math.max(...[...ways.values()].map((each) => each.length));
+  for (let way = 0; way < most; way += 1) {
+    const tried = new Map(
+      [...ways].flatMap(([line, each]) =>
+        !right.has(line) && each[way] ? [[line, each[way]] as const] : [],
+      ),
+    );
+    if (!tried.size) continue;
+    const errors = read(new Map([...right, ...tried])).filter(
+      (each) => each.severity === "error",
+    );
+    for (const [line, swaps] of tried) {
+      const here = errors.filter((each) => each.line === line);
+      if (!here.length) right.set(line, swaps);
+      else if (
+        !wrong.has(line) &&
+        !here.some(({ code }) => OF_SWAPPING.has(code))
+      )
+        wrong.set(line, swaps);
+    }
+  }
+
+  const swaps = new Map([...wrong, ...right]);
+  if (!swaps.size) return problems;
+  return read(swaps).flatMap((problem) => {
+    const here = swaps.get(problem.line) ?? [];
+    // What is only said of the @variable, such as that nothing keeps it.
+    if (
+      problem.severity !== "error" &&
+      here.some(({ variable }) => problem.message.includes(variable))
+    )
+      return [];
+    return {
+      ...problem,
+      start: placeWritten(problem.start, here, false),
+      end: placeWritten(problem.end, here, true),
+      message: saidOfProperties(problem.message, here),
+    };
+  });
+}
+
+/**
+ * The problems in a script, whoever's it is. A file doesn't say whose, and
+ * "I see the {Hero}" is right for an enemy and wrong for a villager. So a line
+ * has a problem only when it has one for every kind of owner.
+ */
+function anyonesProblems(
+  splat: SplatScript,
+  source: string,
+  sources?: ScriptSources,
+): FileProblem[] {
   const read = (owner: ScriptOwner) =>
     splat
       .parse(source, { owner, sources })
