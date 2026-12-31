@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.14.0 (2026-12-31)
+
 - A test can start one of the script's other rules, with a spy on it. `@spy = spy on when I start` makes the spy, a record that names the rule by its first line, and `trigger @spy` starts the rule and waits until it is over. Both go only in the five rules for testing. The new word is `set_spy`, a line that was read has the rule's key in `spies`, and a trigger that starts a spy has the variable in `spy`. The errors are `spy.outside-test`, `spy.needs-rule`, `spy.no-rule`, `spy.test-rule` and `spy.trigger-alone`.
 
 - A spy holds `rule`, `timeout`, `happy`, `error` and `tests`. After `trigger @spy`, `happy` says whether the rule came to its end, `error` says why it didn't (`"Timed out"`, `"Stopped"` or `"No such rule"`), and `tests` has a record for each `test if` line the rule came to, with `happy`, `words` and `line`. A rule that is still going after `timeout` seconds of the game's time is stopped: 10, until the test sets it. The specification has it all in chapter 6, under Spies.
