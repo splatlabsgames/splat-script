@@ -194,3 +194,127 @@ test("nothing starts the five rules but the one who tests the script", () => {
     "after testing",
   ]);
 });
+
+/**
+ * What a script logs when a tool starts its rules for testing in this
+ * order, each as "before_test", or "testing:its name" for a test with one.
+ * Each has five ticks, and `when I start` runs first.
+ */
+function tested(source: string, order: readonly string[]): string[] {
+  const logs: string[] = [];
+  let next: { word: string; name?: string } | undefined;
+  const player = createScriptPlayer(splat, {
+    sources: () => undefined,
+    starts(turn) {
+      if (turn.fresh) turn.fire("when_start");
+    },
+    events(turn) {
+      if (!next) return;
+      const { word, name } = next;
+      next = undefined;
+      turn.fire(word, (at) => turn.ruleArgs(at).text === name);
+    },
+  });
+  player.log.listen(({ text }) => logs.push(text));
+  const stage = player.stage([{ id: "Baker", owner, source }], {
+    random: () => 0.5,
+  });
+  const run = (start?: typeof next) => {
+    next = start;
+    for (let tick = 0; tick < 5; tick += 1) stage.step();
+  };
+  run();
+  for (const each of order) {
+    const [word, name] = each.split(":");
+    run({ word: word!, ...(name === undefined ? {} : { name }) });
+  }
+  return logs;
+}
+
+const ONE_TEST = [
+  "before_testing",
+  "before_test",
+  "testing",
+  "after_test",
+  "after_testing",
+];
+
+test("a local in a rule for testing is all five rules', and stays between them", () => {
+  assert.deepEqual(
+    tested(
+      [
+        rule("when I start", "@m = 1"),
+        rule("before testing", "local @made = 1"),
+        rule("before test", "local @m = 5", 'log "before test @m, @made"'),
+        rule("when testing", "@m = @m + 1", 'log "test @m, @made"'),
+        rule("after test", 'log "after test @m"', "@m = nothing"),
+        rule("after testing", 'log "after testing [@m] @made"'),
+      ].join(""),
+      ONE_TEST,
+    ),
+    ["before test 5, 1", "test 6, 1", "after test 6", "after testing [] 1"],
+  );
+});
+
+test("no other rule sees what the rules for testing made local, and it changes no shared one", () => {
+  assert.deepEqual(
+    tested(
+      [
+        rule("when I start", "@m = 1"),
+        rule("before test", "local @m = 5"),
+        rule("when testing", "@m = @m + 1", 'trigger "alarm"', 'log "test @m"'),
+        rule('when "alarm"', 'log "alarm @m"', "@m = @m + 10"),
+        rule("after test", 'log "after test @m, and shared @m"'),
+      ].join(""),
+      ONE_TEST,
+    ),
+    ["alarm 1", "test 6", "after test 6, and 11"],
+  );
+});
+
+test("a function that a rule for testing calls doesn't see its locals", () => {
+  assert.deepEqual(
+    tested(
+      [
+        "learn peek\n  give back @m\nend\n",
+        rule("when I start", "@m = 1"),
+        rule("before test", "local @m = 5"),
+        rule("when testing", "@seen = peek", 'log "test @m, peek @seen"'),
+      ].join(""),
+      ONE_TEST,
+    ),
+    ["test 5, peek 1"],
+  );
+});
+
+test("a local of the rules for testing is carried from one test to the next", () => {
+  assert.deepEqual(
+    tested(
+      [
+        rule("before testing", "local @count = 0"),
+        rule('when testing "one"', "@count = @count + 1", 'log "one @count"'),
+        rule('when testing "two"', "@count = @count + 1", 'log "two @count"'),
+        rule(
+          "after testing",
+          'log "after [@count], and shared [shared @count]"',
+        ),
+      ].join(""),
+      ["before_testing", "testing:one", "testing:two", "after_testing"],
+    ),
+    ["one 1", "two 2", "after [2], and shared []"],
+  );
+});
+
+test("local in a rule for testing has no problems, and gives a shared variable no type", () => {
+  assert.deepEqual(
+    problems(
+      [
+        rule("before test", "local @m = 5"),
+        rule("when testing", "test if @m == 5"),
+        rule("after test", "@m = nothing"),
+        rule("when I start", '@m = "words"'),
+      ].join(""),
+    ),
+    [],
+  );
+});

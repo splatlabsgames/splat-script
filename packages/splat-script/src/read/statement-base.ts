@@ -109,7 +109,10 @@ export abstract class StatementReader {
   protected inLearn = false;
   /** That function's @values, and those of the "repeat"s being read in it. */
   protected ownNames: string[] = [];
-  /** The @variables that function's "local" lines have made so far. */
+  /**
+   * The @variables the "local" lines have made so far, in the function or
+   * the rule being read.
+   */
   protected locals = new Set<string>();
   /** The rule being read (scriptRuleKey), and its "when" line as written. */
   protected rule: { key: string; written: string } | undefined;

@@ -382,6 +382,12 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   /** Its own @variables no other script can reach. */
   secret?: string[];
   /**
+   * The @variables that "local" lines in its five rules for testing have
+   * made (SCRIPT_TEST_RULES). They are those rules' alone, whichever of
+   * them is running, and are kept from one to the next.
+   */
+  tests?: ScriptVariables<Game>;
+  /**
    * Shared @variables it set that aren't in the game's store yet, oldest
    * first (see takeScriptWrites).
    */

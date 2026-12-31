@@ -382,7 +382,8 @@ game's, or a function of the script's own.
 It can't start as one of the language's own does (`own-start`), though `exit` and
 `write the json of` are only among those in a game that
 [has them](09-running.md#features). A `local` line is
-one that sets a variable, for a [function's own](03-values.md#a-functions-own).
+one that sets a variable, for a [function's own](03-values.md#a-functions-own)
+or a [rule's own](03-values.md#a-rules-own).
 A game's word may start with a variable it sets, as in
 `@reply = the answer to "Ready?"`.
 

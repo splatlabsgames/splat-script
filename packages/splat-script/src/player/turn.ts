@@ -3,6 +3,7 @@
  * change things. The steps, the checks and the rules are in files of their
  * own (steps.ts, conditions.ts, rules.ts), and all work on this.
  */
+import { SCRIPT_TEST_RULES } from "../core-words";
 import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "../ids";
 import type { SplatScript } from "../language";
 import {
@@ -236,7 +237,9 @@ export function isCountFrame(frame: ScriptFrame | undefined): boolean {
 /**
  * A `local @line`'s entry in its function's frame, under a name no
  * @variable can have: only the function it's in finds it there, not the
- * ones it calls, which see its @values.
+ * ones it calls, which see its @values. A rule's is kept the same way, in
+ * a frame of the rule's own at the bottom, which the functions it calls
+ * don't look into either.
  */
 const localName = (name: string) => ` local ${name}`;
 
@@ -719,6 +722,8 @@ export class Turn {
     const place = framePlace(frames, name);
     if (place)
       return frames[place.at]!.find((entry) => entry[0] === place.entry)![1];
+    const tests = this.testLocals();
+    if (tests && Object.hasOwn(tests, name)) return tests[name]!;
     const { mine } = this.state;
     if (mine && Object.hasOwn(mine, name)) return mine[name]!;
     return this.sharedVariable(name);
@@ -871,6 +876,12 @@ export class Turn {
       );
       return;
     }
+    // One the rules for testing made their own.
+    const tests = this.testLocals();
+    if (tests && Object.hasOwn(tests, name)) {
+      this.state.tests = { ...tests, [name]: value };
+      return;
+    }
     // The script's own, when it has one by that name.
     const { mine } = this.state;
     if (mine && Object.hasOwn(mine, name)) {
@@ -881,16 +892,51 @@ export class Turn {
   }
 
   /**
+   * Whether the lines running are those of one of the five rules for
+   * testing itself, and not of a function it called.
+   */
+  private inTestRule(): boolean {
+    const { run } = this.state;
+    return (
+      run !== undefined &&
+      run.fn === undefined &&
+      SCRIPT_TEST_RULES.has(this.program.rules[run.rule]?.event ?? "")
+    );
+  }
+
+  /**
+   * What the rules for testing have made their own, when one of them is
+   * what is running. A function it calls doesn't see them, as it doesn't
+   * see what any other rule or function made local.
+   */
+  private testLocals(): ScriptVariables | undefined {
+    return this.state.tests && this.inTestRule() ? this.state.tests : undefined;
+  }
+
+  /**
    * `local @line = …`, before the line sets it: @line is the running
-   * function's own from here on. It begins as what @line is now, for a
-   * line that reads it too ("local @line = @line + 1").
+   * function's own from here on, or the running rule's. It begins as what
+   * @line is now, for a line that reads it too ("local @line = @line + 1").
+   * In one of the five rules for testing it is all five's, and stays when
+   * the rule is over.
    */
   makeLocal(name: string): void {
     const frames = this.state.locals ?? [];
     let at = frames.length - 1;
     while (at >= 0 && isCountFrame(frames[at])) at -= 1;
-    if (at < 0) return;
     const entry = localName(name);
+    // No function is running, and the rule has no frame yet: all that is
+    // above are the "repeat"s it is in.
+    if (at < 0) {
+      if (!this.state.run || this.state.run.fn !== undefined) return;
+      const now = this.variable(name);
+      if (this.inTestRule()) {
+        const { tests } = this.state;
+        if (!tests || !Object.hasOwn(tests, name))
+          this.state.tests = { ...tests, [name]: now };
+      } else this.state.locals = [[[entry, now]], ...frames];
+      return;
+    }
     if (frames[at]!.some((each) => each[0] === entry)) return;
     const now = this.variable(name);
     this.state.locals = frames.map((frame, index) =>

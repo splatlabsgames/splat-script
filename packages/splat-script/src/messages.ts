@@ -464,13 +464,13 @@ export const SCRIPT_MESSAGES = {
   "give-back.outside-function":
     '"give back" only goes inside a function, between "learn to …" and "end".',
   "local.outside-function":
-    '"local" only goes inside a function, between "learn to …" and "end". Everywhere else, leave it out.',
+    '"local" only goes inside a function or a rule, before its "end". Everywhere else, leave it out.',
   "local.needs-set":
     '"local" goes in front of a line that gives a variable a value, like "local @${name} = 0".',
   "local.not-plain":
     '"local" goes right in front of a plain @variable, like "local @count = 0".',
   "local.taken":
-    '@${name} already belongs to this function. Leave out "local" to change it, or pick another name.',
+    '@${name} already belongs to this ${where}. Leave out "local" to change it, or pick another name.',
   "learn.name-and-go":
     "A function's name can't end in \"and go\": that's how a line says not to wait. Try another name.",
   "learn.twice":

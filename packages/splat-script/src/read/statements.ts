@@ -175,7 +175,9 @@ export class Parser extends ControlReader {
       ? scriptWordOf(this.splat, event.word).target === true
       : false;
     this.ruleWord = event?.word;
+    this.locals = new Set();
     const { body, hadLines } = this.readBody(node.body);
+    const locals = [...this.locals];
     this.closeWith(node.end, { word: "when", header });
     this.inHeard = false;
     this.brings = undefined;
@@ -187,6 +189,7 @@ export class Parser extends ControlReader {
     return event
       ? {
           event,
+          ...(locals.length ? { locals } : {}),
           body,
           written: header.text.text,
           ...(header.logged ? { log: true as const } : {}),
@@ -560,21 +563,23 @@ export class Parser extends ControlReader {
   }
 
   /**
-   * Whether a "local @line = …" can go here, after saying why not: in a
-   * function, on a line that sets a plain @variable the function hasn't
-   * already as one of its @values or a "repeat"'s.
+   * Whether a "local @line = …" can go here, in a function or a rule,
+   * after saying why not: on a line that sets a plain @variable which isn't
+   * one of the function's @values already, or a "repeat"'s.
    */
   private localFits(line: ScriptLine): boolean {
     const [into, sets] = line.tokens;
     const name = into?.type === "variable" ? into.value : undefined;
-    const problem = !this.inLearn
-      ? this.say("local.outside-function")
-      : name === undefined || !/^[a-z0-9_]+$/i.test(name)
+    const problem =
+      name === undefined || !/^[a-z0-9_]+$/i.test(name)
         ? this.say("local.not-plain")
         : sets?.type !== "word" || !sets.binding
           ? this.say("local.needs-set", { name })
           : this.ownNames.includes(name)
-            ? this.say("local.taken", { name })
+            ? this.say("local.taken", {
+                name,
+                where: this.inLearn ? "function" : "rule",
+              })
             : undefined;
     if (problem) this.error(line, problem);
     return !problem;

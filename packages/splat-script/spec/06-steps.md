@@ -548,6 +548,10 @@ end
 - **Each of the five is a rule like any other** once it has started. It can
   wait, set off a trigger and run functions, and its steps do what they always
   do. A `test if` line in any of them is a check.
+- **A variable that one of the five makes [`local`](03-values.md#a-rules-own) is
+  the five's together,** and is kept from one to the next. No other rule and no
+  function sees it, so a test can set up what it needs without changing a
+  variable of the game's.
 - **Any script may have them,** whoever it belongs to, and so may a
   [library](04-math-and-functions.md#libraries), to test its functions.
 - **`before` starts no other rule,** and `after test` and `after testing` are

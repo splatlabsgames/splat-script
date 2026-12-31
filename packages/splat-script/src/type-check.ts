@@ -22,6 +22,7 @@ import {
 } from "./builtins";
 import { scriptEntityOf } from "./check/names";
 import { type ScriptCondition, scriptCoreCheck } from "./conditions";
+import { SCRIPT_TEST_RULES } from "./core-words";
 import type { ScriptFileRead } from "./files";
 import { SCRIPT_ME_ID, scriptIdKey, variableOfScriptId } from "./ids";
 import type { SplatScript } from "./language";
@@ -425,8 +426,20 @@ function walkScript(
     read.results.clear();
   };
   walkStatements(parsed.setup, own, visitWithResults);
-  for (const rule of parsed.rules)
-    walkStatements(rule.body, own, visitWithResults);
+  // What the five rules for testing make local is all five's.
+  const tests = parsed.rules.flatMap((rule) =>
+    SCRIPT_TEST_RULES.has(rule.event.word) ? (rule.locals ?? []) : [],
+  );
+  for (const rule of parsed.rules) {
+    const locals = SCRIPT_TEST_RULES.has(rule.event.word)
+      ? tests
+      : (rule.locals ?? []);
+    walkStatements(
+      rule.body,
+      locals.length ? new Set([...own, ...locals]) : own,
+      visitWithResults,
+    );
+  }
   for (const word of parsed.words)
     walkStatements(
       word.body,

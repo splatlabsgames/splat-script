@@ -138,7 +138,7 @@ end`),
   );
 });
 
-test("local only goes inside a function, on a plain variable", () => {
+test("local only goes inside a function or a rule, on a plain variable", () => {
   const inside = (line: string) =>
     problems(`learn to try with @given
   repeat for @i from 1 to 2
@@ -157,9 +157,29 @@ end`);
   assert.deepEqual(problems("local @x = 1"), [
     "error local.outside-function on 1",
   ]);
-  assert.deepEqual(problems("when I start\n  local @x = 1\nend"), [
-    "error local.outside-function on 2",
-  ]);
+  assert.deepEqual(problems("when I start\n  local @x = 1\nend"), []);
+  const inRule = (line: string) =>
+    problems(`when I start
+  repeat for @i from 1 to 2
+    ${line}
+  end
+end`);
+  assert.deepEqual(inRule("local @x = 1"), []);
+  assert.deepEqual(inRule("log local @x = 1"), []);
+  assert.deepEqual(inRule("local @i = 1"), ["error local.taken on 3"]);
+  assert.deepEqual(inRule("local my @x = 1"), ["error local.not-plain on 3"]);
+  assert.deepEqual(inRule("local @x"), ["error local.needs-set on 3"]);
+  assert.equal(
+    village
+      .parse(
+        "when I start\n  repeat for @i from 1 to 2\n    local @i = 1\n  end\nend",
+        {
+          owner: SPEC_OWNERS.person,
+        },
+      )
+      .problems[0]!.message.startsWith("@i already belongs to this rule."),
+    true,
+  );
   assert.deepEqual(inside("local @x is 1"), [
     "error strict.assignment.is on 3",
   ]);
@@ -212,5 +232,136 @@ end`;
   assert.equal(
     village.format(source, owner).trim().includes("local @x ="),
     true,
+  );
+  const inRule = `when I start
+  local @x = "a",
+    "b"
+  log "@x"
+end`;
+  assert.deepEqual(problems(inRule), []);
+  assert.equal(
+    village.blocks.write(village.blocks.read(inRule, owner)),
+    inRule,
+  );
+  assert.equal(village.format(inRule, owner).trim(), inRule);
+});
+
+test("a local variable in a rule is the rule's, and gone after it", () => {
+  assert.deepEqual(
+    logs(`when I start
+  @line = 1
+  trigger "alarm"
+  log "after @line"
+end
+
+when "alarm"
+  local @line = 5
+  @line = @line + 1
+  log "inside @line"
+end`),
+    ["inside 6", "after 1"],
+  );
+});
+
+test("a rule's local starts afresh each time the rule starts", () => {
+  assert.deepEqual(
+    logs(`when I start
+  trigger "alarm"
+  trigger "alarm"
+end
+
+when "alarm"
+  log "[@line]"
+  local @line = "seen"
+end`),
+    ["[]", "[]"],
+  );
+});
+
+test("a rule's local line can read the variable it hides", () => {
+  assert.deepEqual(
+    logs(`when I start
+  @line = 1
+  local @line = @line + 1
+  log "@line, and shared @line"
+end`),
+    ["2, and 1"],
+  );
+});
+
+test("a function the rule calls doesn't see or change the rule's local", () => {
+  assert.deepEqual(
+    logs(`learn to change
+  log "called @line"
+  @line = 9
+end
+
+when I start
+  @line = 1
+  local @line = 5
+  change
+  log "after @line, and shared @line"
+end`),
+    ["called 1", "after 5, and 9"],
+  );
+});
+
+test("a rule's local made in a repeat outlives it, and a function's own is apart", () => {
+  assert.deepEqual(
+    logs(`learn to peek
+  local @last = "mine"
+  give back @last
+end
+
+when I start
+  repeat for @i from 1 to 3
+    local @last = @i
+    @seen = peek
+  end
+  log "@last, @seen"
+end`),
+    ["3, mine"],
+  );
+});
+
+test("a rule's local keeps its value while the rule waits", () => {
+  assert.deepEqual(
+    logs(`when I start
+  local @line = 5
+  wait 1 second
+  log "@line"
+end`),
+    ["5"],
+  );
+});
+
+test("a rule that takes over doesn't see the local of the rule it stopped", () => {
+  assert.deepEqual(
+    logs(
+      `when I start
+  local @line = 5
+  wait 5 seconds
+end
+
+after 1 second
+  log "[@line]"
+end`,
+      3,
+    ),
+    ["[]"],
+  );
+});
+
+test("a local in a rule gives the shared variable no type", () => {
+  assert.deepEqual(
+    problems(`when I start
+  local @line = 5
+  log "@line"
+end
+
+when "alarm"
+  @line = "words"
+end`),
+    [],
   );
 });

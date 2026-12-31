@@ -188,6 +188,7 @@ export function misspeltVariables(
 ): ScriptProblem[] {
   const sets = new Set<string>([
     ...words.flatMap((word) => [...word.params, ...(word.locals ?? [])]),
+    ...rules.flatMap((rule) => rule.locals ?? []),
     ...setElsewhere,
   ]);
   /** "shared @x" and a character's own @x are the same name here. */

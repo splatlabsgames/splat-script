@@ -242,6 +242,11 @@ export const SCRIPT_WORD_DEPTH = 16;
 
 export type ScriptRule = {
   event: ScriptCall;
+  /**
+   * The @variables its "local" lines make, which are its own. Those of one
+   * of the five rules for testing are all five's (SCRIPT_TEST_RULES).
+   */
+  locals?: string[];
   body: ScriptStatement[];
   /** Its "when" line as written ("when I start"), for the log. */
   written: string;

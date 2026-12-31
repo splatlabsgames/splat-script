@@ -5,6 +5,12 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- `local` goes in a rule as it does in a function: `local @count = 0` makes `@count` the rule's own, from that line until the rule ends. A function the rule calls doesn't see it, and nor does another rule. It was the error `local.outside-function` there, which is now only for a `local` outside any rule or function. A rule that was read has its `locals`, as a function has.
+
+- In the five rules for testing, a variable that one of them makes `local` is all five's, and stays from one to the next: `before test` can make what `when testing` reads and `after test` takes away. No other rule and no function sees it. The player keeps them in the script's state, under `tests`.
+
+- The message of `local.taken` says whether the variable belongs to the function or to the rule already, with a new part `where`.
+
 ## 0.11.0 (2026-12-31)
 
 - A script can test itself. Add `when testing`, a rule that is a test, with its `test if` lines as what it checks. A game never starts it: it starts only when a tool tests the script. With a name in quotes, `when testing "a meal heals"`, it is one test of several, as rules with different names are different rules. Its word is `testing`.

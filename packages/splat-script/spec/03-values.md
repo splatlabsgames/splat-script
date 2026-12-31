@@ -499,10 +499,12 @@ There are two kinds, and which one a name means depends on whose it is:
 
 `@name` in a script means the first of these that there is:
 
-1. a `local` variable or a value of the function that is running, or of a
-   `repeat for` it is inside
-2. the script's own variable
-3. the shared one
+1. a `local` variable of the function or the rule that is running, a value the
+   function takes, or the variable of a `repeat for` it is inside
+2. in one of the [rules for testing](#a-rules-own), a variable those rules made
+   `local`
+3. the script's own variable
+4. the shared one
 
 `shared @name` always means the shared one. `my @name`, anywhere but at the start
 of a line, is the same as `@name`. `{Baker}'s @name` is the Baker's own variable,
@@ -590,10 +592,97 @@ Ann, Bo
   `local.not-plain`.
 - A value the function takes, and one of a `repeat for`, is the function's
   already: `local.taken`.
-- Outside a function it is the error `local.outside-function`.
+- Outside any function or rule it is the error `local.outside-function`.
 
 `local` is only read this way in front of a variable, so a function's name can
 start with it.
+
+### A rule's own
+
+`local` does the same in a rule: the variable is the rule's own, from that line
+until the rule ends.
+
+<!-- script
+logs:
+  bee
+  @foo is still 1
+-->
+
+```splatscript
+when I start
+  @foo = 1
+  trigger "alarm"
+  log "\@foo is still @foo"
+end
+
+when "alarm"
+  local @foo = "bar"
+  @foo = "bee"
+  log "@foo"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+bee
+@foo is still 1
+```
+
+<!-- /gives -->
+
+- Each time the rule starts makes a new one. It is gone when the rule ends, and
+  when another rule takes over from it.
+- **Only that rule has it.** A function it calls neither sees nor changes it. Nor
+  does another rule of the script, also one that runs beside it or that it sets
+  off with a trigger.
+- It goes in front of the same lines as in a function, and the errors are the
+  same. The variable of a `repeat for` is the rule's already: `local.taken`.
+
+**In the rules for testing** it reaches further. The
+[five rules](06-steps.md#tests) are `before testing`, `before test`,
+`when testing`, `after test` and `after testing`. A variable that one of them
+makes `local` is the five's together, and no other rule's. So `before test` can
+make what a test needs without changing a variable of the game's:
+
+<!-- script -->
+
+```splatscript
+when I start
+  @coins = 3
+end
+
+before test
+  local @coins = 10
+end
+
+when testing "a payment takes coins"
+  @coins = @coins - 3
+  test if @coins == 7
+end
+
+when testing "starts with ten again"
+  test if @coins == 10
+end
+
+after testing
+  @coins = nothing
+end
+```
+
+- It is there from that line on, in all five rules and each time one of them
+  runs. It is not gone when the rule ends: one that a test makes or changes is
+  still there for the next test. What should not be carried on is set again in
+  `before test`, as above, or set to `nothing` in `after test`, or in
+  `after testing` for what `before testing` made.
+- A line with `local` for one that is there already only sets it.
+- **Only the lines of the five rules have it.** A function that one of them calls
+  doesn't see it. Nor does any other rule, also one that a test sets off with a
+  trigger: it reads and sets the script's own and the shared variables, as it
+  does in a game. In the example, `shared @coins` is 3 all along.
+- A tool that tests a script starts with none of them.
 
 ### When it is set
 

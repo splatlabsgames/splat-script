@@ -178,6 +178,8 @@ function giveBack(turn: Turn, instruction: Does<"return"> | undefined): void {
   const back = run.calls?.at(-1);
   if (!back) {
     state.run = undefined;
+    // What the rule made local goes with it.
+    state.locals = undefined;
     return;
   }
   run.calls = run.calls!.length > 1 ? run.calls!.slice(0, -1) : undefined;
