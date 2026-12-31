@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.10.0 (2026-12-31)
+
 - Know `dump`, which Splat Script now has. It is colored as `log` is.
 
 ## 0.9.0 (2026-12-31)
