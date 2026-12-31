@@ -203,6 +203,13 @@ export const SPLAT_LABS_RULES: HighlightRules = {
         inside: ["values"],
       },
       [["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}(?:'s)?", "id"]],
+      [
+        ["(?<![!<>=])=(?![!<>=])", "set"],
+        ["[ \\t]*"],
+        ["spy[ \\t]+on(?![\\w'-])", "function"],
+        ["[ \\t]+"],
+        ["(?:whenever|before|after|every|when)(?![\\w'-])", "event"],
+      ],
       [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
       [["(?<![!<>=])=(?![!<>=])", "set"]],
       [

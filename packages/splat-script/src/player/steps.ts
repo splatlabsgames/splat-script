@@ -21,6 +21,7 @@ import {
 } from "../values";
 import { scriptWordOf, type WordDef } from "../words";
 import { writeFile } from "./files";
+import { newSpy, noteSpyTest } from "./spies";
 import { SCRIPT_NO_THING, type Turn } from "./turn";
 import type { ScriptDoing, ScriptMode } from "./types";
 
@@ -212,13 +213,19 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
   },
   test(turn, args) {
     const { tests } = turn.parts;
-    if (tests.on() && args.condition && turn.state.run)
+    const { run } = turn.state;
+    // In a rule a spy started, it is one of the spy's tests too.
+    const spied = run?.spy !== undefined;
+    if (!args.condition || !run || (!tests.on() && !spied)) return;
+    const passed = turn.holds(args.condition);
+    if (tests.on())
       tests.write({
         who: turn.world.who ?? "Script",
         text: args.text ?? "",
-        passed: turn.holds(args.condition),
+        passed,
         seconds: turn.tick / turn.world.ticksPerSecond,
       });
+    if (spied) noteSpyTest(run, passed, args.text ?? "", turn.line);
   },
   set_variable(turn, args) {
     if (args.variable)
@@ -231,6 +238,10 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
     // "@seen is whether I see {Hero}": yes or no, now.
     if (args.variable && args.condition && turn.state.run)
       turn.setVariable(args.variable, turn.holds(args.condition));
+  },
+  set_spy(turn, args) {
+    // "@spy = spy on when I start": a spy that nothing has started yet.
+    if (args.variable) turn.setVariable(args.variable, newSpy(turn, args));
   },
   set_random(turn, args) {
     if (!args.variable) return;

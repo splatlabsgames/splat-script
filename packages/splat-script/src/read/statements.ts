@@ -16,7 +16,14 @@ import { readScriptCondition } from "../conditions";
 import { scriptIdKey, scriptThingShown } from "../ids";
 import { isExitOff } from "../exits";
 import { isImportLine } from "../imports";
-import { readPropertyVariable, scriptPropertyShown } from "../lexer";
+import { SCRIPT_TEST_RULES } from "../core-words";
+import {
+  readPropertyVariable,
+  readTheirVariable,
+  readTriggerVariable,
+  scriptPropertyShown,
+  scriptVariableShown,
+} from "../lexer";
 import {
   firstWord,
   isElseLine,
@@ -27,6 +34,7 @@ import {
   scriptLineIndent,
 } from "../lines";
 import {
+  EVENT_STARTS,
   isEventWithoutWhen,
   readScriptPhrase,
   type ScriptCall,
@@ -148,6 +156,12 @@ export class Parser extends ControlReader {
       }
       this.reportOutsideRule(node, endedAt);
     }
+    // A spy is on a rule the script has, its own or its family's.
+    const family = this.context.family?.rules;
+    const own = new Set(rules.map(({ event }) => scriptRuleKey(event)));
+    for (const { key, written, line } of this.spies)
+      if (!own.has(key) && !family?.has(key))
+        this.error(line, this.say("spy.no-rule", { rule: written }));
     return rules;
   }
 
@@ -390,6 +404,7 @@ export class Parser extends ControlReader {
         }
       }
       if (line.broken || isImportLine(this.splat, line, false)) continue;
+      line = this.loggedSpyTrigger(line);
       if (!this.triggerValuesFit(line)) continue;
       if (line.local && !this.localFits(line)) continue;
       if (node.kind === "repeat") {
@@ -432,7 +447,8 @@ export class Parser extends ControlReader {
         const trigger = this.readTrigger(line);
         if (trigger) {
           body.push(trigger);
-          this.triggerSends.push({ trigger, line });
+          if (trigger.spy === undefined)
+            this.triggerSends.push({ trigger, line });
         }
         continue;
       }
@@ -534,7 +550,13 @@ export class Parser extends ControlReader {
         });
         continue;
       }
-      const call = this.readStep(line);
+      const spy = this.readSpy(line);
+      const call =
+        spy === undefined
+          ? this.readStep(line)
+          : spy && this.hooks.step
+            ? this.hooks.step(spy, line, this.reading, "step")
+            : spy;
       if (call?.word === "give_back") {
         if (this.inLearn)
           body.push({
@@ -560,6 +582,94 @@ export class Parser extends ControlReader {
       if (call) body.push({ type: "command", ...call, ...logged });
     }
     return { body, hadLines };
+  }
+
+  /**
+   * `log trigger @m`, in a rule for testing: after "log" the lexer takes
+   * "trigger @m" for a value a trigger brought, which no rule for testing
+   * has. It is the line that starts a spy, with "log" in front.
+   */
+  private loggedSpyTrigger(line: ScriptLine): ScriptLine {
+    const [only] = line.tokens;
+    if (
+      !line.logged ||
+      line.tokens.length !== 1 ||
+      only?.type !== "variable" ||
+      !this.inTesting()
+    )
+      return line;
+    const name = readTriggerVariable(only.value);
+    if (name === undefined || !/^[a-z0-9_]+$/i.test(name)) return line;
+    const { line: number, start, end } = only;
+    return {
+      ...line,
+      tokens: [
+        {
+          type: "word",
+          value: "trigger",
+          line: number,
+          start,
+          end: start + "trigger".length,
+        },
+        { ...only, value: name, start: end - name.length - 1 },
+      ],
+    };
+  }
+
+  /**
+   * `@spy = spy on when I start`, in a rule for testing: a spy on one of the
+   * script's rules, named by its first line. The rule is read as a first
+   * line is, so the two are the same rule when they read the same.
+   * Undefined when the line isn't one; null when it can't be read (the
+   * problem is reported).
+   */
+  private readSpy(line: ScriptLine): ScriptCall | null | undefined {
+    const [into, is, spy, on, ...rest] = line.tokens;
+    if (
+      into?.type !== "variable" ||
+      !isWordToken(is, "is") ||
+      !isWordToken(spy, "spy") ||
+      readTriggerVariable(into.value) !== undefined ||
+      readTheirVariable(into.value) ||
+      readPropertyVariable(into.value)
+    )
+      return undefined;
+    const variable = scriptVariableShown(this.splat, into.value);
+    if (!this.inTesting()) {
+      this.error(line, this.say("spy.outside-test"));
+      return null;
+    }
+    const first = rest[0];
+    if (
+      !isWordToken(on, "on") ||
+      !first ||
+      !EVENT_STARTS.has(first.type === "word" ? first.value : "")
+    ) {
+      this.error(
+        line,
+        this.say("spy.needs-rule", { variable, rule: this.examples.rule }),
+      );
+      return null;
+    }
+    const written = line.text.text.slice(first.start - line.text.start).trim();
+    const event = this.readWhen({
+      number: line.number,
+      tokens: rest,
+      broken: false,
+      text: { text: written, start: first.start, end: line.text.end },
+    });
+    if (!event) return null;
+    if (SCRIPT_TEST_RULES.has(event.word)) {
+      this.error(line, this.say("spy.test-rule", { rule: written }));
+      return null;
+    }
+    const key = scriptRuleKey(event);
+    this.spies.push({ key, written, line });
+    return {
+      word: "set_spy",
+      args: { variable: into.value, spies: key, text: written },
+      line: line.number,
+    };
   }
 
   /**

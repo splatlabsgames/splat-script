@@ -302,10 +302,17 @@ export type WordDef<Id extends string = string> = {
    * What it puts in its `{variable}`, for the notes on a @variable set
    * to two kinds of value: a "number", "words", "yes_no" or "mixed"
    * (either of the first two); its "value"; a "list" of its value's
-   * kind; or an "answer" the player picks or types.
+   * kind; an "answer" the player picks or types; or a "record".
    */
   variableType?:
-    "number" | "words" | "yes_no" | "mixed" | "value" | "list" | "answer";
+    | "number"
+    | "words"
+    | "yes_no"
+    | "mixed"
+    | "value"
+    | "list"
+    | "answer"
+    | "record";
   /** It says what its `{variable}` is for the whole game: "@x starts at 0". */
   declares?: true;
   /** Its `{variable}` is the script's own, not one every script shares. */

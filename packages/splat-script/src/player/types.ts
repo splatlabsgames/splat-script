@@ -14,7 +14,12 @@
 import type { ScriptEnding } from "../exits";
 import type { ScriptFileAs } from "../files";
 import type { ScriptArgs } from "../phrases";
-import type { ScriptListItem, ScriptPointer, ScriptValue } from "../values";
+import type {
+  ScriptListItem,
+  ScriptPointer,
+  ScriptRecord,
+  ScriptValue,
+} from "../values";
 import type { ScriptInstruction, ScriptProgram } from "./program";
 
 /** A game's own types, each of them optional. */
@@ -160,6 +165,10 @@ export type ScriptRun<Game extends ScriptGame = ScriptGame> = {
   event?: ScriptEvent<Game>;
   /** What the game's event brought: `trigger power-up` ("power-up"). */
   brings?: Readonly<Record<string, ScriptValueOf<Game>>>;
+  /** `trigger @spy` started it: the mark of the spy it runs for. */
+  spy?: string;
+  /** For a spy: each `test if` it has come to, for the spy's `tests`. */
+  tested?: readonly ScriptRecord[];
 } & Part<Game, "marks", None>;
 
 /** "{Baker} say hello", waited on until the Baker has done it. */
@@ -185,6 +194,23 @@ export type ScriptTelling = {
 export type ScriptTriggering = {
   token: string;
   startTick: number;
+  log?: string;
+};
+
+/**
+ * `trigger @spy`, waited on: until the rule the spy started is over, or has
+ * run for longer than the spy's `timeout`.
+ */
+export type ScriptSpying = {
+  /** This spy's own mark: its rule's run has it too (ScriptRun.spy). */
+  token: string;
+  /** The @variable the spy is in, which is filled in when it's over. */
+  variable: string;
+  startTick: number;
+  /** How long the rule may run: the spy's `timeout`, in ticks. */
+  ticks: number;
+  /** The rule is over: the tests it came to, and why it isn't happy. */
+  over?: { tests: readonly ScriptRecord[]; error?: string };
   log?: string;
 };
 
@@ -227,6 +253,7 @@ type ScriptKept<Game extends ScriptGame> = {
   waitUntilTick?: number;
   telling?: ScriptTelling;
   triggering?: ScriptTriggering;
+  spying?: ScriptSpying;
   doing?: ScriptDoing<Game>;
   asking?: ScriptAsking<Game>;
   /** The @values of the functions running now, innermost last. */
@@ -346,6 +373,8 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   telling?: ScriptTelling;
   /** Waiting until a trigger's listeners are done. */
   triggering?: ScriptTriggering;
+  /** Waiting until the rule a spy started is over. */
+  spying?: ScriptSpying;
   /**
    * The game's step it is in the middle of, for the game to carry on with.
    * In a script whose rules go side by side it is on their `tracks`.

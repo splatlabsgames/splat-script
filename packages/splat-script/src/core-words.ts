@@ -36,6 +36,7 @@ export type ScriptCoreWordId =
   | "set_item"
   | "remove_item"
   | "set_whether"
+  | "set_spy"
   | "set_random"
   | "goes_up_by"
   | "goes_down_by"
@@ -227,6 +228,16 @@ export const SCRIPT_CORE_WORDS: {
     patterns: [],
     example: "@big = whether @count > 3",
     help: "Remember whether a check is true right now, as yes or no.",
+  },
+  set_spy: {
+    id: "set_spy",
+    kind: "remember",
+    sets: true,
+    variableType: "record",
+    // "@spy = spy on" and a rule's first line: the parser reads the rule itself.
+    patterns: [],
+    example: "@spy = spy on when I start",
+    help: "In a test: remember a spy on one of the script’s rules. trigger @spy starts the rule, and then the spy holds how it went.",
   },
   set_random: {
     id: "set_random",

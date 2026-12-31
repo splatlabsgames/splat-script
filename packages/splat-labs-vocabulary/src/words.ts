@@ -312,6 +312,7 @@ export type ScriptWordId =
   // Remembering, asking and giving
   | "set_variable"
   | "set_whether"
+  | "set_spy"
   | "set_random"
   | "set_count"
   | "set_count_left"
@@ -3491,6 +3492,8 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     characters: EVERYONE,
     help: "Remember the answer to any check an “if” can make: yes or no. Then “if @seen” asks it again later.",
   },
+  // A spy is for the rules for testing, which are in no word list either.
+  { ...SCRIPT_CORE_WORDS.set_spy, characters: EVERYONE, unlisted: true },
   {
     // A character's own @variable.
     id: "my_variable",

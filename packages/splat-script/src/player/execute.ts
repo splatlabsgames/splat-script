@@ -21,7 +21,12 @@ import {
 import { SCRIPT_REPEAT_FOREVER, SCRIPT_REPEAT_LIMITS } from "../words";
 import { conditionHolds, explainCondition } from "./conditions";
 import { readFile } from "./files";
-import type { ScriptCheckPart, ScriptInstruction } from "./program";
+import { spyOver, startSpy } from "./spies";
+import {
+  type ScriptCheckPart,
+  type ScriptInstruction,
+  scriptInstructionLine,
+} from "./program";
 import { scriptLogValue } from "./reports";
 import {
   COUNT_AT,
@@ -103,6 +108,7 @@ function runInstruction(
         return;
       }
       run.step += 1;
+      turn.line = scriptInstructionLine(instruction);
       if (instruction.args.local) turn.makeLocal(instruction.args.variable!);
       if (instruction.log !== undefined && turn.logging)
         turn.loggedStep(instruction, instruction.log);
@@ -180,6 +186,8 @@ function giveBack(turn: Turn, instruction: Does<"return"> | undefined): void {
     state.run = undefined;
     // What the rule made local goes with it.
     state.locals = undefined;
+    // A spy started it: the rule that waits hears that it came to its end.
+    spyOver(turn, run);
     return;
   }
   run.calls = run.calls!.length > 1 ? run.calls!.slice(0, -1) : undefined;
@@ -593,6 +601,10 @@ function sendTrigger(
   run.step += 1;
   const { state, world } = turn;
   const { log } = trigger;
+  if (trigger.spy !== undefined) {
+    startSpy(turn, run, trigger.spy, log);
+    return;
+  }
   const depth = (run.event?.depth ?? 0) + 1;
   if (depth > SCRIPT_TRIGGER_DEPTH) {
     if (log !== undefined)

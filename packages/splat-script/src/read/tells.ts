@@ -11,6 +11,7 @@ import {
   scriptVariableId,
 } from "../ids";
 import {
+  readPropertyVariable,
   readTheirVariable,
   readTriggerVariable,
   scriptTriggerValues,
@@ -69,6 +70,28 @@ export abstract class TellReader extends CallReader {
           : `trigger ${scriptVariableShown(this.splat, (name as { value: string }).value)}`;
       this.error(line, this.say("trigger.read-only", { shown }));
       return null;
+    }
+    // "trigger @spy", in a rule for testing: the spy in @spy starts its rule.
+    if (
+      name?.type === "variable" &&
+      this.inTesting() &&
+      readTriggerVariable(name.value) === undefined &&
+      !readTheirVariable(name.value) &&
+      !readPropertyVariable(name.value)
+    ) {
+      const variable = scriptVariableShown(this.splat, name.value);
+      if (go || tokens.length > 1) {
+        this.error(line, this.say("spy.trigger-alone", { variable }));
+        return null;
+      }
+      return {
+        type: "trigger",
+        name: "",
+        values: [],
+        spy: name.value,
+        line: line.number,
+        ...(line.logged ? { log: line.text.text } : {}),
+      };
     }
     if (name?.type !== "text" || !name.value.trim()) {
       this.error(line, this.say("trigger.needs-name"));

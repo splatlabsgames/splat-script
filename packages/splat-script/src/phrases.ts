@@ -97,6 +97,11 @@ export type ScriptCoreArgs = {
   variable?: string;
   /** "local" in front: the @variable is its function's alone. */
   local?: true;
+  /**
+   * `@spy = spy on when I start`: the rule the spy is on (scriptRuleKey).
+   * `text` is the rule's first line as the spy's line has it.
+   */
+  spies?: string;
   /** A thing's or place's ID, as written in its braces. */
   id?: string;
   /**

@@ -30,6 +30,7 @@ this, and they do the same thing in each. Only [`exit`](#exit) and
 | `set_item`         | `set item {count} of {variable} to {value}`                                                                                                        | step          | `set item 2 of @months to "Feb"`             |
 | `remove_item`      | `remove {variable}`                                                                                                                                | step          | `remove @months.2`                           |
 | `set_whether`      | `{variable} = whether check`                                                                                                                       | step          | `@big = whether @count > 3`                  |
+| `set_spy`          | `{variable} = spy on rule`                                                                                                                         | step          | `@spy = spy on when I start`                 |
 | `set_random`       | `{variable} = a random number from {range}`                                                                                                        | step          | `@roll = a random number from 1 to 100`      |
 | `give_back`        | `give back {value}`, `gives back {value}`                                                                                                          | step          | `give back @a + @b`                          |
 | `write_json`       | `write the json of {value} to {text}`                                                                                                              | step          | `write the json of @scores to "scores.json"` |
@@ -43,7 +44,7 @@ in [chapter 2](02-shape.md#rules) and [chapter 9](09-running.md#what-starts-a-ru
 ```ebnf
 own-step = "wait" [ "for" ] duration
          | variable "=" ( value | empty-list | "whether" check
-           | "random" "number" "from" sum "to" sum )
+           | "random" "number" "from" sum "to" sum | "spy" "on" event )
          | "add" value "to" variable
          | "remove" value "from" variable
          | "remove" variable
@@ -86,6 +87,8 @@ the game has a step for it, and what a trigger brought can never be:
 - `@roll = a random number from 1 to 6` picks a whole number, and either end can
   be picked. Ends that aren't whole are rounded, and they may be written either
   way round.
+- `@spy = spy on when I start` keeps a [spy](#spies) on a rule, in a rule for
+  testing.
 
 <!-- script
 logs:
@@ -672,6 +675,144 @@ end
   not times. A line that begins with `before` and is neither of the two is an
   error. So `before` is a [reserved word](12-reference.md#reserved-words): a
   function's name can't begin with it, as none can with `when` or `after`.
+
+## Spies
+
+A test can start one of the script's other rules and then ask how it went. It
+does that with a **spy** on the rule: a [record](03-values.md#records) that
+names the rule, and that is filled in each time the rule has been run for it.
+
+<!-- script -->
+
+```splatscript
+when I start
+  @greeted = yes
+  test "has greeted" if @greeted == yes
+end
+
+when testing "the start greets"
+  @spy = spy on when I start
+  trigger @spy
+
+  # Did the rule come to its end?
+  test if @spy.happy
+
+  # Did it come to its own test, and did that pass?
+  test if the number of @spy.tests == 1
+  test if @spy.tests.1.happy
+end
+```
+
+- **`@spy = spy on when I start` makes a spy** and keeps it in the variable.
+  After `spy on` comes the first line of the rule, read as it is at the start
+  of a rule, so it names the same rule however it is spaced. Anything else
+  there is `spy.needs-rule`, also when `on` is left out, and a first line that
+  can't be read gets the error it gets on a rule.
+- **The rule is one the script has:** its own, or one its
+  [family](#families) gives it. Otherwise it is `spy.no-rule`. It can't be one
+  of the [five rules](#tests) for testing: `spy.test-rule`.
+- **`trigger @spy` starts that rule and waits for it.** When the rule is over the
+  spy is filled in, and the test goes on with its next line. Nothing can come
+  after the variable, so there is no `and go` and there are no values:
+  `spy.trigger-alone`.
+- **Both lines go only in the five rules for testing,** and not in a function,
+  also one that a test calls. Anywhere else the first is `spy.outside-test`,
+  and the second is a trigger with no name: `trigger.needs-name`.
+- **The line that makes a spy sets a variable,** so it can have
+  [`local`](03-values.md#a-rules-own) in front. A spy that `before test` makes
+  `local` is a new one for each test.
+
+### What a spy holds
+
+| Name      | Holds                                                         | Before it is triggered       |
+| --------- | ------------------------------------------------------------- | ---------------------------- |
+| `rule`    | The rule's first line, as the rule itself has it              | The same                     |
+| `timeout` | How many seconds the rule may run                             | `10`, until the test sets it |
+| `happy`   | Whether the rule came to its end                              | `no`                         |
+| `error`   | Why it isn't happy, in words. `nothing` when it is            | `nothing`                    |
+| `tests`   | A list with a record for each `test if` line the rule came to | An empty list                |
+
+Each record in `tests` holds:
+
+| Name    | Holds                                                     |
+| ------- | --------------------------------------------------------- |
+| `happy` | Whether the check was true                                |
+| `words` | The test's name, or its check as written when it has none |
+| `line`  | The line it is on, counting from 1                        |
+
+- **It is a record like any other,** so it is read and set as one:
+  `@spy.timeout = 5`, `if @spy.tests.1.happy`, `repeat for @test in @spy.tests`. A
+  later version may give it more names.
+- **`happy` is about the run, and not about its tests.** It is `yes` when the
+  rule came to the end of its steps, whatever its `test if` lines found.
+- **`error` is one of these,** when the rule isn't happy:
+
+  | `error`          | When                                                              |
+  | ---------------- | ----------------------------------------------------------------- |
+  | `"Timed out"`    | The rule was still going when its time was up, and was stopped    |
+  | `"Stopped"`      | Something else stopped it, like the game starting that rule again |
+  | `"No such rule"` | The script has no rule whose first line is the spy's `rule`       |
+
+- **`tests` has the checks of that one run,** in the order it came to them: the
+  ones in the rule's own steps and in the functions it ran. A `test if` line
+  that it didn't come to is not there. Nor is one in another rule that it set
+  off with a trigger.
+- **Each `trigger @spy` is a new run.** It sets `happy`, `error` and `tests`
+  again, and leaves the other names as they are. So a spy can be triggered
+  more than once.
+
+### How the rule runs
+
+- **It runs for real.** Its steps do what they do in a game and take the time
+  they take, and its `test if` lines are checks like any other, written down
+  for whoever tests the script.
+- **It starts as if the game had started it,** but nothing comes with it. In a
+  `when "alarm"` that a spy starts, what a trigger would have brought reads as
+  `nothing`.
+- **It is not one of the five rules.** It doesn't see what they made `local`,
+  and so it reads and sets the script's own and the shared variables, as it
+  does in a game.
+- **[One at a time](09-running.md#when-a-rule-starts-while-another-runs):** the
+  rule that said `trigger @spy` is paused, as it is for a
+  [trigger](09-running.md#triggers), and the rule that is spied on starts in the same
+  tick. When it is over, the paused rule goes on in that tick too. Another rule
+  that starts meanwhile takes over from both.
+- **Side by side:** the rule that is spied on runs beside the others, and an earlier run
+  of the same rule stops, as when the game starts it again. The rule that
+  waits goes on in the tick after the rule that is spied on is over, or in a later one.
+- **`timeout` is in seconds of the game's time,** counted in
+  [ticks](09-running.md#ticks) from the `trigger @spy` line. The rule may take
+  all of it: it is stopped in the first tick after that. A `timeout` that
+  isn't a number counts as 10, and one under 0 as 0.
+- **A rule that timed out doesn't fail anything by itself.** The test asks, as
+  with any of the spy's names:
+
+<!-- script -->
+
+```splatscript
+when "patrol"
+  repeat forever
+    wave
+    wait 1 second
+  end
+end
+
+before test
+  local @patrol = spy on when "patrol"
+  @patrol.timeout = 3
+end
+
+when testing "the patrol goes on for good"
+  trigger @patrol
+  test if @patrol.happy == no
+  test if @patrol.error == "Timed out"
+end
+```
+
+- **A variable that holds no spy starts nothing.** `trigger @spy` is skipped
+  when `@spy` isn't a record. When it is one whose `rule` names no rule of the
+  script, or names one of the five, nothing starts and its `error` is
+  `"No such rule"`.
 
 ## Telling others
 

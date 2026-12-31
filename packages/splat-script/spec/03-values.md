@@ -680,7 +680,7 @@ end
 - A line with `local` for one that is there already only sets it.
 - **Only the lines of the five rules have it.** A function that one of them calls
   doesn't see it. Nor does any other rule, also one that a test sets off with a
-  trigger: it reads and sets the script's own and the shared variables, as it
+  trigger or starts with a [spy](06-steps.md#spies): it reads and sets the script's own and the shared variables, as it
   does in a game. In the example, `shared @coins` is 3 all along.
 - A tool that tests a script starts with none of them.
 

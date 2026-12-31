@@ -49,6 +49,7 @@ When that happens is left to the game.
 | `when testing`                                                 | Never in a game: when the script is [tested](06-steps.md#tests) |
 | `before test`, `after test`, `before testing`, `after testing` | The same, around its tests                                      |
 | The game's own events                                          | When they happen, once for each time                            |
+| Any rule but those five                                        | Also when a test starts it with a [spy](06-steps.md#spies)      |
 
 - **`every`** counts the time from when it was last due and started. Time that was
   missed is not made up for. `every 2 to 4 seconds` picks a new time for each

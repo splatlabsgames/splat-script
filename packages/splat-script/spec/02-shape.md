@@ -364,7 +364,7 @@ own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "dump" | "exit"
            | "write" "json" "of"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
-           | VARIABLE "=" ( "whether" | "random" "number" )
+           | VARIABLE "=" ( "whether" | "random" "number" | "spy" "on" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }

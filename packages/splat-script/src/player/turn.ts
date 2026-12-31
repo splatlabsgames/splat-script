@@ -319,6 +319,8 @@ export class Turn {
   full = false;
   /** A step ended the script's go: the next one is for the next tick. */
   yielded = false;
+  /** The line the step being done is on, where the step has one to say. */
+  line: number | undefined;
   /** The rule whose go it is, in a script whose rules run side by side. */
   track: ScriptTrack | undefined;
   /** Tracks that have had their go this tick. */
@@ -1152,6 +1154,7 @@ export class Turn {
       state.modeFor !== undefined ||
       state.telling !== undefined ||
       state.triggering !== undefined ||
+      state.spying !== undefined ||
       state.doing !== undefined ||
       state.asking !== undefined ||
       this.parts.game.busy?.(this.own) === true
@@ -1265,6 +1268,8 @@ export class Turn {
     state.waitUntilTick = undefined;
     state.telling = undefined;
     state.triggering = undefined;
+    // (Only a script that is tested has one: its state is as it was.)
+    delete state.spying;
     state.locals = undefined;
     for (const field of this.parts.waits) (state as Fields)[field] = undefined;
   }
@@ -1277,6 +1282,7 @@ export class Turn {
       "waitUntilTick",
       "telling",
       "triggering",
+      "spying",
       "locals",
       ...this.parts.waits,
     ]) {
@@ -1293,6 +1299,8 @@ export class Turn {
     state.waitUntilTick = held.waitUntilTick;
     state.telling = held.telling;
     state.triggering = held.triggering;
+    if (held.spying) state.spying = held.spying;
+    else delete state.spying;
     state.locals = held.locals;
     for (const field of this.parts.waits)
       (state as Fields)[field] = (held as Fields)[field];
@@ -1312,6 +1320,8 @@ export class Turn {
       track.waitUntilTick = state.waitUntilTick;
       track.telling = state.telling;
       track.triggering = state.triggering;
+      if (state.spying) track.spying = state.spying;
+      else delete track.spying;
       track.locals = state.locals;
       for (const field of this.parts.waits)
         (track as Fields)[field] = (state as Fields)[field];

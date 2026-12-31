@@ -190,6 +190,14 @@ test("each kind of line and value has its role", () => {
     ['when testing "counts up"', "event"],
     ['"counts up"', "text"],
     ["after testing", "event"],
+    ["local @rung", "learn"],
+    ["@rung = spy", "variable"],
+    ["= spy", "set"],
+    ['spy on when "alarm"', "function"],
+    ['on when "alarm"', "function"],
+    ['when "alarm"', "event"],
+    ["trigger @rung", "step"],
+    ["@rung.happy", "variable"],
   ] as const)
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });

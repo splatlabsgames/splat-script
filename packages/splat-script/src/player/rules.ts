@@ -4,6 +4,7 @@
  */
 import { valuesByName } from "../read/statement-helpers";
 import { explainCondition } from "./conditions";
+import { settleSpying } from "./spies";
 import type { ScriptStart } from "./options";
 import type { ScriptInstruction } from "./program";
 import { scriptLogValue } from "./reports";
@@ -174,6 +175,8 @@ export function resumePaused(turn: Turn): void {
     state.paused =
       state.paused.length > 1 ? state.paused.slice(0, -1) : undefined;
     turn.resume(paused);
+    // The spy it waited for may be over: then it goes on at once.
+    settleSpying(turn);
     turn.yielded = false;
     turn.execute();
   }

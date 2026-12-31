@@ -204,6 +204,11 @@ export type ScriptTrigger = {
   names?: string[];
   /** "and go": this script doesn't wait for the listeners. */
   go?: true;
+  /**
+   * `trigger @spy`, in a rule for testing: the @variable that holds the spy
+   * whose rule it starts. It has no name and no values.
+   */
+  spy?: string;
   line: number;
   /** "log" in front: the line, as written, for the log. */
   log?: string;

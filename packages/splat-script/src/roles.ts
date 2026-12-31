@@ -578,17 +578,25 @@ function readLineRoles(
   const indent = /^\s*/.exec(line)![0].length;
   const comment = commentStart(line);
   const named = NAMED_WITH.exec(comment < 0 ? line : line.slice(0, comment));
+  // "@spy = spy on when I start": what sets @spy, then a rule's first line, read
+  // as it is at the start of its rule.
+  const spy = SPY_LINE.exec(comment < 0 ? line : line.slice(0, comment));
   const roles = named
     ? namedValueRoles(splat, line, named.index, endOf)
-    : CHECK_ALONE.test(line) &&
-        !NOT_ALONE.test(line) &&
-        !/\bwhether\b/i.test(line)
-      ? lineRoles(
-          splat,
-          `${line.slice(0, indent)}if ${line.slice(indent)}`,
-          endOf,
-        ).slice(3)
-      : lineRoles(splat, line, endOf);
+    : spy
+      ? [
+          ...lineRoles(splat, spy[0], endOf),
+          ...lineRoles(splat, line.slice(spy[0].length), endOf),
+        ]
+      : CHECK_ALONE.test(line) &&
+          !NOT_ALONE.test(line) &&
+          !/\bwhether\b/i.test(line)
+        ? lineRoles(
+            splat,
+            `${line.slice(0, indent)}if ${line.slice(indent)}`,
+            endOf,
+          ).slice(3)
+        : lineRoles(splat, line, endOf);
   // Operators retain one role across their complete source span, including
   // the normalized tokens used internally for a symbolic comparison.
   for (const token of lexScript(splat, line).tokens) {
@@ -613,6 +621,10 @@ function readLineRoles(
     at >= start && at < logged[0].length ? "log" : role,
   );
 }
+
+/** "@spy = spy on", with "local" or "log" in front or not, up to the rule. */
+const SPY_LINE =
+  /^\s*(?:(?:log|debug|local)\s+)?@[a-z0-9_.@]+\s*=\s*spy\s+on\s+(?=\S)/i;
 
 /** "… with @count is 5, @word is "hi"": values given by name. */
 const NAMED_WITH = /\bwith\s+@[a-z0-9_]+\s*=(?!=)/i;

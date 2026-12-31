@@ -116,6 +116,12 @@ when testing "counts up"
   test "has counted" if @count == 1
 end
 
+when testing "the alarm counts"
+  local @rung = spy on when "alarm"
+  trigger @rung
+  test if @rung.happy
+end
+
 after testing
   @count = nothing
 end

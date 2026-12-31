@@ -315,6 +315,16 @@ export const SCRIPT_MESSAGES = {
     'A test\'s name goes on one line, like "The door is open".',
   "test.needs-check":
     '"test if" needs a check after it, like "test if @count > 3".',
+  "spy.outside-test":
+    'A spy is only for a script\'s tests. It goes in "when testing", or in one of the rules around the tests, like "before test".',
+  "spy.needs-rule":
+    'After "spy on" comes the first line of the rule to spy on, like "${variable} = spy on ${rule}".',
+  "spy.test-rule":
+    '"${rule}" is one of the rules for testing. A spy is on one of the script\'s other rules.',
+  "spy.no-rule":
+    'This script has no rule that starts with "${rule}", so there is nothing to spy on.',
+  "spy.trigger-alone":
+    'To start a spy, write "trigger ${variable}" with nothing after it. A spy is always waited for, and takes no values.',
   "call.needs-with":
     'After a function\'s name comes "with" and its values, like "(double with 2)".',
   "call.unknown-function":

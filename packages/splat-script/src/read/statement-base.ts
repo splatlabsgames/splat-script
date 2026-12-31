@@ -10,6 +10,7 @@ import type {
   ScriptStatement,
   ScriptTrigger,
 } from "../ast";
+import { SCRIPT_TEST_RULES } from "../core-words";
 import type { SplatScript } from "../language";
 import { isWordToken, type ScriptLine } from "../lines";
 import type { PhraseToken } from "../phrases";
@@ -118,6 +119,12 @@ export abstract class StatementReader {
   protected rule: { key: string; written: string } | undefined;
   /** The word of the rule being read's "when" line. */
   protected ruleWord: string | undefined;
+  /** The spies made so far: the rule each is on, for whether there is one. */
+  protected readonly spies: {
+    key: string;
+    written: string;
+    line: ScriptLine;
+  }[] = [];
   /** Reading a rule that happens at one thing among the owner's: `{trigger id}` is that thing. */
   protected inTarget = false;
   /** The lines whose functions were read (see expandCalls), by number. */
@@ -254,6 +261,14 @@ export abstract class StatementReader {
   }
 
   /** A message in the game's words, with its code and facts. */
+  /**
+   * Whether the steps being read are those of one of the five rules for
+   * testing itself, and not of a function.
+   */
+  protected inTesting(): boolean {
+    return !this.inLearn && SCRIPT_TEST_RULES.has(this.ruleWord ?? "");
+  }
+
   protected say(code: string, data?: ScriptProblemData): ScriptSaid {
     return scriptSaid(this.splat, code, data);
   }

@@ -55,6 +55,8 @@ export type ScriptInstruction =
       values: ScriptValueArg[];
       names?: string[];
       go?: true;
+      /** `trigger @spy`: the @variable whose spy's rule it starts. */
+      spy?: string;
       log?: string;
     }
   /** "stop triggering": the listeners after this one don't hear it. */
@@ -636,6 +638,7 @@ function compile(
         values: statement.values,
         ...(statement.names ? { names: statement.names } : {}),
         ...(statement.go ? { go: true as const } : {}),
+        ...(statement.spy === undefined ? {} : { spy: statement.spy }),
         ...log,
       });
       continue;

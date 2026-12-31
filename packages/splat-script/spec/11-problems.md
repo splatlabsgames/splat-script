@@ -337,6 +337,16 @@ the same name.
 | `test.name-one-line` | error | A test's name goes on one line, like "The door is open".      |
 | `test.needs-check`   | error | "test if" needs a check after it, like "test if @count \> 3". |
 
+### Spies
+
+| Code                | Kind  | What it says                                                                                                                |
+| ------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------- |
+| `spy.outside-test`  | error | A spy is only for a script's tests. It goes in "when testing", or in one of the rules around the tests, like "before test". |
+| `spy.needs-rule`    | error | After "spy on" comes the first line of the rule to spy on, like "‹variable› = spy on ‹rule›".                               |
+| `spy.test-rule`     | error | "‹rule›" is one of the rules for testing. A spy is on one of the script's other rules.                                      |
+| `spy.no-rule`       | error | This script has no rule that starts with "‹rule›", so there is nothing to spy on.                                           |
+| `spy.trigger-alone` | error | To start a spy, write "trigger ‹variable›" with nothing after it. A spy is always waited for, and takes no values.          |
+
 ### Lists
 
 | Code                 | Kind  | What it says                                                                                                                                        |

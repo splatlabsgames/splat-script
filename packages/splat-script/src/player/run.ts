@@ -7,6 +7,7 @@ import type { ScriptFileRead } from "../files";
 import { NOTHING } from "../values";
 import { conditionHolds, explainCondition } from "./conditions";
 import { askToRead, settleAsking } from "./files";
+import { settlePausedSpies, settleSpying } from "./spies";
 import {
   isSameScriptFile,
   SCRIPT_COMPILER_VERSION,
@@ -190,6 +191,7 @@ export function scriptIsBusy(state: ScriptState): boolean {
     state.heard ||
     state.paused ||
     state.triggering ||
+    state.spying ||
     state.asking ||
     state.loading,
   );
@@ -242,6 +244,7 @@ function load(
 /** What took time and is now over. */
 function settle(turn: Turn): void {
   const { state, program, parts } = turn;
+  if (!program.tracks) settlePausedSpies(turn);
   settleWaits(turn);
   if (state.modeFor && turn.tick >= state.modeFor.untilTick) {
     state.mode = state.modeFor.then;
@@ -262,6 +265,7 @@ function settle(turn: Turn): void {
 function settleWaits(turn: Turn): void {
   settleTelling(turn);
   settleTriggering(turn);
+  settleSpying(turn);
   settleAsking(turn);
   const { state } = turn;
   if (state.waitUntilTick !== undefined && turn.tick >= state.waitUntilTick)

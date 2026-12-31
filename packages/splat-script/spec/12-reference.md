@@ -50,7 +50,7 @@ own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "dump" | "exit"
            | "write" "json" "of"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )
-           | VARIABLE "=" ( "whether" | "random" "number" )
+           | VARIABLE "=" ( "whether" | "random" "number" | "spy" "on" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
@@ -124,7 +124,7 @@ game-check = ( WORD | ID | ( "all" | "any" ) VARIABLE
 
 own-step = "wait" [ "for" ] duration
          | variable "=" ( value | empty-list | "whether" check
-           | "random" "number" "from" sum "to" sum )
+           | "random" "number" "from" sum "to" sum | "spy" "on" event )
          | "add" value "to" variable
          | "remove" value "from" variable
          | "remove" variable
@@ -156,6 +156,7 @@ tell     = [ "all" ] ( ID | VARIABLE ) ( WORD - ( "is" | "goes" ) ) { piece }
 
 send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
          | "trigger" "my" "family"
+         | "trigger" variable
 
 timing   = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
          | "cubic-bezier" "(" NUMBER "," NUMBER "," NUMBER "," NUMBER ")"

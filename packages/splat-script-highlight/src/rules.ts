@@ -106,6 +106,9 @@ const brackets = (begin: string): StretchRule => ({
   inside: ["code"],
 });
 
+/** The words a rule's first line starts with. */
+const RULE_STARTS = ["when", "whenever", "every", "after", "before"];
+
 /** What can be in a line that sets something, or is none of the others. */
 const OTHER_LINES = ["values", "setting", "options", "properties"] as const;
 
@@ -258,9 +261,7 @@ export function highlightRules(given: Vocabulary): HighlightRules {
         rest: "event",
         inside: checks,
       },
-      line(["when", "whenever", "every", "after", "before"], "event", {
-        rest: "event",
-      }),
+      line(RULE_STARTS, "event", { rest: "event" }),
       line(["repeat for"], "loop", { inside: ["values", "counting"] }),
       line(["repeat until", "repeat while", "repeat"], "loop", {
         inside: checks,
@@ -324,6 +325,14 @@ export function highlightRules(given: Vocabulary): HighlightRules {
         { begin: "\\{\\{", end: "\\}\\}", inside: ["names", "values"] },
         { begin: "\\[", end: "\\]", inside: ["values"] },
         [[`${ID}(?:'s)?`, "id"]],
+        // "@spy = spy on when I start": a spy, then a rule's first line.
+        [
+          ["(?<![!<>=])=(?![!<>=])", "set"],
+          ["[ \\t]*"],
+          [`spy${SPACE}on${WORD_END}`, "function"],
+          [SPACE],
+          [anyOf(RULE_STARTS), "event"],
+        ],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
         [["(?<![!<>=])=(?![!<>=])", "set"]],
         [["\\bshared", "remember"], [SPACE], [VARIABLE, "variable"]],
