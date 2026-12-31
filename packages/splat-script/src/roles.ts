@@ -604,8 +604,9 @@ function readLineRoles(
     if (role)
       for (let at = token.start; at < token.end; at += 1) roles[at] = role;
   }
-  // "log …", "debug …": the word "log" is dimmed; the rest keeps its colors.
-  const logged = /^(\s*)(?:log|debug)\b/i.exec(line);
+  // "log …", "debug …", "dump …": the word is dimmed; the rest keeps its
+  // colors.
+  const logged = /^(\s*)(?:log|debug|dump)\b/i.exec(line);
   if (!logged) return roles;
   const start = logged[1].length;
   return roles.map((role, at) =>

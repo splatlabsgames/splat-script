@@ -174,7 +174,7 @@
       ]
     },
     {
-      "begin": "(?i)^[ \\t]*((?:debug|log)(?![\\w'-]))",
+      "begin": "(?i)^[ \\t]*((?:debug|dump|log)(?![\\w'-]))",
       "beginCaptures": {
         "1": {
           "name": "comment.line.log.splatscript"

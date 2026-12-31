@@ -497,6 +497,7 @@ export {
 export type { ScriptEndOf, ScriptPartRole, ScriptRoleRun } from "./roles";
 
 export { formatScript, SCRIPT_WRAP_LETTERS } from "./format";
+export { scriptValueDumped } from "./dump";
 
 export {
   blockKind,

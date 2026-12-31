@@ -837,15 +837,23 @@ export abstract class CallReader extends StatementReader {
               isWordToken(tokens[2], "whether")
             ? 3
             : testIf;
-    if (
-      checkAt === 0 &&
-      // "@x is sum with 1, 2".
-      ((tokens[0]?.type === "variable" && second === "is") ||
-        // "give back sum with 1, 2".
-        ((lead === "give" || lead === "gives") && second === "back"))
-    ) {
+    // Where the one value that is the rest of the line starts: 0 when the
+    // line has none.
+    const valueAt =
+      checkAt !== 0
+        ? 0
+        : // "@x is sum with 1, 2".
+          (tokens[0]?.type === "variable" && second === "is") ||
+            // "give back sum with 1, 2".
+            ((lead === "give" || lead === "gives") && second === "back")
+          ? 2
+          : // "dump sum with 1, 2".
+            lead === "dump"
+            ? 1
+            : 0;
+    if (valueAt > 0) {
       // "@x is "hi" then upper case": a value and its filters.
-      const value = tokens.slice(2);
+      const value = tokens.slice(valueAt);
       const listed = writtenList(line, value);
       const miswritten = named(value)
         ? undefined
@@ -855,7 +863,7 @@ export abstract class CallReader extends StatementReader {
         named(value) ||
         value.some((token) => isWordToken(token, "then"))
       )
-        tokens = bare(tokens, 2, tokens.length);
+        tokens = bare(tokens, valueAt, tokens.length);
       // "@months is "Jan", "Feb" and "Mar"": a list, made before the line.
       else if (listed) {
         calls.push({
@@ -866,7 +874,7 @@ export abstract class CallReader extends StatementReader {
           result: calls.length,
         });
         tokens = [
-          ...tokens.slice(0, 2),
+          ...tokens.slice(0, valueAt),
           {
             type: "result",
             value: calls.length - 1,

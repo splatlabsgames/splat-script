@@ -55,7 +55,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values"],
     },
     {
-      starts: [["(?:debug|log)(?![\\w'-])", "log"]],
+      starts: [["(?:debug|dump|log)(?![\\w'-])", "log"]],
       inside: ["values", "checks", "properties"],
     },
     {

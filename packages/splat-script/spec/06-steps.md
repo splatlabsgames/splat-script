@@ -22,6 +22,7 @@ this, and they do the same thing in each. Only [`exit`](#exit) and
 | `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                            |
 | `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                           |
 | `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                                 |
+| `dump`             | `dump {value}`                                                                                                                                     | step          | `dump @count`                                |
 | `test`             | `test if check`, `test {text} if check`                                                                                                            | step          | `test if @count > 3`                         |
 | `set_variable`     | `{variable} = {value}`                                                                                                                             | step          | `@count = 0`                                 |
 | `add_to_list`      | `add {value} to {variable}`                                                                                                                        | step          | `add "May" to @months`                       |
@@ -50,6 +51,7 @@ own-step = "wait" [ "for" ] duration
          | ( "give" | "gives" ) "back" value
          | "stop" ( "repeating" | "triggering" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
+         | "dump" value
          | "test" [ TEXT ] "if" check
          | "write" "json" "of" value "to" TEXT
          | exit
@@ -494,6 +496,122 @@ These are for the one making the game. A player's screen never shows them.
 `debug` is another way to write `log`. A game may leave these notes out when
 nobody is there to read them. They must never change what a script does.
 
+## `dump`
+
+`dump @baker` writes what a value holds, **the way a script writes it**. It is a
+note for the one making the game, as [`log`](#log-and-test) is: a player's screen
+never shows it, a game may leave it out when nobody is there to read it, and it
+must never change what a script does.
+
+After `dump` comes one [value](04-math-and-functions.md#a-value): a variable, a
+[path](03-values.md#paths), a property, a sum, a function, a list or a record.
+The note is the value and nothing else.
+
+| Kind      | Written by `dump` as                                       |
+| --------- | ---------------------------------------------------------- |
+| Number    | `3`, `-0.5`                                                |
+| Words     | In quotes: `"Alice"`                                       |
+| Yes or no | `yes`, `no`                                                |
+| Nothing   | `nothing`                                                  |
+| Thing     | Its ID in curly brackets: `{Baker}`                        |
+| List      | In square brackets: `["Jan", "Feb"]`. An empty one is `[]` |
+| Record    | In two curly brackets: `{{ name: "Alice" }}`, or `{{}}`    |
+
+<!-- script
+logs:
+  "Alice"
+  {{ name: "Alice", age: 23, met: no }}
+  ["Jan", "Feb", "Mar"]
+  24
+  nothing
+  "ALICE"
+  Alice
+-->
+
+```splatscript
+when I start
+  @name = "Alice"
+  @baker = {{ name: @name, age: 23, met: no }}
+  @months = ["Jan", "Feb", "Mar"]
+  dump @name
+  dump @baker
+  dump @months
+  dump @baker.age + 1
+  dump @nobody
+  dump @name then upper case
+  log "@name"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+"Alice"
+{{ name: "Alice", age: 23, met: no }}
+["Jan", "Feb", "Mar"]
+24
+nothing
+"ALICE"
+Alice
+```
+
+<!-- /gives -->
+
+- **Words are in their quotes**, with a backslash where a script needs one to
+  say the same: `\"`, `\\`, `\@`, `\(` and `\shared`
+  ([chapter 1](01-text.md#words-in-quotes)).
+- **Words with a line break go between `"""` marks**: the opening mark, then
+  each of their lines, then the closing mark on a line of its own. Those lines
+  are two spaces further in than the line the marks open on.
+- **A record's name** is written plain when it is one plain word, and in quotes
+  when it isn't: `"Mill door": 1`.
+- **A list or a record goes on one line when that takes 60 letters or fewer.**
+  A longer one, and one with words over several lines in it, has a value to a
+  line, two spaces further in, a comma after each, and its closing bracket under
+  the line it opens on. Each list or record inside it is laid out by the same
+  rule.
+- **Words in quotes after `dump` are a value**, so nothing in them is filled
+  in: `dump "@name"` writes `"@name"`. To fill them in, use `log`.
+- A player may cut short a value of more than 10000 letters. It should say how
+  much it left out.
+
+This script writes two notes, each over several lines:
+
+<!-- script -->
+
+```splatscript
+when I start
+  @room = {{
+    name: "Cellar",
+    exits: ["up", "down"],
+    "Mill door": {{ locked: yes, key: "brass" }},
+  }}
+  dump @room
+  @sign = """
+    Keep out.
+      That means "you".
+    """
+  dump @sign
+end
+```
+
+```text
+{{
+  name: "Cellar",
+  exits: ["up", "down"],
+  "Mill door": {{ locked: yes, key: "brass" }},
+}}
+"""
+  Keep out.
+    That means "you".
+  """
+```
+
+A function's name can't start with `dump`: that is the error
+`learn.name-like-word`.
+
 ## Tests
 
 A script can test itself. A rule that begins with `when testing` is a **test**,
@@ -548,10 +666,6 @@ end
 - **Each of the five is a rule like any other** once it has started. It can
   wait, set off a trigger and run functions, and its steps do what they always
   do. A `test if` line in any of them is a check.
-- **A variable that one of the five makes [`local`](03-values.md#a-rules-own) is
-  the five's together,** and is kept from one to the next. No other rule and no
-  function sees it, so a test can set up what it needs without changing a
-  variable of the game's.
 - **Any script may have them,** whoever it belongs to, and so may a
   [library](04-math-and-functions.md#libraries), to test its functions.
 - **`before` starts no other rule,** and `after test` and `after testing` are

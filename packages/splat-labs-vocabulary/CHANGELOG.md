@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- List `dump`, which Splat Script now has, for every script.
+
 ## 0.10.0 (2026-12-31)
 
 - Uses `@splatlabsgames/splat-script` 0.12.0, in which `local` goes in a rule. No word of the vocabulary changed.

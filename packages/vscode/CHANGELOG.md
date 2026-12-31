@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Know `dump`, which Splat Script now has. It is colored as `log` is.
+
 ## 0.9.0 (2026-12-31)
 
 - Know the rules for testing a script, which Splat Script now has: `when testing`, with its name in quotes, `before test`, `after test`, `before testing` and `after testing`. They are colored as rules, and the line under one is indented.

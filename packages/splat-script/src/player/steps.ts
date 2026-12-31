@@ -6,6 +6,7 @@
  */
 import { readTheirVariable, SHARED_VARIABLE } from "../lexer";
 import { readPathVariable } from "../paths";
+import { scriptValueDumped } from "../dump";
 import type { ScriptArgs, ScriptValueArg } from "../phrases";
 import { scriptListClash, scriptListTakes } from "../records";
 import {
@@ -170,6 +171,9 @@ function startVariable(turn: Turn, args: ScriptArgs): void {
 
 type CoreStep = (turn: Turn, args: ScriptArgs, written: ScriptArgs) => void;
 
+/** The most letters of a value that `dump` writes. */
+const DUMP_LETTERS = 10000;
+
 /** What the language's own words do (SCRIPT_CORE_WORDS). */
 const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
   wait: (turn, args) =>
@@ -192,6 +196,17 @@ const CORE_STEPS: Readonly<Record<string, CoreStep>> = {
       return;
     turn.report(
       `${turn.shownVariable(asked.variable)} is ${turn.loggedValue(turn.variableAsKept(asked.variable))}`,
+      true,
+    );
+  },
+  dump(turn, args) {
+    if (!turn.logging) return;
+    // "dump @room": what it holds, written as a script writes it.
+    const shown = scriptValueDumped(turn.value(args.value));
+    turn.report(
+      shown.length > DUMP_LETTERS
+        ? `${shown.slice(0, DUMP_LETTERS)}\n… and ${shown.length - DUMP_LETTERS} more letters`
+        : shown,
       true,
     );
   },

@@ -360,7 +360,7 @@ game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
-own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "exit"
+own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "dump" | "exit"
            | "write" "json" "of"
            | ( "give" | "gives" ) "back"
            | "stop" ( "repeating" | "triggering" )

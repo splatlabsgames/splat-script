@@ -28,6 +28,7 @@ export type ScriptCoreWordId =
   | "stop_triggering"
   | "log"
   | "log_value"
+  | "dump"
   | "test"
   | "set_variable"
   | "add_to_list"
@@ -158,6 +159,13 @@ export const SCRIPT_CORE_WORDS: {
     patterns: [],
     example: "log @count",
     help: "Write what a value holds right now, in a note only the one making the game sees.",
+  },
+  dump: {
+    id: "dump",
+    kind: "step",
+    patterns: ["dump {value}"],
+    example: "dump @count",
+    help: "Write a value the way a script writes it, in a note only the one making the game sees: words in quotes, and a list or a record with everything in it.",
   },
   test: {
     id: "test",

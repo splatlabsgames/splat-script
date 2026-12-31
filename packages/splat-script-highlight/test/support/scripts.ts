@@ -25,6 +25,7 @@ when I start
   my size = 2 blocks slowly
   patrol
   log "ready"
+  dump @count
 end
 
 when I see the {Hero} within 5 blocks

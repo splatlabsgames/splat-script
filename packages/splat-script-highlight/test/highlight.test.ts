@@ -124,6 +124,7 @@ test("each kind of line and value has its role", () => {
     ["slowly", "adverb"],
     ["patrol", "mode"],
     ["log", "log"],
+    ["dump", "log"],
     ["{Hero}", "id"],
     ["if my health", "block"],
     ["my health", "who"],

@@ -143,6 +143,7 @@ export type ScriptWordId =
   | "say"
   | "log"
   | "log_value"
+  | "dump"
   // Testing a script: read here, but nothing in a game starts them.
   | "testing"
   | "before_testing"
@@ -2355,6 +2356,12 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "log @count",
     characters: EVERYONE,
     help: "Write what a @variable holds in the builder's log, like “@count is 3”. For a thing, it says what the thing is, its ID, its level and where it is now; for a list, each thing in it.",
+  },
+  {
+    ...SCRIPT_CORE_WORDS.dump,
+    example: "dump @count",
+    characters: EVERYONE,
+    help: "Write what a @variable holds in the builder's log, the way a script writes it: words in quotes, and a list or a record with everything in it, on a line each when it is long. Turn on Script log in Game settings to see it; players never do.",
   },
   {
     ...SCRIPT_CORE_WORDS.test,

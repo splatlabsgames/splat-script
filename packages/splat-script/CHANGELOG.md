@@ -5,6 +5,10 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Add `dump`, a step that writes what a value holds the way a script writes it: words in their quotes, words with a line break between `"""` marks, a list in square brackets and a record in two curly brackets. One that takes more than 60 letters has a value to a line, as Format lays it out. It takes any value, `dump @room.exits` or `dump @name then upper case`, and writes to the script's log, as `log` does. Its word is `dump`. A function's name can no longer start with `dump`.
+
+- Add `scriptValueDumped`, which gives that text for a value. `scriptRoles` colors `dump` as it colors `log`.
+
 ## 0.12.0 (2026-12-31)
 
 - `local` goes in a rule as it does in a function: `local @count = 0` makes `@count` the rule's own, from that line until the rule ends. A function the rule calls doesn't see it, and nor does another rule. It was the error `local.outside-function` there, which is now only for a `local` outside any rule or function. A rule that was read has its `locals`, as a function has.

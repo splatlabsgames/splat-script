@@ -277,7 +277,7 @@ export function highlightRules(given: Vocabulary): HighlightRules {
         starts: [["end\\b", "block"]],
         inside: ["values"],
       },
-      line(["log", "debug"], "log", { inside: checks }),
+      line(["log", "debug", "dump"], "log", { inside: checks }),
       // These four are words a function's name can start with too, so what
       // follows decides: "exit the cave" is a call.
       { starts: [[`import(?=${SPACE}")`, "learn"]], inside: ["values"] },
