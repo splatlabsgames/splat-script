@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.11.0 (2026-12-31)
+
 - A script can test itself. Add `when testing`, a rule that is a test, with its `test if` lines as what it checks. A game never starts it: it starts only when a tool tests the script. With a name in quotes, `when testing "a meal heals"`, it is one test of several, as rules with different names are different rules. Its word is `testing`.
 
 - Add the four rules around a script's tests: `before testing` and `after testing`, once before its first test and after its last, and `before test` and `after test`, around each one. Their words are `before_testing`, `after_testing`, `before_test` and `after_test`. Like a test, they start only when a script is tested. The specification says in what order, in chapter 6. `SCRIPT_TEST_RULES` has the ids of all five.
