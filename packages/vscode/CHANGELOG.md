@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.11.0 (2026-12-31)
+
 - Know a spy, which Splat Script now has for a script's tests: `@spy = spy on when I start`, and `trigger @spy` to start the rule. It is read without errors in a rule for testing, and colored.
 
 ## 0.10.0 (2026-12-31)
