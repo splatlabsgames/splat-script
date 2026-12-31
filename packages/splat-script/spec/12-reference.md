@@ -11,9 +11,11 @@ This is all of the grammar, gathered from the other chapters. A script is a
 script   = { import } { rule | function | setting }
 rule     = [ note ] event NEWLINE { block } end
 note     = "log" | "debug"
-event    = "when" ( TEXT | check | duration passed | game-words )
+event    = "when" ( TEXT | check | duration passed | "testing" [ TEXT ]
+           | game-words )
          | "every" duration { "and" part }
-         | "after" duration
+         | "after" ( duration | "test" | "testing" )
+         | "before" ( "test" | "testing" )
 passed   = "pass" | "passes" | "have" "passed" | "elapse" | "elapses"
 
 function = [ note ] learn NEWLINE { block } end
@@ -53,8 +55,9 @@ setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
 game-words = piece { piece }
 piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
-reserved   = "when" | "every" | "after" | "if" | "else" | "end" | "repeat"
-           | "stop" | "learn" | "secret" | "my" | "not" | "and" | "or"
+reserved   = "when" | "every" | "after" | "before" | "if" | "else" | "end"
+           | "repeat" | "stop" | "learn" | "secret" | "my" | "not" | "and"
+           | "or"
 
 list       = "[" [ value { "," value } [ "," ] ] "]"
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
@@ -226,8 +229,8 @@ What a player must allow in one tick is in [chapter 9](09-running.md#limits).
 
 **These shape a script**, so no function's name can start with one:
 
-`when`, `every`, `after`, `if`, `else`, `end`, `repeat`, `stop`, `learn`, `secret`,
-`my`, `not`, `and`, `or`
+`when`, `every`, `after`, `before`, `if`, `else`, `end`, `repeat`, `stop`, `learn`,
+`secret`, `my`, `not`, `and`, `or`
 
 A function's name also can't start with the words of a
 [built-in function](04-math-and-functions.md#built-in-functions), or be

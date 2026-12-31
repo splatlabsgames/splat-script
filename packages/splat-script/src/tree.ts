@@ -6,7 +6,7 @@
  * writing the tree out gives back the script exactly (scriptTreeText).
  *
  * The shape follows the reader's rules: a rule runs from its
- * "when" (or "every", "after", "learn") line to the next one, "repeat" and
+ * "when" (or "every", "after", "before", "learn") line to the next one, "repeat" and
  * "if" close with "end", and "else" ends an "if"'s branch. A stray "end"
  * or "else" is a line of its own. The tree only says where lines go; what
  * each line means is read elsewhere.
@@ -41,7 +41,7 @@ export type ScriptTreeLine = {
 export type ScriptTreeBody = ScriptTreeNode[];
 
 export type ScriptTreeNode =
-  /** A "when", "every" or "after" line and its steps, with the "end" it may close with. */
+  /** A "when", "every", "after" or "before" line and its steps, with the "end" it may close with. */
   | {
       kind: "rule";
       head: ScriptTreeLine;

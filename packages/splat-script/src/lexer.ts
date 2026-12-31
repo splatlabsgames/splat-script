@@ -1715,7 +1715,9 @@ export function lexStrictScript(source: string): StrictScriptLexed {
         if (
           words.value.closed &&
           words.value.endAt > words.value.at &&
-          /^\s*(if|else|repeat|when|whenever|every|after|learn)\b/i.test(raw)
+          /^\s*(if|else|repeat|when|whenever|every|after|before|learn)\b/i.test(
+            raw,
+          )
         )
           problems.push(
             strictProblem(

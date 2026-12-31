@@ -39,14 +39,16 @@ When that happens is left to the game.
 
 ## What starts a rule
 
-| Event                         | Starts                                            |
-| ----------------------------- | ------------------------------------------------- |
-| `after 3 seconds`             | Once, that long after the script started          |
-| `every 3 seconds`             | Again and again, the first time after 3 seconds   |
-| `every 3 seconds and @x == 1` | The same, but only when the check is true then    |
-| `when @coins >= 3`            | When the check comes true                         |
-| `when "alarm"`                | When the script hears a [trigger](07-triggers.md) |
-| The game's own events         | When they happen, once for each time              |
+| Event                                                          | Starts                                                          |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| `after 3 seconds`                                              | Once, that long after the script started                        |
+| `every 3 seconds`                                              | Again and again, the first time after 3 seconds                 |
+| `every 3 seconds and @x == 1`                                  | The same, but only when the check is true then                  |
+| `when @coins >= 3`                                             | When the check comes true                                       |
+| `when "alarm"`                                                 | When the script hears a [trigger](07-triggers.md)               |
+| `when testing`                                                 | Never in a game: when the script is [tested](06-steps.md#tests) |
+| `before test`, `after test`, `before testing`, `after testing` | The same, around its tests                                      |
+| The game's own events                                          | When they happen, once for each time                            |
 
 - **`every`** counts the time from when it was last due and started. Time that was
   missed is not made up for. `every 2 to 4 seconds` picks a new time for each

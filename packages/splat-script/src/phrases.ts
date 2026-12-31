@@ -428,7 +428,7 @@ const TIME_PARTS: Readonly<Record<string, number>> = {
 export const SKIPPED_WORDS = new Set(["the", "a", "an"]);
 
 /** Words that begin a rule. */
-export const EVENT_STARTS = new Set(["when", "every", "after"]);
+export const EVENT_STARTS = new Set(["when", "every", "after", "before"]);
 
 /** An entity of the vocabulary's, as patterns and lines name it. */
 type EntitySlot = {

@@ -143,6 +143,12 @@ export type ScriptWordId =
   | "say"
   | "log"
   | "log_value"
+  // Testing a script: read here, but nothing in a game starts them.
+  | "testing"
+  | "before_testing"
+  | "before_test"
+  | "after_test"
+  | "after_testing"
   | "test"
   | "trigger"
   | "stop_triggering"
@@ -2356,6 +2362,21 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     characters: EVERYONE,
     help: 'Check the game, with any check an “if” can make, and say whether it passed or failed. It never changes the game. Give it a name to show instead of the check: test "The hero is safe" if the {Hero} health > 50. A unit challenge shows each test as a tick or a cross; in a game of your own, tests show while you try it.',
   },
+  // The rules for testing a script are the language's, so a script that has
+  // them reads here. No game starts them, so they are in no word list.
+  ...(
+    [
+      "testing",
+      "before_testing",
+      "before_test",
+      "after_test",
+      "after_testing",
+    ] as const
+  ).map((id): ScriptWord => ({
+    ...SCRIPT_CORE_WORDS[id],
+    characters: EVERYONE,
+    unlisted: true,
+  })),
   {
     id: "show",
     forIsSeconds: { min: 1, max: 30 },

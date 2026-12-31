@@ -170,6 +170,7 @@ const SHAPE_WORDS = new Set([
   "when",
   "every",
   "after",
+  "before",
   "if",
   "else",
   "end",

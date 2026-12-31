@@ -73,6 +73,36 @@ test("Splat Script can be made with it", () => {
   assert.deepEqual(splat.words, SCRIPT_READ_WORDS);
 });
 
+test("a script with the rules for testing reads, and no word list has them", () => {
+  const source = [
+    "before testing\n  @a = 1\nend",
+    "before test\n  @b = 1\nend",
+    'when testing "counts"\n  test if @a == 1\nend',
+    "after test\n  @b = 0\nend",
+    "after testing\n  @a = 0\nend",
+  ].join("\n");
+  for (const owner of [ADVENTURE_ENEMY, ADVENTURE_VILLAGER, ADVENTURE_LEVEL]) {
+    const { rules, problems } = splat.parse(source, {
+      owner: splatLabsOwner(owner),
+    });
+    assert.deepEqual(problems, []);
+    assert.deepEqual(
+      rules.map(({ event }) => event.word),
+      [
+        "before_testing",
+        "before_test",
+        "testing",
+        "after_test",
+        "after_testing",
+      ],
+    );
+    const listed = scriptWordsFor(splat, splatLabsOwner(owner)).map(
+      ({ id }) => id,
+    );
+    assert.ok(!listed.some((id) => /test(?:ing)?$/.test(id) && id !== "test"));
+  }
+});
+
 test("an owner as the games describe it is one Splat Script can read words by", () => {
   assert.deepEqual(splatLabsOwner(ADVENTURE_ENEMY), {
     traits: { character: "enemy", game: "adventure" },

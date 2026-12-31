@@ -12,6 +12,11 @@ this, and they do the same thing in each. Only [`exit`](#exit) and
 | `every`            | `every {seconds}`                                                                                                                                  | starts a rule | `every 3 seconds`                            |
 | `after`            | `after {seconds}`, `when {seconds} pass`, `when {seconds} passes`, `when {seconds} have passed`, `when {seconds} elapse`, `when {seconds} elapses` | starts a rule | `after 3 seconds`                            |
 | `becomes_true`     | `when check`                                                                                                                                       | starts a rule | `when @apples >= 3`                          |
+| `testing`          | `when testing`, `when testing {text}`                                                                                                              | starts a rule | `when testing "the sword hurts more"`        |
+| `before_testing`   | `before testing`                                                                                                                                   | starts a rule | `before testing`                             |
+| `before_test`      | `before test`                                                                                                                                      | starts a rule | `before test`                                |
+| `after_test`       | `after test`                                                                                                                                       | starts a rule | `after test`                                 |
+| `after_testing`    | `after testing`                                                                                                                                    | starts a rule | `after testing`                              |
 | `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                              |
 | `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                            |
 | `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                            |
@@ -488,6 +493,67 @@ These are for the one making the game. A player's screen never shows them.
 
 `debug` is another way to write `log`. A game may leave these notes out when
 nobody is there to read them. They must never change what a script does.
+
+## Tests
+
+A script can test itself. A rule that begins with `when testing` is a **test**,
+and its `test if` lines are what it checks. Four more rules go around a
+script's tests:
+
+| Rule             | Starts                               | For                                    |
+| ---------------- | ------------------------------------ | -------------------------------------- |
+| `before testing` | Once, before the script's first test | What all its tests need                |
+| `before test`    | Before each test                     | Setting up what one test needs         |
+| `when testing`   | The test itself                      | The `test if` lines                    |
+| `after test`     | After each test                      | Taking away what `before test` set up  |
+| `after testing`  | Once, after the script's last test   | Taking away what `before testing` made |
+
+<!-- script -->
+
+```splatscript
+before test
+  @coins = 0
+end
+
+when testing "there are no coins at the start"
+  test if @coins == 0
+end
+
+when testing "a coin can be added"
+  @coins = @coins + 1
+  test "has one coin" if @coins == 1
+end
+
+after testing
+  @coins = nothing
+end
+```
+
+- **A game never starts any of the five.** While a game is played they are
+  rules that nothing sets off, so the example above logs nothing. They start
+  only when the script is tested. That is done by a tool, and when it tests a
+  script and how it shows what the `test if` lines found is left to the tool.
+- **The order must be this one.** For a script with two tests:
+  `before testing`; then `before test`, the first test and `after test`; then
+  `before test`, the second test and `after test`; then `after testing`. Each
+  is over before the next starts. Tests start in the order they are written.
+- **`after test` and `after testing` should start whatever happened,** also
+  when a test failed or was stopped, so that what was set up is taken away.
+- **A test may have a name,** in quotes after `when testing`: 1 to 1000
+  letters, taken as they are written. The name is part of the rule's first
+  line, so tests with different names are different rules, and a script may
+  have as many as it needs. Two with the same name, or two without one, are
+  the same rule [written twice](02-shape.md#rules), and so are two of any of
+  the other four.
+- **Each of the five is a rule like any other** once it has started. It can
+  wait, set off a trigger and run functions, and its steps do what they always
+  do. A `test if` line in any of them is a check.
+- **Any script may have them,** whoever it belongs to, and so may a
+  [library](04-math-and-functions.md#libraries), to test its functions.
+- **`before` starts no other rule,** and `after test` and `after testing` are
+  not times. A line that begins with `before` and is neither of the two is an
+  error. So `before` is a [reserved word](12-reference.md#reserved-words): a
+  function's name can't begin with it, as none can with `when` or `after`.
 
 ## Telling others
 

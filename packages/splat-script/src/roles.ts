@@ -889,8 +889,13 @@ function lineRoles(
     }
   }
 
-  // "when", "every", "after": an event, or "when" and a check.
-  if (firstWord === "when" || firstWord === "every" || firstWord === "after") {
+  // "when", "every", "after", "before": an event, or "when" and a check.
+  if (
+    firstWord === "when" ||
+    firstWord === "every" ||
+    firstWord === "after" ||
+    firstWord === "before"
+  ) {
     const trace = scriptPhraseTrace(splat, tokens, ["event"]);
     if (trace && (trace.matched === tokens.length || firstWord !== "when")) {
       traced(t, tokens, trace, "event", fill, value, unitAfter);
@@ -1543,7 +1548,7 @@ const CHECK_ALONE =
   /\b(?:is|are)\s+(?:not|under|over|below|above|at\s+(?:least|most)|more|less|fewer|greater)\b/i;
 /** Lines whose first word reads a check anyway. */
 const NOT_ALONE =
-  /^\s*(?:if|else|when|every|after|while|until|repeat|stop|log|debug)\b/i;
+  /^\s*(?:if|else|when|every|after|before|while|until|repeat|stop|log|debug)\b/i;
 
 /** Words the check's "is" is made of; the other compare words compare. */
 const IS_WORDS = new Set(["is", "are", "equals"]);

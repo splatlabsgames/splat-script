@@ -18,6 +18,11 @@ export type ScriptCoreWordId =
   | "every"
   | "after"
   | "becomes_true"
+  | "testing"
+  | "before_testing"
+  | "before_test"
+  | "after_test"
+  | "after_testing"
   | "wait"
   | "trigger"
   | "stop_triggering"
@@ -78,6 +83,43 @@ export const SCRIPT_CORE_WORDS: {
     patterns: [],
     example: "when @apples >= 3",
     help: "When a check comes true. It has to stop being true before it can set the rule off again.",
+  },
+  // These five start only when a script is tested (SCRIPT_TEST_RULES).
+  testing: {
+    id: "testing",
+    kind: "event",
+    patterns: ["when testing", "when testing {text}"],
+    example: 'when testing "the sword hurts more"',
+    help: "A test of the script: put its “test if” lines here. It starts only when the script is tested, never in a game. A name in quotes makes it one test of several.",
+    limits: { text: { min: 1, max: 1000 } },
+  },
+  before_testing: {
+    id: "before_testing",
+    kind: "event",
+    patterns: ["before testing"],
+    example: "before testing",
+    help: "Once, before the first test of the script. Make what all its tests need here.",
+  },
+  before_test: {
+    id: "before_test",
+    kind: "event",
+    patterns: ["before test"],
+    example: "before test",
+    help: "Before each test of the script. Set up what one test needs here.",
+  },
+  after_test: {
+    id: "after_test",
+    kind: "event",
+    patterns: ["after test"],
+    example: "after test",
+    help: "After each test of the script. Take away what “before test” set up here.",
+  },
+  after_testing: {
+    id: "after_testing",
+    kind: "event",
+    patterns: ["after testing"],
+    example: "after testing",
+    help: "Once, after the last test of the script. Take away what “before testing” made here.",
   },
   wait: {
     id: "wait",
@@ -232,6 +274,14 @@ export const SCRIPT_CORE_WORDS: {
     limits: { text: { min: 1, max: 1000 }, count: SCRIPT_EXIT_CODES },
   },
 };
+
+/**
+ * The rules that start only when a script is tested, by id: a test, and the
+ * four that go around a script's tests. A game that is played starts none.
+ */
+export const SCRIPT_TEST_RULES: ReadonlySet<string> = new Set<ScriptCoreWordId>(
+  ["before_testing", "before_test", "testing", "after_test", "after_testing"],
+);
 
 /** The words that are there only with a feature on, by id. */
 export const SCRIPT_WORD_FEATURES: Readonly<

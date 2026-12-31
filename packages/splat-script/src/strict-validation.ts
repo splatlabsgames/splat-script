@@ -65,12 +65,14 @@ export function strictSyntaxProblems(source: string): StrictSyntaxProblem[] {
     if (!trimmed) continue;
     const start = code.length - code.trimStart().length;
     const header =
-      /^(when|whenever|every|after|(?:secret\s+)?learn|if|repeat)\b/i
+      /^(when|whenever|every|after|before|(?:secret\s+)?learn|if|repeat)\b/i
         .exec(trimmed)?.[1]
         ?.toLowerCase();
     if (header) {
       if (
-        /^(?:when|whenever|every|after|(?:secret\s+)?learn)$/.test(header) &&
+        /^(?:when|whenever|every|after|before|(?:secret\s+)?learn)$/.test(
+          header,
+        ) &&
         blocks.length
       ) {
         for (const block of blocks) missing(block);

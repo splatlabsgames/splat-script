@@ -147,7 +147,11 @@ function joinedLines(source: string): string[] {
 
 function carriesOn(last: string): boolean {
   const first = /^\s*([a-z]+)/i.exec(last)?.[1]?.toLowerCase() ?? "";
-  if (/^(when|whenever|every|after|if|else|repeat|learn|secret)$/.test(first))
+  if (
+    /^(when|whenever|every|after|before|if|else|repeat|learn|secret)$/.test(
+      first,
+    )
+  )
     return false;
   return last.endsWith(",");
 }

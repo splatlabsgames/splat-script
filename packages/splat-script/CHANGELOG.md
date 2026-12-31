@@ -5,6 +5,14 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- A script can test itself. Add `when testing`, a rule that is a test, with its `test if` lines as what it checks. A game never starts it: it starts only when a tool tests the script. With a name in quotes, `when testing "a meal heals"`, it is one test of several, as rules with different names are different rules. Its word is `testing`.
+
+- Add the four rules around a script's tests: `before testing` and `after testing`, once before its first test and after its last, and `before test` and `after test`, around each one. Their words are `before_testing`, `after_testing`, `before_test` and `after_test`. Like a test, they start only when a script is tested. The specification says in what order, in chapter 6. `SCRIPT_TEST_RULES` has the ids of all five.
+
+- `before` starts a rule, as `when`, `every` and `after` do. A line that begins with it and is neither `before test` nor `before testing` is an error, so a function's name can no longer begin with `before`.
+
+- A library may have tests and the rules around them. They don't get the `import.only-functions` warning.
+
 ## 0.10.0 (2026-12-30)
 
 - Add a list written in square brackets: `["Larry", "Moe"]`, `["up"]`, `[]`. It is a value, so it goes after `=` and `give back`, as a function's value, after `add … to`, as a side of `==`, and inside a list or a record. A list in a list stays a list, `[[1, 0], [0, 1]]`, and is shown in words with its brackets. A comma may follow the last value. `@list[2]` is the error `list.place-dot`: a place is written `@list.2`.

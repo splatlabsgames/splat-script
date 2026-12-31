@@ -117,6 +117,7 @@ export type {
 export {
   isScriptCoreWord,
   SCRIPT_CORE_WORD_LIST,
+  SCRIPT_TEST_RULES,
   SCRIPT_CORE_WORDS,
 } from "./core-words";
 export type { ScriptCoreWordId } from "./core-words";

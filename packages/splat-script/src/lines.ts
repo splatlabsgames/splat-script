@@ -395,6 +395,7 @@ const HEAD_WORDS = new Set([
   "when",
   "every",
   "after",
+  "before",
   "if",
   "else",
   "repeat",

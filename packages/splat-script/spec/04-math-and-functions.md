@@ -672,7 +672,8 @@ has no `.splatscript` at its end, which is the error `import.has-ending`.
 **Only functions come in.**
 
 - A library's rules and settings don't run. Importing one that has some gets the
-  warning `import.only-functions`.
+  warning `import.only-functions`. Its [tests](06-steps.md#tests), and the
+  rules around them, are not counted: no game starts those in any script.
 - Its [secret functions](#secret-functions) stay its own.
 - A library can import others. Its functions can use what it imports, and a script
   that imports it can't.

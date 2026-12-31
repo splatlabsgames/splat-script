@@ -15,7 +15,7 @@
  *                { "else if" condition { statement } }
  *                [ "else" { statement } ] "end"
  *
- * A rule starts at a line beginning "when", "every" or "after", and runs
+ * A rule starts at a line beginning "when", "every", "after" or "before", and runs
  * through its matching bare "end". An incomplete block is an error. A line
  * outside any rule sets the script's owner up: it runs when the owner
  * starts, before its rules. Each line's phrase ("run away 3 blocks") is
@@ -44,6 +44,7 @@ import {
   wordLoops,
 } from "./check/steps";
 import { mathNotes, mathPlaced, misspeltVariables } from "./check/values";
+import { SCRIPT_TEST_RULES } from "./core-words";
 import { readScriptImports } from "./imports";
 import type { SplatScript } from "./language";
 import { commentStart, scriptMaskedLines, scriptMaskedSource } from "./lexer";
@@ -302,7 +303,11 @@ function readLibraries(
         line: wrong.line,
         why: wrong.message,
       });
-    if (parsed.rules.length || parsed.setup.length)
+    // A library may test itself: no game starts those rules.
+    if (
+      parsed.rules.some(({ event }) => !SCRIPT_TEST_RULES.has(event.word)) ||
+      parsed.setup.length
+    )
       warn("import.only-functions", { name });
   }
   return { libraries, problems };
