@@ -5,6 +5,16 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- A spy answers the questions that its run asks the player. The test sets the spy's `answers`, a list, and each question takes the first one, which leaves the list: `@spy.answers = ["Sean"]`. The spy's `asked` has the words of each question. With no answer left the run is stopped and the spy's `error` is `"No answer"`, and an answer the game won't take stops it with `"Wrong answer"`. A question outside a spy's run is the game's to ask, as before.
+
+- A game says which of its steps ask: a step that lasts until the game says so can have `asks`, with `question(turn, args)` for the question's words, or undefined when it has nothing to ask this time, and `answer(turn, args, answer)`, which does what the player's answer would do and says whether it will do. In a spy's run the player calls those in place of starting the step. A step without `asks` runs as before.
+
+- A spy can be on a function: `@spy = spy on double`, by the function's name alone. Such a spy holds the name in `learned` in place of `rule`, and what the function's `give back` gave in `gave`. The function is one the script can call. The new errors are `spy.no-function` and `spy.function-values`, for values on that line, and a line that was read has the name in `learned`. When `learned` names no function, the spy's `error` is `"No such function"`.
+
+- `trigger @spy` takes values after `with`, in order or by name: `trigger @spy with 4`, `trigger @spy with @count = 4`. A function gets them as a call gives them. A `when "alarm"` gets them as what a trigger brought, where it got nothing before. Values that a function doesn't take, or values for a rule that no trigger starts, start nothing: the spy's `error` is `"Wrong values"`. `spy.trigger-alone` is now only for `and go` and for what can't be read after the variable, and its message and that of `spy.needs-rule` changed.
+
+- A program has the functions its lines can call in `learned`, by name, and a run that a spy started for a function has the rule `SCRIPT_SPIED_RULE`. The specification has it all in chapter 6, under Spies.
+
 ## 0.14.0 (2026-12-31)
 
 - A test can start one of the script's other rules, with a spy on it. `@spy = spy on when I start` makes the spy, a record that names the rule by its first line, and `trigger @spy` starts the rule and waits until it is over. Both go only in the five rules for testing. The new word is `set_spy`, a line that was read has the rule's key in `spies`, and a trigger that starts a spy has the variable in `spy`. The errors are `spy.outside-test`, `spy.needs-rule`, `spy.no-rule`, `spy.test-rule` and `spy.trigger-alone`.

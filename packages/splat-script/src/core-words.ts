@@ -234,10 +234,11 @@ export const SCRIPT_CORE_WORDS: {
     kind: "remember",
     sets: true,
     variableType: "record",
-    // "@spy = spy on" and a rule's first line: the parser reads the rule itself.
+    // "@spy = spy on" and a rule's first line, or a function's name: the
+    // parser reads the rule itself.
     patterns: [],
     example: "@spy = spy on when I start",
-    help: "In a test: remember a spy on one of the script’s rules. trigger @spy starts the rule, and then the spy holds how it went.",
+    help: "In a test: remember a spy on one of the script’s rules, or on one of its functions by name. trigger @spy starts it, and then the spy holds how it went. Its answers are what the questions it asks get.",
   },
   set_random: {
     id: "set_random",

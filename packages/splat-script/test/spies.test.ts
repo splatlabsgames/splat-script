@@ -129,8 +129,9 @@ test("a spy is on a rule the script has, and not on a rule for testing", () => {
   assert.deepEqual(problems(testing("@m = spy when I start")), [
     "error spy.needs-rule on 8",
   ]);
+  // What doesn't start as a rule does is taken for a function's name.
   assert.deepEqual(problems(testing("@m = spy on I start")), [
-    "error spy.needs-rule on 8",
+    "error spy.no-function on 8",
   ]);
   assert.deepEqual(
     problems(testing("@m = spy on when the {Hero} talks to me")),
@@ -174,16 +175,130 @@ test("a family's rule can be spied on by one of the family", () => {
   assert.deepEqual(found, []);
 });
 
-test("a spy is started with trigger and its @variable, and nothing more", () => {
+test("a spy is started with trigger and its @variable, and is always waited for", () => {
   const spy = "@m = spy on when I start";
   assert.deepEqual(problems(testing(spy, "trigger @m and go")), [
     "error spy.trigger-alone on 9",
   ]);
-  assert.deepEqual(problems(testing(spy, "trigger @m with 3")), [
-    "error spy.trigger-alone on 9",
-  ]);
+  for (const after of ["3", "with", "with 3 and go", "to 3"])
+    assert.deepEqual(
+      problems(testing(spy, `trigger @m ${after}`)),
+      ["error spy.trigger-alone on 9"],
+      after,
+    );
   // A trigger with a name is what it was, in a test too.
   assert.deepEqual(problems(testing('trigger "alarm" with 3')), []);
+});
+
+test("what a spy starts is given its values after with, as a trigger's are", () => {
+  const { rules, problems: found } = read(
+    testing(
+      "@m = spy on when I start",
+      "trigger @m with 3",
+      'trigger @m with @count = 2, @words = "Hi"',
+      "log trigger @m with 1 + 1",
+    ),
+  );
+  assert.deepEqual(found, []);
+  assert.deepEqual(rules[2]!.body.slice(1), [
+    { type: "trigger", name: "", values: [3], spy: "m", line: 9 },
+    {
+      type: "trigger",
+      name: "",
+      values: [2, "Hi"],
+      names: ["count", "words"],
+      spy: "m",
+      line: 10,
+    },
+    {
+      type: "trigger",
+      name: "",
+      values: [{ math: "+", left: 1, right: 1 }],
+      spy: "m",
+      line: 11,
+      log: "trigger @m with 1 + 1",
+    },
+  ]);
+  assert.deepEqual(
+    problems(
+      testing("@m = spy on when I start", "trigger @m with @a = 1, @a = 2"),
+    ),
+    ["error call.value-twice on 9"],
+  );
+});
+
+const PAY = rule("learn to pay with @price", "@coins = @coins - @price");
+const GREET = rule("learn to greet the baker", "wave");
+
+test("a spy can be on a function, named without its values", () => {
+  const { rules, problems: found } = read(
+    PAY +
+      GREET +
+      rule(
+        "when testing",
+        "@m = spy on pay",
+        "local @n = spy on greet the baker",
+        "trigger @m with 3",
+        // A function the line uses for a value is still one.
+        "@m.timeout = 2",
+      ),
+  );
+  assert.deepEqual(found, []);
+  assert.deepEqual(rules[0]!.body.slice(0, 2), [
+    {
+      type: "command",
+      word: "set_spy",
+      args: { variable: "m", learned: "pay", text: "pay" },
+      line: 8,
+    },
+    {
+      type: "command",
+      word: "set_spy",
+      // (The name is as the language reads it, without "the".)
+      args: {
+        variable: "n",
+        learned: "greet baker",
+        text: "greet baker",
+        local: true,
+      },
+      line: 9,
+    },
+  ]);
+});
+
+test("a spy on a function names one the script has, and gives it no values", () => {
+  const spied = (line: string) => problems(PAY + rule("when testing", line));
+  assert.deepEqual(spied("@m = spy on bake"), ["error spy.no-function on 5"]);
+  assert.deepEqual(spied("@m = spy on pay now"), [
+    "error spy.no-function on 5",
+  ]);
+  // No built-in function either.
+  assert.deepEqual(spied("@m = spy on the number of @list"), [
+    "error spy.no-function on 5",
+  ]);
+  assert.deepEqual(spied("@m = spy on pay with 3"), [
+    "error spy.function-values on 5",
+  ]);
+  assert.deepEqual(spied("@m = spy on pay with"), [
+    "error spy.function-values on 5",
+  ]);
+  // The function may come after the test.
+  assert.deepEqual(problems(rule("when testing", "@m = spy on pay") + PAY), []);
+  // And only in the rules for testing, like a spy on a rule.
+  assert.deepEqual(problems(PAY + rule("when I start", "@m = spy on pay")), [
+    "error spy.outside-test on 5",
+  ]);
+});
+
+test("a spy on a function is colored as what sets a @variable, then a function", () => {
+  const line = "  @m = spy on greet the baker";
+  const roles = scriptLineRoles(splat, line);
+  const of = (words: string) => roles[line.indexOf(words)];
+  assert.equal(roles.length, line.length);
+  assert.deepEqual(
+    [of("@m"), of("="), of("spy"), of("on")],
+    ["variable", "set", "function", "function"],
+  );
 });
 
 test("a spy's line is colored as what sets a @variable, then a rule's first line", () => {
@@ -232,18 +347,49 @@ function tested(
     who = "person",
     seconds = 1,
     between,
+    game = splat,
+    libraries = {},
   }: {
     who?: "person" | "village";
     seconds?: number;
     between?: (tick: number, fire: (event: string) => void) => void;
+    /** Another game than the village. */
+    game?: typeof splat;
+    /** The libraries it can import, by name. */
+    libraries?: Record<string, string>;
   } = {},
-): { logs: string[]; tests: Tested[] } {
+): { logs: string[]; tests: Tested[]; asked: string[] } {
   const logs: string[] = [];
   const tests: Tested[] = [];
   let next: { word: string; name?: string } | undefined;
   let fired: string[] = [];
-  const player = createScriptPlayer(splat, {
-    sources: () => undefined,
+  /** The questions the player was asked: nobody answers them. */
+  const asked: string[] = [];
+  const sources = (name: string) => libraries[name];
+  const player = createScriptPlayer(game, {
+    sources,
+    steps: {
+      // `ask "Tea?" with yes, no`: the answer picked goes in @picked.
+      ask: {
+        start: (turn, args) => void asked.push(turn.filledIn(args.text ?? "")),
+        going: (turn, args) => turn.filledIn(args.text ?? "") !== "",
+        asks: {
+          // (With no words to ask, it asks nothing.)
+          question: (turn, args) => turn.filledIn(args.text ?? "") || undefined,
+          answer(turn, args, answer) {
+            const at = (args.answers ?? []).findIndex(
+              (each) => each.toLowerCase() === answer.toLowerCase(),
+            );
+            if (at < 0) return false;
+            turn.setVariable(
+              "picked",
+              args.answerValues?.[at] ?? args.answers![at]!,
+            );
+            return true;
+          },
+        },
+      },
+    },
     events(turn) {
       for (const event of fired) turn.fire(event);
       fired = [];
@@ -256,6 +402,14 @@ function tested(
   player.log.listen(({ text }) => logs.push(text));
   player.tests.listen(({ text, passed, seconds: at }) =>
     tests.push({ text, passed, seconds: at }),
+  );
+  // A script that can't be read would run as nothing, and pass for it.
+  assert.deepEqual(
+    game
+      .parse(source, { owner: SPEC_OWNERS[who], sources })
+      .problems.filter(({ severity }) => severity === "error")
+      .map(({ code, line }) => `${code} on ${line}`),
+    [],
   );
   const stage = player.stage(
     [{ id: "Baker", owner: SPEC_OWNERS[who], source }],
@@ -275,7 +429,7 @@ function tested(
     const [word, name] = each.split(":");
     run({ word: word!, ...(name === undefined ? {} : { name }) });
   }
-  return { logs, tests };
+  return { logs, tests, asked };
 }
 
 test("a spy is a record from its first line on, and trigger fills it in", () => {
@@ -557,4 +711,462 @@ test("side by side, a rule that is spied on that the game starts again was stopp
   });
   assert.equal(SCRIPT_SPY_ERRORS.stopped, "Stopped");
   assert.deepEqual(logs, ["no, Stopped", "done"]);
+});
+
+/** A function that asks, and gives back what was picked. */
+const OFFER = rule(
+  "learn to offer with @what",
+  'ask "@what?" with yes, no',
+  "give back @picked",
+);
+
+// A rule that asks twice, and keeps what was picked.
+const TEA = rule(
+  "when I start",
+  'ask "Tea?" with yes, no',
+  "@tea = @picked",
+  'ask "Cake?" with yes, no',
+  "@cake = @picked",
+  'log "tea @tea, cake @cake"',
+);
+
+test("a question in a rule that is spied on takes the spy's next answer", () => {
+  const { logs, asked } = tested(
+    TEA +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        "@left = the number of @m.answers",
+        "@were = the number of @m.asked",
+        'log "@left, @were"',
+        '@m.answers = ["yes", "no", "yes"]',
+        "trigger @m",
+        "@left = the number of @m.answers",
+        "@were = the number of @m.asked",
+        'log "(@m.happy), (@m.asked.1), (@m.asked.2), @were, @left, (@m.answers.1)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, [
+    "0, 0",
+    "tea yes, cake no",
+    "yes, Tea?, Cake?, 2, 1, yes",
+  ]);
+  // Nobody was asked: the rule took no time over its questions.
+  assert.deepEqual(asked, []);
+});
+
+test("the answers left are the next run's, and what was asked starts afresh", () => {
+  const { logs } = tested(
+    rule("when I start", 'ask "Tea?" with yes, no', 'log "tea @picked"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["yes", "no"]',
+        "trigger @m",
+        "trigger @m",
+        "@were = the number of @m.asked",
+        'log "(@m.happy), @were"',
+        "trigger @m",
+        "@were = the number of @m.asked",
+        'log "(@m.happy), (@m.error), @were"',
+      ),
+    ["testing"],
+  );
+  assert.equal(SCRIPT_SPY_ERRORS.unanswered, "No answer");
+  assert.deepEqual(logs, [
+    "tea yes",
+    "tea no",
+    "yes, 1",
+    // Stopped at its question, which still counts as asked.
+    "no, No answer, 1",
+  ]);
+});
+
+test("an answer the game won't take stops the rule, and says so", () => {
+  const { logs, asked } = tested(
+    TEA +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["yes", "maybe", "no"]',
+        "trigger @m",
+        "@left = the number of @m.answers",
+        'log "(@m.happy), (@m.error), (@m.asked.2), @left, @tea"',
+      ),
+    ["testing"],
+  );
+  assert.equal(SCRIPT_SPY_ERRORS.refused, "Wrong answer");
+  // The answer it wouldn't take is used up like any other.
+  assert.deepEqual(logs, ["no, Wrong answer, Cake?, 1, yes"]);
+  assert.deepEqual(asked, []);
+});
+
+test("an answer is words, and a number or a yes or no counts as its words", () => {
+  const { logs } = tested(
+    rule(
+      "when I start",
+      'ask "How many?" with "1", "2"',
+      'log "picked @picked"',
+    ) +
+      rule('when "tea"', 'ask "Tea?" with yes, no', 'log "picked @picked"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        "@m.answers = [2]",
+        "trigger @m",
+        '@n = spy on when "tea"',
+        "@n.answers = [no]",
+        "trigger @n",
+        'log "(@m.happy), (@n.happy)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["picked 2", "picked no", "yes, yes"]);
+});
+
+test("a step with nothing to ask runs as it does, and takes no answer", () => {
+  const { logs, asked } = tested(
+    rule("when I start", 'ask "@unset" with yes, no', 'log "went on"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["yes"]',
+        "trigger @m",
+        "@left = the number of @m.answers",
+        "@were = the number of @m.asked",
+        'log "(@m.happy), @left, @were"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["went on", "yes, 1, 0"]);
+  // (The game was handed the step, as it is in a game.)
+  assert.deepEqual(asked, [""]);
+});
+
+test("answers that are no list count as none", () => {
+  const { logs } = tested(
+    rule("when I start", 'ask "Tea?" with yes, no', 'log "never"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = "yes"',
+        "trigger @m",
+        'log "(@m.happy), (@m.error), (@m.answers)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["no, No answer, yes"]);
+});
+
+test("a question outside a spy is the game's to ask, as it was", () => {
+  const { logs, asked } = tested(
+    rule("when I start", "wave") +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["yes"]',
+        "trigger @m",
+        // The test's own question: its spy's answers aren't for it.
+        'ask "Tea?" with yes, no',
+        'log "never"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, []);
+  assert.deepEqual(asked, ["Tea?"]);
+});
+
+test("the answers are also for the functions it uses, and a rule it waits for", () => {
+  const { logs, asked } = tested(
+    OFFER +
+      rule(
+        "when I start",
+        '@tea = offer with "Tea"',
+        'trigger "cake"',
+        'log "tea @tea, cake @cake"',
+      ) +
+      rule('when "cake"', '@cake = offer with "Cake"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["no", "yes"]',
+        "trigger @m",
+        "@left = the number of @m.answers",
+        'log "(@m.happy), (@m.asked.1), (@m.asked.2), @left"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["tea no, cake yes", "yes, Tea?, Cake?, 0"]);
+  assert.deepEqual(asked, []);
+});
+
+test("one at a time, a trigger's rule that it is paused for takes its answers, waited for or not", () => {
+  const { logs, asked } = tested(
+    rule("when I start", 'trigger "cake" and go', 'log "start done"') +
+      rule('when "cake"', 'ask "Cake?" with yes, no', 'log "cake @picked"') +
+      rule(
+        "when testing",
+        "@m = spy on when I start",
+        '@m.answers = ["yes"]',
+        "trigger @m",
+        "@left = the number of @m.answers",
+        'log "(@m.happy), (@m.asked.1), @left"',
+      ),
+    ["testing"],
+    { seconds: 2 },
+  );
+  assert.deepEqual(logs, ["cake yes", "start done", "yes, Cake?, 0"]);
+  assert.deepEqual(asked, []);
+});
+
+const SUM = rule(
+  "learn to sum up with @a, @b",
+  "test if @a != nothing",
+  "give back @a + @b",
+);
+
+test("a spy on a function is a record too, and trigger fills in what it gave", () => {
+  const { logs, tests } = tested(
+    SUM +
+      rule(
+        "when testing",
+        "@m = spy on sum up",
+        'log "(@m.learned), (@m.rule), (@m.timeout), (@m.happy), (@m.gave)"',
+        "trigger @m with 1, 2",
+        "@n = the number of @m.tests",
+        'log "(@m.learned), (@m.happy), (@m.error), (@m.gave), @n"',
+        "trigger @m with @b = 5, @a = 10",
+        'log "(@m.gave), (@m.tests.1.words)"',
+        "@m.answers = [1]",
+        'log "(@m.gave), (@m.answers.1)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, [
+    "sum up, , 10, no, ",
+    "sum up, yes, , 3, 1",
+    "15, @a != nothing",
+    // What the test sets is kept, and what a run filled in too.
+    "15, 1",
+  ]);
+  assert.deepEqual(
+    tests.map(({ text, passed }) => [text, passed]),
+    [
+      ["@a != nothing", true],
+      ["@a != nothing", true],
+    ],
+  );
+});
+
+test("a function that gives nothing back is happy, and gave nothing", () => {
+  const { logs } = tested(
+    rule("learn to count up", "@count = @count + 1") +
+      rule("learn to leave early", "give back 7", 'log "never"') +
+      rule(
+        "when testing",
+        "@count = 1",
+        "@m = spy on count up",
+        "trigger @m",
+        "@none = whether @m.gave == nothing",
+        'log "(@m.happy), @none, @count"',
+        "@n = spy on leave early",
+        "trigger @n",
+        'log "(@n.happy), (@n.gave)"',
+        // What a run gave isn't the next run's.
+        '@n.learned = "count up"',
+        "trigger @n",
+        "@none = whether @n.gave == nothing",
+        'log "(@n.happy), @none, @count"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["yes, yes, 2", "yes, 7", "yes, yes, 3"]);
+});
+
+test("values a function doesn't take start nothing, and the spy says so", () => {
+  const { logs } = tested(
+    rule("learn to sum up with @a, @b", 'log "ran"', "give back @a + @b") +
+      rule(
+        "when testing",
+        "@m = spy on sum up",
+        "trigger @m with 1, 2",
+        "trigger @m with 1, 2, 3",
+        'log "(@m.happy), (@m.error), (@m.gave)"',
+        // A call gives each of its values, and so does a spy.
+        "log trigger @m with 1",
+        "trigger @m with @c = 3",
+        'log "(@m.happy), (@m.error)"',
+        '@m.learned = "sum down"',
+        "trigger @m",
+        'log "(@m.happy), (@m.error)"',
+      ),
+    ["testing"],
+  );
+  assert.equal(SCRIPT_SPY_ERRORS.values, "Wrong values");
+  assert.equal(SCRIPT_SPY_ERRORS.unlearned, "No such function");
+  assert.deepEqual(logs, [
+    "ran",
+    "no, Wrong values, ",
+    "trigger @m with 1: skipped, wrong values",
+    "no, Wrong values",
+    "no, No such function",
+  ]);
+});
+
+test("a function a library lends can be spied on", () => {
+  const { logs } = tested(
+    'import "maths"\n' +
+      rule(
+        "when testing",
+        "@m = spy on double",
+        "trigger @m with 4",
+        'log "(@m.learned), (@m.happy), (@m.gave)"',
+      ),
+    ["testing"],
+    {
+      libraries: { maths: rule("learn to double with @n", "give back @n * 2") },
+    },
+  );
+  assert.deepEqual(logs, ["double, yes, 8"]);
+});
+
+test("a function that is spied on is waited for, and stopped after its timeout", () => {
+  const { logs } = tested(
+    rule("learn to nap with @long", "wait @long seconds", "give back @long") +
+      rule(
+        "when testing",
+        "@m = spy on nap",
+        "@m.timeout = 2",
+        'log "before"',
+        "trigger @m with 1",
+        'log "(@m.happy), (@m.gave)"',
+        "log trigger @m with 3",
+        "@none = whether @m.gave == nothing",
+        'log "(@m.happy), (@m.error), @none"',
+      ),
+    ["testing"],
+    { seconds: 5 },
+  );
+  assert.deepEqual(logs, [
+    "before",
+    "yes, 1",
+    "trigger @m with 3: timed out after 2.1 seconds",
+    "no, Timed out, yes",
+  ]);
+});
+
+test("a function that is spied on sees the globals, and not what the tests made local", () => {
+  const { logs } = tested(
+    rule("learn to peek", 'log "sees @count and @mine"') +
+      rule(
+        "when testing",
+        "@count = 3",
+        'local @mine = "hidden"',
+        "local @m = spy on peek",
+        "trigger @m",
+        'log "still @mine"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["sees 3 and ", "still hidden"]);
+});
+
+test("a function that asks takes its spy's answers", () => {
+  const { logs, asked } = tested(
+    OFFER +
+      rule(
+        "when testing",
+        "@m = spy on offer",
+        '@m.answers = ["no"]',
+        'trigger @m with "Tea"',
+        'log "(@m.happy), (@m.gave), (@m.asked.1)"',
+        'log trigger @m with "Cake"',
+        "@none = whether @m.gave == nothing",
+        'log "(@m.happy), (@m.error), @none, (@m.asked.1)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, [
+    "yes, no, Tea?",
+    'trigger @m with "Cake": no answer after 0 seconds',
+    "no, No answer, yes, Cake?",
+  ]);
+  assert.deepEqual(asked, []);
+});
+
+test("a rule a trigger starts is given the spy's values as what the trigger brought", () => {
+  const { logs } = tested(
+    rule(
+      'when "order"',
+      "@first = trigger 1st value",
+      "@count = trigger @count",
+      "@words = trigger @words",
+      'log "@first, @count, @words"',
+    ) +
+      rule("when I start", 'log "never"') +
+      rule(
+        "when testing",
+        '@m = spy on when "order"',
+        'trigger @m with 2, "buns"',
+        'trigger @m with @count = 3, @words = "pies"',
+        'log "(@m.happy)"',
+        "@n = spy on when I start",
+        "trigger @n with 1",
+        'log "(@n.happy), (@n.error)"',
+      ),
+    ["testing"],
+  );
+  assert.deepEqual(logs, ["2, , ", "3, 3, pies", "yes", "no, Wrong values"]);
+});
+
+// The village, where anyone can ask: its rules run side by side.
+const asking = createSplatScript({
+  ...SPEC_GAME,
+  words: SPEC_GAME.words.map((word) => {
+    if (word.id !== "ask") return word;
+    const { owners: _people, ...anyone } = word;
+    return anyone;
+  }),
+}) as unknown as typeof splat;
+
+test("side by side, the answers are for the run the spy started", () => {
+  const source =
+    OFFER +
+    rule(
+      "when the game starts",
+      '@tea = offer with "Tea"',
+      "wait 1 second",
+      'ask "Cake?" with yes, no',
+      'log "tea @tea, cake @picked"',
+      // Another rule's run, beside this one: the game asks for it.
+      'trigger "pie" and go',
+    ) +
+    rule('when "pie"', 'ask "More pie?" with yes, no', 'log "never"') +
+    rule(
+      "when testing",
+      "@m = spy on when the game starts",
+      '@m.answers = ["no", "yes", "no"]',
+      "trigger @m",
+      "@left = the number of @m.answers",
+      'log "(@m.happy), (@m.asked.2), @left"',
+      "@n = spy on offer",
+      "@n.answers = @m.answers",
+      'trigger @n with "Pie"',
+      'log "(@n.happy), (@n.gave), (@n.asked.1)"',
+      'trigger @n with "Pie"',
+      'log "(@n.happy), (@n.error)"',
+    );
+  const { logs, asked } = tested(source, ["testing"], {
+    who: "village",
+    seconds: 4,
+    game: asking,
+  });
+  assert.deepEqual(logs, [
+    "tea no, cake yes",
+    "yes, Cake?, 1",
+    "yes, no, Pie?",
+    "no, No answer",
+  ]);
+  assert.deepEqual(asked, ["More pie?"]);
 });

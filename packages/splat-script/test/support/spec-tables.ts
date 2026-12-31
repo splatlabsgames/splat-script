@@ -151,7 +151,7 @@ const READ_ITSELF: Readonly<Record<string, readonly string[]>> = {
   log_value: ["log value"],
   test: ["test if check", "test {text} if check"],
   set_whether: ["{variable} = whether check"],
-  set_spy: ["{variable} = spy on rule"],
+  set_spy: ["{variable} = spy on rule", "{variable} = spy on function"],
 };
 
 function wordsTable(all: readonly WordDef[]): string {

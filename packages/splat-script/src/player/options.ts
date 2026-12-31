@@ -162,6 +162,31 @@ export type ScriptLastingStep<Game extends ScriptGame = ScriptGame> = {
    * as they were read when it started.
    */
   going(turn: ScriptTurn<Game>, args: ScriptArgsOf<Game>): boolean;
+  /**
+   * For a step that asks the player something and waits for the answer. In
+   * a run that a spy started (`trigger @spy`, in a test) nobody is asked:
+   * the spy's next answer is given to `answer`, and the step is over at
+   * once, without `start` or `going`.
+   */
+  asks?: {
+    /**
+     * The question as words, for the spy's `asked`. Undefined: it has
+     * nothing to ask this time, and runs as it does in a game.
+     */
+    question(
+      turn: ScriptTurn<Game>,
+      args: ScriptArgsOf<Game>,
+    ): string | undefined;
+    /**
+     * Does what the player's answer would do. False: this answer won't do,
+     * and the run is stopped.
+     */
+    answer(
+      turn: ScriptTurn<Game>,
+      args: ScriptArgsOf<Game>,
+      answer: string,
+    ): boolean;
+  };
 };
 
 /** One of the game's checks (`checks` in its vocabulary), by its kind. */

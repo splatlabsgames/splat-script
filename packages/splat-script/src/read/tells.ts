@@ -80,14 +80,30 @@ export abstract class TellReader extends CallReader {
       !readPropertyVariable(name.value)
     ) {
       const variable = scriptVariableShown(this.splat, name.value);
-      if (go || tokens.length > 1) {
+      // What it is given comes after "with", as a trigger's values do.
+      const given = isWordToken(tokens[1], "with") ? tokens.slice(2) : null;
+      const read =
+        tokens.length === 1
+          ? { values: [] }
+          : given && given.length > 0
+            ? callValues(given)
+            : null;
+      if (go || !read) {
         this.error(line, this.say("spy.trigger-alone", { variable }));
+        return null;
+      }
+      const twice = read.names?.find(
+        (each, index) => read.names!.indexOf(each) !== index,
+      );
+      if (twice) {
+        this.error(line, this.say("call.value-twice", { name: twice }));
         return null;
       }
       return {
         type: "trigger",
         name: "",
-        values: [],
+        values: read.values,
+        ...(read.names ? { names: read.names } : {}),
         spy: name.value,
         line: line.number,
         ...(line.logged ? { log: line.text.text } : {}),

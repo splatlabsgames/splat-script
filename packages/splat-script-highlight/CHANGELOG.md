@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color a spy on a function, which Splat Script now has: in `@spy = spy on sum up`, the function's name is colored as a function, as `spy on` is.
+
 ## 0.12.0 (2026-12-31)
 
 - Color a spy, which Splat Script now has for a script's tests: in `@spy = spy on when I start`, `spy on` is colored as a function and the rule's first word as a rule's.

@@ -35,7 +35,7 @@ Bread is ready: 12 loaves
 ```ebnf
 send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
          | "trigger" "my" "family"
-         | "trigger" variable
+         | "trigger" variable [ "with" given ]
 ```
 
 - The name is words in quotes, on one line. Capitals don't matter in it, nor do
@@ -46,8 +46,8 @@ send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
 - `trigger my family` is not a trigger with a name. It is in
   [chapter 6](06-steps.md#families).
 - `trigger @spy` is not one either. In a rule for testing it starts the rule
-  that a [spy](06-steps.md#spies) is on. Anywhere else it is an error:
-  `trigger.needs-name`.
+  or the function that a [spy](06-steps.md#spies) is on, with the values after
+  `with`. Anywhere else it is an error: `trigger.needs-name`.
 
 A reader that knows the game's other scripts should tell when nothing hears a
 trigger (`trigger.no-when`), or nothing sends one a rule waits for

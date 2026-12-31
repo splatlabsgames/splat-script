@@ -118,6 +118,9 @@ export const SCRIPT_SEED = "#seed";
 /** The "rule" a run is on while it does what another script told it to. */
 export const SCRIPT_TOLD_RULE = -1;
 
+/** The "rule" a run is on while it runs a function for a spy on it. */
+export const SCRIPT_SPIED_RULE = -3;
+
 /** An ID that names nothing: a step given it finds nothing to act on. */
 export const SCRIPT_NO_THING = "\uE010";
 
@@ -1183,7 +1186,10 @@ export class Turn {
   ): void {
     const name = args.variable;
     const before = name === undefined ? undefined : this.variable(name);
+    const ran = this.state.run;
     this.apply(word, args);
+    // The step stopped its own rule, as a question with no answer does.
+    if (ran && !this.state.run) return;
     const mode = this.parts.modes.has(word);
     if (mode)
       this.report(

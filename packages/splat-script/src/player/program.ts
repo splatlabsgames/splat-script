@@ -215,6 +215,12 @@ export type ScriptProgram = {
    */
   tellable: ReadonlyMap<string, { fn: number; params: string[] }>;
   /**
+   * The functions its own lines can use, by name: its own, its family's and
+   * the shared script's. A spy on a function finds it here. (A program that
+   * an earlier version made has none.)
+   */
+  learned?: ReadonlyMap<string, { fn: number; params: string[] }>;
+  /**
    * Its rules run side by side, each on its own track, so a rule starting
    * only stops an earlier run of itself (the vocabulary's `everyRule`).
    * Otherwise it runs one rule at a time, and a new one takes over.
@@ -1083,6 +1089,7 @@ export class ScriptPrograms {
       rules: [],
       functions: [],
       tellable: new Map(),
+      learned: new Map(),
       tracks: false,
       listens: new Set(),
       heard: new Map(),
@@ -1226,6 +1233,7 @@ export class ScriptPrograms {
       rules,
       functions,
       tellable,
+      learned: names,
       tracks: (this.splat.vocabulary.everyRule ?? []).some((test) =>
         scriptOwnerIs(owner, test),
       ),

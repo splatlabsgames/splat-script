@@ -21,7 +21,7 @@ import {
 } from "../values";
 import { scriptWordOf, type WordDef } from "../words";
 import { writeFile } from "./files";
-import { newSpy, noteSpyTest } from "./spies";
+import { newSpy, noteSpyTest, spyAnswers } from "./spies";
 import { SCRIPT_NO_THING, type Turn } from "./turn";
 import type { ScriptDoing, ScriptMode } from "./types";
 
@@ -81,6 +81,17 @@ function gameStep(
   const step = turn.parts.game.steps?.[word];
   if (typeof step === "function") step(turn.own, args, { word, written });
   else if (step) {
+    // A question in a run a spy started: the spy answers, and nobody waits.
+    const { asks } = step;
+    if (
+      asks &&
+      spyAnswers(
+        turn,
+        () => asks.question(turn.own, args),
+        (answer) => asks.answer(turn.own, args, answer),
+      )
+    )
+      return;
     if (turn.state.run) turn.state.doing = { word, args };
     step.start?.(turn.own, args, { word, written });
   }

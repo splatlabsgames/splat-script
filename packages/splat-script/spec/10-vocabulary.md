@@ -21,6 +21,11 @@ A word is one of these kinds:
 | Mode    | Something its owner keeps doing: `follow the {Hero}` | In a rule or function         |
 | Setting | Something about its owner: `my color = {choice}`     | In one, or outside every rule |
 
+A step that asks the player something and waits for the answer is the game's
+too. A game says which of its steps do that, what the words of the question
+are, and what an answer does, so that a test can
+[answer in the player's place](06-steps.md#answers).
+
 A game can't change how the language's own words are written, or give a pattern of
 its own to one. It can say who has them, and leave out those that only make sense
 for some owners, like a rule that waits for a check.

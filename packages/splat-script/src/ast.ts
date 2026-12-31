@@ -206,7 +206,8 @@ export type ScriptTrigger = {
   go?: true;
   /**
    * `trigger @spy`, in a rule for testing: the @variable that holds the spy
-   * whose rule it starts. It has no name and no values.
+   * whose rule or function it starts. It has no name, and its values are
+   * for what it starts.
    */
   spy?: string;
   line: number;

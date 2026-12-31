@@ -584,6 +584,20 @@
           }
         },
         {
+          "match": "(?i)((?<![!<>=])=(?![!<>=]))([ \\t]*)(spy[ \\t]+on(?![\\w'-]))([ \\t]+)([a-z][\\w'-]*(?:[ \\t]+[a-z][\\w'-]*)*)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.assignment.splatscript"
+            },
+            "3": {
+              "name": "support.function.splatscript"
+            },
+            "5": {
+              "name": "support.function.splatscript"
+            }
+          }
+        },
+        {
           "name": "keyword.operator.splatscript keyword.operator.wordlike.comparison.splatscript",
           "match": "(?i)(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])"
         },

@@ -186,8 +186,9 @@ function giveBack(turn: Turn, instruction: Does<"return"> | undefined): void {
     state.run = undefined;
     // What the rule made local goes with it.
     state.locals = undefined;
-    // A spy started it: the rule that waits hears that it came to its end.
-    spyOver(turn, run);
+    // A spy started it: the rule that waits hears that it came to its end,
+    // and what a function gave back.
+    spyOver(turn, run, undefined, given);
     return;
   }
   run.calls = run.calls!.length > 1 ? run.calls!.slice(0, -1) : undefined;
@@ -601,11 +602,43 @@ function sendTrigger(
   run.step += 1;
   const { state, world } = turn;
   const { log } = trigger;
+  const depth = (run.event?.depth ?? 0) + 1;
+  /** What a trigger from this script brings, with these values. */
+  const brought = (
+    key: string,
+    token: string,
+    values: ScriptValue[],
+  ): ScriptEvent => {
+    const who = idOfWho(world.who);
+    const sender: ScriptSender = turn.parts.game.sender?.(turn.own) ?? {
+      name: who,
+      id: world.id ?? who,
+      ref: world.id ?? who,
+    };
+    return {
+      ...sender,
+      key,
+      token,
+      values,
+      ...(trigger.names ? { names: trigger.names } : {}),
+      sentBy: turn.sentBy(),
+      depth,
+    };
+  };
   if (trigger.spy !== undefined) {
-    startSpy(turn, run, trigger.spy, log);
+    startSpy(
+      turn,
+      run,
+      trigger.spy,
+      {
+        values: trigger.values.map((value) => turn.value(value)),
+        ...(trigger.names ? { names: trigger.names } : {}),
+        brought,
+      },
+      log,
+    );
     return;
   }
-  const depth = (run.event?.depth ?? 0) + 1;
   if (depth > SCRIPT_TRIGGER_DEPTH) {
     if (log !== undefined)
       turn.report(
@@ -615,21 +648,7 @@ function sendTrigger(
   }
   const values = trigger.values.map((value) => turn.value(value));
   const token = `${turn.token(run)}|trigger`;
-  const who = idOfWho(world.who);
-  const sender: ScriptSender = turn.parts.game.sender?.(turn.own) ?? {
-    name: who,
-    id: world.id ?? who,
-    ref: world.id ?? who,
-  };
-  const event: ScriptEvent = {
-    ...sender,
-    key: trigger.key,
-    token,
-    values,
-    ...(trigger.names ? { names: trigger.names } : {}),
-    sentBy: turn.sentBy(),
-    depth,
-  };
+  const event = brought(trigger.key, token, values);
   turn.effect({ kind: "trigger", name: trigger.name, event });
   const logged = log !== undefined && turn.logging;
   if (!trigger.go)

@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Read a spy on a function and a spy's values, which Splat Script now has: `@spy = spy on double`, and `trigger @spy with 4`. The help of the word says so, and it stays in no word list.
+
 ## 0.12.0 (2026-12-31)
 
 - Read a spy, which Splat Script now has for a script's tests: `@spy = spy on when I start`, and `trigger @spy` to start the rule. Like the rules for testing, it is in no word list.

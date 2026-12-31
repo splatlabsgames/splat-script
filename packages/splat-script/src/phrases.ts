@@ -102,6 +102,8 @@ export type ScriptCoreArgs = {
    * `text` is the rule's first line as the spy's line has it.
    */
   spies?: string;
+  /** `@spy = spy on bake`: the function the spy is on, by its name. */
+  learned?: string;
   /** A thing's or place's ID, as written in its braces. */
   id?: string;
   /**

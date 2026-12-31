@@ -36,6 +36,7 @@ import {
 import {
   EVENT_STARTS,
   isEventWithoutWhen,
+  type PhraseToken,
   readScriptPhrase,
   type ScriptCall,
 } from "../phrases";
@@ -433,6 +434,25 @@ export class Parser extends ControlReader {
         continue;
       }
       if (!this.fileWordsFit(line)) continue;
+      // A spy's line names a rule or a function, and uses neither.
+      const spy = this.readSpy(line);
+      if (spy !== undefined) {
+        const call =
+          spy && this.hooks.step
+            ? this.hooks.step(spy, line, this.reading, "step")
+            : spy;
+        if (call && line.local) {
+          call.args = { ...call.args, local: true };
+          this.locals.add(call.args.variable!);
+        }
+        if (call)
+          body.push({
+            type: "command",
+            ...call,
+            ...(line.logged ? { log: line.text.text } : {}),
+          });
+        continue;
+      }
       // The functions the line uses for their values run first.
       const expanded = this.expandCalls(line);
       if (expanded.failed) continue;
@@ -550,13 +570,7 @@ export class Parser extends ControlReader {
         });
         continue;
       }
-      const spy = this.readSpy(line);
-      const call =
-        spy === undefined
-          ? this.readStep(line)
-          : spy && this.hooks.step
-            ? this.hooks.step(spy, line, this.reading, "step")
-            : spy;
+      const call = this.readStep(line);
       if (call?.word === "give_back") {
         if (this.inLearn)
           body.push({
@@ -587,16 +601,12 @@ export class Parser extends ControlReader {
   /**
    * `log trigger @m`, in a rule for testing: after "log" the lexer takes
    * "trigger @m" for a value a trigger brought, which no rule for testing
-   * has. It is the line that starts a spy, with "log" in front.
+   * has. It is the line that starts a spy, with "log" in front, and with
+   * what the spy is given after it.
    */
   private loggedSpyTrigger(line: ScriptLine): ScriptLine {
-    const [only] = line.tokens;
-    if (
-      !line.logged ||
-      line.tokens.length !== 1 ||
-      only?.type !== "variable" ||
-      !this.inTesting()
-    )
+    const [only, ...given] = line.tokens;
+    if (!line.logged || only?.type !== "variable" || !this.inTesting())
       return line;
     const name = readTriggerVariable(only.value);
     if (name === undefined || !/^[a-z0-9_]+$/i.test(name)) return line;
@@ -612,6 +622,7 @@ export class Parser extends ControlReader {
           end: start + "trigger".length,
         },
         { ...only, value: name, start: end - name.length - 1 },
+        ...given,
       ],
     };
   }
@@ -619,7 +630,8 @@ export class Parser extends ControlReader {
   /**
    * `@spy = spy on when I start`, in a rule for testing: a spy on one of the
    * script's rules, named by its first line. The rule is read as a first
-   * line is, so the two are the same rule when they read the same.
+   * line is, so the two are the same rule when they read the same. What
+   * doesn't start as a rule does is a function's name: `@spy = spy on bake`.
    * Undefined when the line isn't one; null when it can't be read (the
    * problem is reported).
    */
@@ -640,17 +652,15 @@ export class Parser extends ControlReader {
       return null;
     }
     const first = rest[0];
-    if (
-      !isWordToken(on, "on") ||
-      !first ||
-      !EVENT_STARTS.has(first.type === "word" ? first.value : "")
-    ) {
+    if (!isWordToken(on, "on") || !first) {
       this.error(
         line,
         this.say("spy.needs-rule", { variable, rule: this.examples.rule }),
       );
       return null;
     }
+    if (!EVENT_STARTS.has(first.type === "word" ? first.value : ""))
+      return this.readFunctionSpy(line, into.value, rest);
     const written = line.text.text.slice(first.start - line.text.start).trim();
     const event = this.readWhen({
       number: line.number,
@@ -668,6 +678,56 @@ export class Parser extends ControlReader {
     return {
       word: "set_spy",
       args: { variable: into.value, spies: key, text: written },
+      line: line.number,
+    };
+  }
+
+  /**
+   * `@spy = spy on bake`: a spy on one of the functions the script can use,
+   * by its name alone. Its values are given when it is started.
+   */
+  private readFunctionSpy(
+    line: ScriptLine,
+    into: string,
+    rest: readonly PhraseToken[],
+  ): ScriptCall | null {
+    const after = (token: PhraseToken) =>
+      line.text.text.slice(token.start - line.text.start).trim();
+    const named = (parts: readonly string[]) =>
+      parts.every((part, index) => isWordToken(rest[index], part));
+    const word = this.knownByLength.find(({ parts }) => named(parts));
+    const more = word && rest[word.parts.length];
+    if (!word || (more && !isWordToken(more, "with"))) {
+      const secret = this.secretNamed(rest);
+      this.error(
+        line,
+        secret
+          ? this.say(
+              secret.family ? "call.family-secret" : "call.shared-secret",
+              { name: secret.name },
+            )
+          : this.say("spy.no-function", {
+              name: after(rest[0]!),
+              rule: this.examples.rule,
+            }),
+      );
+      return null;
+    }
+    if (more) {
+      const values = rest[word.parts.length + 1];
+      this.error(
+        line,
+        this.say("spy.function-values", {
+          variable: scriptVariableShown(this.splat, into),
+          values: values ? after(values) : "3",
+        }),
+      );
+      return null;
+    }
+    if (this.inTwoLibraries(word.name, line)) return null;
+    return {
+      word: "set_spy",
+      args: { variable: into, learned: word.name, text: word.name },
       line: line.number,
     };
   }

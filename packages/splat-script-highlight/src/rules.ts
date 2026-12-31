@@ -333,6 +333,14 @@ export function highlightRules(given: Vocabulary): HighlightRules {
           [SPACE],
           [anyOf(RULE_STARTS), "event"],
         ],
+        // "@spy = spy on sum up": a spy on a function, by its name.
+        [
+          ["(?<![!<>=])=(?![!<>=])", "set"],
+          ["[ \\t]*"],
+          [`spy${SPACE}on${WORD_END}`, "function"],
+          [SPACE],
+          ["[a-z][\\w'-]*(?:[ \\t]+[a-z][\\w'-]*)*", "function"],
+        ],
         [["(?<![!<>=])(?:==|!=|<=|>=|<|>)(?![!<>=])", "comparison"]],
         [["(?<![!<>=])=(?![!<>=])", "set"]],
         [["\\bshared", "remember"], [SPACE], [VARIABLE, "variable"]],

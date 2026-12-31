@@ -198,6 +198,16 @@ test("each kind of line and value has its role", () => {
     ['when "alarm"', "event"],
     ["trigger @rung", "step"],
     ["@rung.happy", "variable"],
+    ["@sum = spy on sum up", "variable"],
+    ["spy on sum up", "function"],
+    ["on sum up", "function"],
+    ["sum up", "function"],
+    ["@sum.answers", "variable"],
+    ["trigger @sum with", "step"],
+    ["@sum with 1, 2", "variable"],
+    ["with 1, 2", "option"],
+    ["1, 2", "number"],
+    ["@sum.gave", "variable"],
   ] as const)
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });

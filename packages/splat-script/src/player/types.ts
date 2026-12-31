@@ -135,7 +135,10 @@ export type ScriptLogPending = {
 
 /** Where a rule's run is: which code, which step, inside which repeats. */
 export type ScriptRun<Game extends ScriptGame = ScriptGame> = {
-  /** Its rule (`program.rules`), or SCRIPT_TOLD_RULE. */
+  /**
+   * Its rule (`program.rules`), or SCRIPT_TOLD_RULE, or SCRIPT_SPIED_RULE for
+   * a function that a spy started.
+   */
   rule: number;
   /** The function it's in (`program.functions`); in the rule's own code when absent. */
   fn?: number;
@@ -198,8 +201,8 @@ export type ScriptTriggering = {
 };
 
 /**
- * `trigger @spy`, waited on: until the rule the spy started is over, or has
- * run for longer than the spy's `timeout`.
+ * `trigger @spy`, waited on: until the rule or the function the spy started
+ * is over, or has run for longer than the spy's `timeout`.
  */
 export type ScriptSpying = {
   /** This spy's own mark: its rule's run has it too (ScriptRun.spy). */
@@ -209,8 +212,22 @@ export type ScriptSpying = {
   startTick: number;
   /** How long the rule may run: the spy's `timeout`, in ticks. */
   ticks: number;
-  /** The rule is over: the tests it came to, and why it isn't happy. */
-  over?: { tests: readonly ScriptRecord[]; error?: string };
+  /**
+   * The spy's `answers` that are left: the next question its run asks takes
+   * the first.
+   */
+  answers?: readonly ScriptListItem[];
+  /** The questions its run has asked so far, as words: the spy's `asked`. */
+  asked?: readonly string[];
+  /**
+   * It is over: the tests it came to, why it isn't happy, and for a
+   * function, what it gave back.
+   */
+  over?: {
+    tests: readonly ScriptRecord[];
+    error?: string;
+    gave?: ScriptValue;
+  };
   log?: string;
 };
 

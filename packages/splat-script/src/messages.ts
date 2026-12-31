@@ -318,13 +318,17 @@ export const SCRIPT_MESSAGES = {
   "spy.outside-test":
     'A spy is only for a script\'s tests. It goes in "when testing", or in one of the rules around the tests, like "before test".',
   "spy.needs-rule":
-    'After "spy on" comes the first line of the rule to spy on, like "${variable} = spy on ${rule}".',
+    'After "spy on" comes the first line of the rule to spy on, like "${variable} = spy on ${rule}", or the name of one of your functions.',
   "spy.test-rule":
     '"${rule}" is one of the rules for testing. A spy is on one of the script\'s other rules.',
   "spy.no-rule":
     'This script has no rule that starts with "${rule}", so there is nothing to spy on.',
+  "spy.no-function":
+    'This script has no function called "${name}". After "spy on" comes a function\'s name, or the first line of a rule, like "${rule}".',
+  "spy.function-values":
+    'A spy is on the function, not on one use of it. Leave the values out here, and give them when you start it: "trigger ${variable} with ${values}".',
   "spy.trigger-alone":
-    'To start a spy, write "trigger ${variable}" with nothing after it. A spy is always waited for, and takes no values.',
+    'To start a spy, write "trigger ${variable}", or "trigger ${variable} with" and the values for it. A spy is always waited for, so "and go" can\'t come after it.',
   "call.needs-with":
     'After a function\'s name comes "with" and its values, like "(double with 2)".',
   "call.unknown-function":

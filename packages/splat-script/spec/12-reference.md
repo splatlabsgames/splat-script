@@ -124,7 +124,8 @@ game-check = ( WORD | ID | ( "all" | "any" ) VARIABLE
 
 own-step = "wait" [ "for" ] duration
          | variable "=" ( value | empty-list | "whether" check
-           | "random" "number" "from" sum "to" sum | "spy" "on" event )
+           | "random" "number" "from" sum "to" sum
+           | "spy" "on" ( event | name ) )
          | "add" value "to" variable
          | "remove" value "from" variable
          | "remove" variable
@@ -156,7 +157,7 @@ tell     = [ "all" ] ( ID | VARIABLE ) ( WORD - ( "is" | "goes" ) ) { piece }
 
 send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
          | "trigger" "my" "family"
-         | "trigger" variable
+         | "trigger" variable [ "with" given ]
 
 timing   = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
          | "cubic-bezier" "(" NUMBER "," NUMBER "," NUMBER "," NUMBER ")"

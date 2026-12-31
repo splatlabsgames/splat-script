@@ -120,6 +120,10 @@ when testing "the alarm counts"
   local @rung = spy on when "alarm"
   trigger @rung
   test if @rung.happy
+  local @sum = spy on sum up
+  @sum.answers = ["yes"]
+  trigger @sum with 1, 2
+  test if @sum.gave == 3
 end
 
 after testing

@@ -516,6 +516,14 @@ says it.
   it says false. It can have a `start`, which is a step like any other. Until it's
   over, the script's state has `doing: { word, args }`, which is how your game knows
   whom to move. When something else takes over, `doing` is gone, so the robot stops.
+- **Until the player answers**: a step like that which asks the player something
+  can also have `asks`, so that a script's tests can answer in the player's place.
+  `asks.question(turn, args)` gives the question's words, or undefined when it
+  has nothing to ask this time, and
+  `asks.answer(turn, args, answer)` does what the player's answer would do, and
+  returns false for an answer that won't do. In a run that a
+  [spy](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/06-steps.md#answers)
+  started, the player calls those and doesn't start the step.
 
 A check on the line after a step sees the world as it was when the turn began. When
 a step changes something the script may ask about at once, call `turn.nextTick()`,
