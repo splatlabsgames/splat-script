@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- Know the rules for testing a script, which Splat Script now has: `when testing`, with its name in quotes, `before test`, `after test`, `before testing` and `after testing`. They are colored as rules, and the line under one is indented.
+
 ## 0.8.0 (2026-12-30)
 
 - Color a list in square brackets and a record in two curly brackets, `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`, also over several lines. Square brackets close themselves and are matched as a pair.

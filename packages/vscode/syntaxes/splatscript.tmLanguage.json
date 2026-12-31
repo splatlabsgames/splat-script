@@ -24,7 +24,7 @@
       ]
     },
     {
-      "begin": "(?i)^[ \\t]*((?:whenever|after|every|when)(?![\\w'-]))",
+      "begin": "(?i)^[ \\t]*((?:whenever|before|after|every|when)(?![\\w'-]))",
       "beginCaptures": {
         "1": {
           "name": "keyword.control.event.splatscript"

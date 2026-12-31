@@ -185,6 +185,10 @@ test("each kind of line and value has its role", () => {
     ["write the json", "step"],
     ["json of @people", "step"],
     ['to "people.json', "option"],
+    ["before test", "event"],
+    ['when testing "counts up"', "event"],
+    ['"counts up"', "text"],
+    ["after testing", "event"],
   ] as const)
     assert.equal(roleOf(painted, TOUR, word), role, word);
 });

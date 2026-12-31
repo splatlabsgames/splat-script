@@ -105,6 +105,19 @@ learn to plan the party with @party
   end
   make date night with @party
 end
+
+before test
+  @count = 0
+end
+
+when testing "counts up"
+  @count = @count + 1
+  test "has counted" if @count == 1
+end
+
+after testing
+  @count = nothing
+end
 `;
 
 /**

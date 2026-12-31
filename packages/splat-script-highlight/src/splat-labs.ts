@@ -9,7 +9,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values", "checks", "properties"],
     },
     {
-      starts: [["(?:whenever|after|every|when)(?![\\w'-])", "event"]],
+      starts: [["(?:whenever|before|after|every|when)(?![\\w'-])", "event"]],
       inside: ["values"],
       rest: "event",
     },

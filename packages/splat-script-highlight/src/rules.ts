@@ -258,7 +258,9 @@ export function highlightRules(given: Vocabulary): HighlightRules {
         rest: "event",
         inside: checks,
       },
-      line(["when", "whenever", "every", "after"], "event", { rest: "event" }),
+      line(["when", "whenever", "every", "after", "before"], "event", {
+        rest: "event",
+      }),
       line(["repeat for"], "loop", { inside: ["values", "counting"] }),
       line(["repeat until", "repeat while", "repeat"], "loop", {
         inside: checks,

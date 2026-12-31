@@ -18,7 +18,7 @@
   "wordPattern": "@?[A-Za-z0-9_]+(?:[-'][A-Za-z0-9_]+)*",
   "folding": { "offSide": true },
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(?:when|whenever|every|after|if|else|repeat|learn|secret\\s+learn)\\b",
+    "increaseIndentPattern": "^\\s*(?:when|whenever|every|after|before|if|else|repeat|learn|secret\\s+learn)\\b",
     "decreaseIndentPattern": "^\\s*(?:end|else)\\b"
   }
 }

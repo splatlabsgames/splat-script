@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color the rules for testing a script: `when testing`, with its name in quotes, `before test`, `after test`, `before testing` and `after testing`. `before` starts a rule, as `when`, `every` and `after` do.
+
 ## 0.8.0 (2026-12-30)
 
 - Color a list in square brackets and a record in two curly brackets: `["Larry", "Moe"]` and `{{ name: "Alice", age: 23 }}`. What they hold has its own colors, a record's names are colored as properties, and both go on over lines until they close. `{{ }}` is no longer taken for a thing's ID.
