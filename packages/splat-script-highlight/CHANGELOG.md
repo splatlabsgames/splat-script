@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.12.0 (2026-12-31)
+
 - Color a spy, which Splat Script now has for a script's tests: in `@spy = spy on when I start`, `spy on` is colored as a function and the rule's first word as a rule's.
 
 ## 0.11.0 (2026-12-31)
