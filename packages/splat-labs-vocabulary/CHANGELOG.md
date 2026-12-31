@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Uses `@splatlabsgames/splat-script` 0.12.0, in which `local` goes in a rule. No word of the vocabulary changed.
+
 ## 0.9.0 (2026-12-31)
 
 - Read the rules for testing a script, which Splat Script now has: `when testing`, `before test`, `after test`, `before testing` and `after testing`. Any script may have them. No game starts them, so they are in no word list.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Uses `@splatlabsgames/splat-script` 0.12.0, in which `local` goes in a rule. It is colored as it was.
+
 ## 0.9.0 (2026-12-31)
 
 - Color the rules for testing a script: `when testing`, with its name in quotes, `before test`, `after test`, `before testing` and `after testing`. `before` starts a rule, as `when`, `every` and `after` do.
