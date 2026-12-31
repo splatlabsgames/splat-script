@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.0 (2026-12-31)
+
 - Color a spy on a function, which Splat Script now has: in `@spy = spy on sum up`, the function's name is colored as a function, as `spy on` is.
 
 ## 0.12.0 (2026-12-31)
