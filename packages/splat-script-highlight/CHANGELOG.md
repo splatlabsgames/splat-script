@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0 (2026-12-31)
+
 - Color the rules for testing a script: `when testing`, with its name in quotes, `before test`, `after test`, `before testing` and `after testing`. `before` starts a rule, as `when`, `every` and `after` do.
 
 ## 0.8.0 (2026-12-30)
