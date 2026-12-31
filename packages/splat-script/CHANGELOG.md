@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.13.0 (2026-12-31)
+
 - Add `dump`, a step that writes what a value holds the way a script writes it: words in their quotes, words with a line break between `"""` marks, a list in square brackets and a record in two curly brackets. One that takes more than 60 letters has a value to a line, as Format lays it out. It takes any value, `dump @room.exits` or `dump @name then upper case`, and writes to the script's log, as `log` does. Its word is `dump`. A function's name can no longer start with `dump`.
 
 - Add `scriptValueDumped`, which gives that text for a value. `scriptRoles` colors `dump` as it colors `log`.
