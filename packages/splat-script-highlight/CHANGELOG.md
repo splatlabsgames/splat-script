@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0 (2026-12-31)
+
 - Uses `@splatlabsgames/splat-script` 0.12.0, in which `local` goes in a rule. It is colored as it was.
 
 ## 0.9.0 (2026-12-31)
