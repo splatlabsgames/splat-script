@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.12.0 (2026-12-31)
+
 - `local` goes in a rule as it does in a function: `local @count = 0` makes `@count` the rule's own, from that line until the rule ends. A function the rule calls doesn't see it, and nor does another rule. It was the error `local.outside-function` there, which is now only for a `local` outside any rule or function. A rule that was read has its `locals`, as a function has.
 
 - In the five rules for testing, a variable that one of them makes `local` is all five's, and stays from one to the next: `before test` can make what `when testing` reads and `after test` takes away. No other rule and no function sees it. The player keeps them in the script's state, under `tests`.
