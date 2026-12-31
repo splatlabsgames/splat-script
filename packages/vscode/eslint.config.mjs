@@ -8,6 +8,7 @@ export default [
   {
     // It also runs in the browser's VS Code, which has no Node.
     files: ["src/**/*.ts"],
+    ignores: ["src/computer.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

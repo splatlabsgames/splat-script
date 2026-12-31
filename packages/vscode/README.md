@@ -24,6 +24,7 @@ end
 - Offers the words that fit where you are. Press Tab to take one, and Tab again
   to go to the next part to fill in.
 - Tells you what a word does, and who can say it, when you point at it.
+- Runs and tests a script, with the [`splat` command](#run-and-test).
 - Closes `{` and `"` for you, indents as you type, and folds rules.
 
 The colors come from the theme you already use, light or dark.
@@ -33,7 +34,29 @@ it does on that line, just like in the Splat Labs script editor. It knows every
 word of the Splat Labs games.
 
 It works in VS Code on your computer and in the browser at
-[vscode.dev](https://vscode.dev), and sends nothing anywhere.
+[vscode.dev](https://vscode.dev), and sends nothing anywhere. Run and Test need
+your computer.
+
+## Run and Test
+
+Install the [`splat` command](https://github.com/splatlabsgames/cli#install):
+
+```bash
+npm install --global splatscript
+```
+
+Then open a script and pick **Run** or **Test** from the button at the top right,
+or right-click the script. What it says is shown in the terminal.
+
+- **Run** runs the script. If it is part of a game, it plays the game.
+- **Test** runs the script's `when testing` rules.
+
+Tests are in VS Code's **Testing** panel too, once you have opened a script. Each has a
+button beside its `when testing`, and a check that isn't true is marked on its line. This
+needs `splat` 0.10.0 or newer.
+
+All of these save your scripts first. If `splat` isn't in your `PATH`, say where it is in
+the setting `splatScript.splatPath`.
 
 ## What it can't know
 
@@ -68,6 +91,9 @@ Then name the file in your folder's `.vscode/settings.json`:
 
 The file can't hold the vocabulary's `hooks`, which are code. A line that only a
 hook can read is an error here. Colors in Markdown stay those of Splat Labs.
+
+For scripts you run with the `splat` command, it writes the file for you:
+`splat words --json > vocabulary.json`.
 
 ## Something looks wrong?
 

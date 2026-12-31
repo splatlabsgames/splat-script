@@ -47,6 +47,7 @@ try {
 
   // As the browser's VS Code runs it: no Node, only `require("vscode")`.
   const registered = {};
+  const commands = [];
   const shown = new Map();
   const nothing = { dispose() {} };
   const on = () => nothing;
@@ -95,6 +96,13 @@ try {
         return this.pushed;
       }
     },
+    commands: {
+      registerCommand(name) {
+        commands.push(name);
+        return nothing;
+      },
+    },
+    tasks: { onDidEndTaskProcess: on },
     languages: {
       createDiagnosticCollection: () => ({
         set: (uri, problems) => shown.set(uri.toString(), problems),
@@ -185,6 +193,10 @@ try {
   for (const part of subscriptions) part.dispose();
   const { contributes } = JSON.parse(
     fs.readFileSync(path.join(inside, "package.json"), "utf8"),
+  );
+  assert.deepEqual(
+    commands,
+    contributes.commands.map((each) => each.command),
   );
   assert.deepEqual(
     [...registered.colors.legend.types],

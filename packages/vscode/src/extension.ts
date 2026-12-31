@@ -4,6 +4,8 @@ import { Checker, LANGUAGE, librariesOf } from "./checker";
 import { completionsAt, type Completion } from "./complete";
 import { hoverAt } from "./hover";
 import { COLORED_ROLES, tokenTypeOf } from "./roles";
+import { registerRunning } from "./run";
+import { registerTesting } from "./testing";
 import { roleTokens } from "./tokens";
 import { Vocabularies } from "./vocabularies";
 import { helpMarkdown } from "./words";
@@ -39,6 +41,9 @@ export function activate(context: vscode.ExtensionContext) {
         );
       },
     }),
+    ...registerRunning(),
+    // The words for testing are the language's, so any game's words find them.
+    ...registerTesting(vocabularies.splatLabs),
   );
 }
 

@@ -8,6 +8,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 - Offer the words that fit where the cursor is: rules, steps, settings, checks, functions, the script's own `@variables` and names in braces. Tab takes one. Enter always starts a new line, which `editor.acceptSuggestionOnEnter` changes.
 - Show what a word, a check or a function does when it is pointed at, and whose scripts can say it.
 - Add the `splatScript.vocabulary` setting: a JSON file with the words of another game, for its scripts to be colored and checked by.
+- Run and test a script with the `splat` command: from the button at the top right, the right-click menus or the command palette. Running a game's script plays the game. The new setting `splatScript.splatPath` says where `splat` is, if it isn't in your `PATH`.
+- Scripts' tests are in the Testing panel, with a button beside each `when testing`. A check that isn't true is marked on its line. It needs `splat` 0.10.0 or newer.
 
 ## 0.12.0 (2026-12-31)
 

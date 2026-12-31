@@ -3,7 +3,7 @@
   "displayName": "Splat Script",
   "version": "0.12.0",
   "private": true,
-  "description": "Colors, error checks, autocomplete and help for Splat Script, the game scripting language that reads like plain English.",
+  "description": "Colors, error checks, autocomplete and help for Splat Script, the game scripting language that reads like plain English, with buttons to run and test a script.",
   "publisher": "splatlabsgames",
   "license": "MIT",
   "homepage": "https://splatscript.com",
@@ -33,6 +33,15 @@
   },
   "main": "./dist/extension.js",
   "browser": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Scripts are colored and checked. Run and Test wait until you trust the folder.",
+      "restrictedConfigurations": [
+        "splatScript.splatPath"
+      ]
+    }
+  },
   "files": [
     "dist/extension.js",
     "syntaxes",
@@ -72,6 +81,87 @@
         }
       }
     ],
+    "commands": [
+      {
+        "command": "splatScript.run",
+        "title": "Run",
+        "category": "Splat Script",
+        "icon": "$(play)"
+      },
+      {
+        "command": "splatScript.test",
+        "title": "Test",
+        "category": "Splat Script",
+        "icon": "$(beaker)"
+      }
+    ],
+    "menus": {
+      "editor/title/run": [
+        {
+          "command": "splatScript.run",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "navigation@1"
+        },
+        {
+          "command": "splatScript.test",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "splatScript.run",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "splatscript@1"
+        },
+        {
+          "command": "splatScript.test",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "splatscript@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "splatScript.run",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "splatscript@1"
+        },
+        {
+          "command": "splatScript.test",
+          "when": "resourceLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted",
+          "group": "splatscript@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "splatScript.run",
+          "when": "editorLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted"
+        },
+        {
+          "command": "splatScript.test",
+          "when": "editorLangId == splatscript && shellExecutionSupported && isWorkspaceTrusted"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "splatscript",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "run",
+              "test"
+            ],
+            "description": "What splat does with the script."
+          }
+        },
+        "when": "shellExecutionSupported"
+      }
+    ],
     "configuration": {
       "title": "Splat Script",
       "properties": {
@@ -80,6 +170,12 @@
           "default": "",
           "scope": "resource",
           "markdownDescription": "The words of the game these scripts are for: a JSON file, by its path from the workspace folder, such as `game/vocabulary.json`. It holds what `vocabularyData` gives for the game's vocabulary. Leave it empty for the [Splat Labs](https://splatlabs.games) games."
+        },
+        "splatScript.splatPath": {
+          "type": "string",
+          "default": "splat",
+          "scope": "machine-overridable",
+          "markdownDescription": "Where the `splat` command is, which **Run** and **Test** use. The name alone finds it in your `PATH`. A path like `bin/splat` starts at the project's folder. [How to install it](https://github.com/splatlabsgames/cli#install)"
         }
       }
     },
