@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.15.0 (2026-12-31)
+
 - A spy answers the questions that its run asks the player. The test sets the spy's `answers`, a list, and each question takes the first one, which leaves the list: `@spy.answers = ["Sean"]`. The spy's `asked` has the words of each question. With no answer left the run is stopped and the spy's `error` is `"No answer"`, and an answer the game won't take stops it with `"Wrong answer"`. A question outside a spy's run is the game's to ask, as before.
 
 - A game says which of its steps ask: a step that lasts until the game says so can have `asks`, with `question(turn, args)` for the question's words, or undefined when it has nothing to ask this time, and `answer(turn, args, answer)`, which does what the player's answer would do and says whether it will do. In a spy's run the player calls those in place of starting the step. A step without `asks` runs as before.
