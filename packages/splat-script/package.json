@@ -1,6 +1,6 @@
 {
   "name": "@splatlabsgames/splat-script",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "description": "Splat Script: a plain-words scripting language for games.",
   "keywords": [
     "splat-script",
