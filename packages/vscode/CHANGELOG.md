@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.14.0 (2027-01-01)
+
 - Read and color Splat Script's new words, where "trigger" is gone: `broadcast "alarm"`, `do when I start`, `parent`, `message @count`, `sender name`, `{sender}`, `{message target}`, `{Family}`, `{Siblings}` and `stop the message`. A script in the old words shows errors until it is changed.
 - In a script for the `splat` command, `parent`, `{Family}` and `{Siblings}` are errors where nothing can be in a family: the game's script, the hero's, a level's, and a script that is run alone.
 

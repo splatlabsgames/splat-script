@@ -1,7 +1,7 @@
 {
   "name": "splat-script",
   "displayName": "Splat Script",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "private": true,
   "description": "Colors, error checks, autocomplete and help for Splat Script, the game scripting language that reads like plain English, with buttons to run and test a script.",
   "publisher": "splatlabsgames",
