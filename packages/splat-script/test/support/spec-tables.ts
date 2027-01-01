@@ -35,6 +35,7 @@ import {
   SCRIPT_VALUE_MAX_LETTERS,
   SCRIPT_VARIABLE_MAX,
   SCRIPT_WINDOW_LIMITS,
+  SCRIPT_WINDOW_PICTURE_LETTERS,
   SCRIPT_WINDOW_TITLE_LETTERS,
   SCRIPT_WORD_DEPTH,
   scriptWindowWords,
@@ -55,7 +56,8 @@ export function writeSpecTables(
 ): Map<string, string> {
   const tables: Record<string, () => string> = {
     words: () => wordsTable(SCRIPT_CORE_WORD_LIST),
-    "window-words": () => wordsTable(scriptWindowWords({ owner: {} })),
+    "window-words": () =>
+      wordsTable(scriptWindowWords({ owner: {}, placed: {} })),
     builtins: () => valuesTable(SCRIPT_BUILTINS),
     files: () => valuesTable(SCRIPT_FILE_BUILTINS),
     filters: () => valuesTable(SCRIPT_FILTERS),
@@ -285,6 +287,8 @@ function limitsTable(): string {
       ["A window's `width` and `height`", between(SCRIPT_WINDOW_LIMITS.size)],
       ["A window's `x` and `y`", between(SCRIPT_WINDOW_LIMITS.place)],
       ["Letters in a window's `title`", `${SCRIPT_WINDOW_TITLE_LETTERS}`],
+      ["A thing's `column` and `row`", between(SCRIPT_WINDOW_LIMITS.cells)],
+      ["Letters in a picture's name", `${SCRIPT_WINDOW_PICTURE_LETTERS}`],
     ],
   );
 }

@@ -10,6 +10,7 @@ import {
   scriptIdKey,
   scriptWindowOpening,
   type ScriptPointer,
+  type ScriptWindowPlaced,
   type ScriptWindowSettings,
   type SplatScript,
 } from "../../src/index";
@@ -185,6 +186,8 @@ function wholePlayer(
   };
   /** What happened to the window since its script's last turn. */
   const happened: Happening[] = [];
+  /** What each person said of its picture and its place, by its ID. */
+  const placed = new Map<string, Partial<ScriptWindowPlaced>>();
   return createScriptPlayer<Village>(whole, {
     ...VILLAGE,
     starts(turn) {
@@ -211,6 +214,14 @@ function wholePlayer(
         if (setting !== "state") return;
         if (value === "minimized") happened.push("minimize");
         if (value === "maximized") happened.push("maximize");
+      },
+      // A person is where its script last said, and nowhere before that.
+      placed: {
+        read: (_turn, id, what) =>
+          id === undefined ? undefined : placed.get(id)?.[what],
+        set(_turn, id, what, value) {
+          placed.set(id, { ...placed.get(id), [what]: value });
+        },
       },
     },
     exit() {

@@ -5,6 +5,9 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- **A thing a window shows says what it looks like and where it is.** A game's vocabulary says whose scripts are such things, with `placed` beside the window's `owner`. Those scripts have four new lines, each a setting at the top or a step in a rule: `my picture = "goblin"`, `my column = 4`, `my row = 3` and `my direction = "left"`. Each reads back as a property, `my column` or `{Baker}'s column`. A picture is always written out, so a game knows every one before it starts. New errors: `window.no-direction` and `window.no-picture`, and `window.written-out` for a picture with a variable in it. See [chapter 13](spec/13-windows.md#things-in-the-window).
+- New for a game: `scriptWindowPlaced(parsed)` gives what the top of a script writes out, and `scriptWindowPictures(parsed)` every picture it names anywhere. `SCRIPT_WINDOW_DIRECTIONS`, `SCRIPT_WINDOW_PLACED`, `SCRIPT_WINDOW_PICTURE_LETTERS`, `scriptWindowDirection` and `scriptWindowPicture` are what they are checked with. The player's `window` option has `placed`, with `read` and `set`: a player for a game with placed things is refused without it.
+
 ## 0.16.0 (2027-01-01)
 
 - **The word "trigger" is gone from the language.** The syntax number, `SCRIPT_SYNTAX_VERSION`, is 3, and a script written in the old words no longer reads. The converter changes one: see below. What each old word is now:

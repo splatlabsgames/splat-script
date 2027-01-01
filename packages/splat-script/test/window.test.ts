@@ -7,8 +7,11 @@ import {
   SCRIPT_WINDOW_EVENTS,
   scriptWindowColor,
   scriptWindowOpening,
+  scriptWindowPictures,
+  scriptWindowPlaced,
   scriptWindowTitle,
   vocabularyProblems,
+  type ScriptWindowPlaced,
   type ScriptWindowSettings,
 } from "../src/index";
 import { createScriptPlayer } from "../src/player/index";
@@ -221,6 +224,7 @@ function play(
   };
   const sets: string[] = [];
   const lines: string[] = [];
+  const placed = new Map<string, Partial<ScriptWindowPlaced>>();
   const player = createScriptPlayer(windowed, {
     starts(turn) {
       if (turn.fresh) turn.fire("when_start");
@@ -236,6 +240,13 @@ function play(
       set(_turn, setting, value) {
         sets.push(`${setting}=${JSON.stringify(value)}`);
         Object.assign(now, { [setting]: value });
+      },
+      placed: {
+        read: (_turn, id, what) => placed.get(id ?? "")?.[what],
+        set(_turn, id, what, value) {
+          sets.push(`${id} ${what}=${JSON.stringify(value)}`);
+          placed.set(id, { ...placed.get(id), [what]: value });
+        },
       },
     },
   });
@@ -258,7 +269,12 @@ test("a player without the game's window is refused, and one given the window's 
     () => createScriptPlayer(windowed),
     /window: the "window" feature is on and the game has a window/,
   );
-  const window = { is: () => false, read: () => undefined, set() {} };
+  const bare = { is: () => false, read: () => undefined, set() {} };
+  assert.throws(
+    () => createScriptPlayer(windowed, { window: bare }),
+    /window\.placed: the game's window shows things at a place/,
+  );
+  const window = { ...bare, placed: { read: () => undefined, set() {} } };
   assert.throws(
     () =>
       createScriptPlayer(windowed, { window, steps: { window_title() {} } }),
@@ -358,4 +374,147 @@ test("the window's rules start when the game says so, and run side by side", () 
     ),
     [],
   );
+});
+
+// Things the window shows: "my picture", "my column", "my row" and
+// "my direction", in a game that says whose scripts have them.
+
+test("only a thing the window shows has a picture and a place", () => {
+  const said = (owner: SpecOwner) =>
+    windowed.wordsFor(SPEC_OWNERS[owner]).map((word) => word.example);
+  const lines = [
+    'my picture = "goblin"',
+    "my column = 4",
+    "my row = 3",
+    'my direction = "left"',
+  ];
+  for (const line of lines) {
+    assert.ok(said("person").includes(line), line);
+    assert.ok(!said("window").includes(line), line);
+    assert.ok(!said("village").includes(line), line);
+  }
+  assert.deepEqual(notes(lines.join("\n"), "person"), []);
+  assert.deepEqual(notes("my column = 4", "window"), [
+    "error word.wrong-owner on 1",
+  ]);
+  // A game that doesn't say whose they are has none of them.
+  const { placed: _, ...window } = SPEC_GAME.window;
+  const without = createSplatScript(
+    { ...SPEC_GAME, window },
+    { features: ["window"] },
+  );
+  assert.ok(!without.words.some((word) => word.id === "window_my_column"));
+  assert.ok(
+    !without.vocabulary.properties?.some(
+      ({ key }) => (key as string) === "window.column",
+    ),
+  );
+  assert.deepEqual(
+    vocabularyProblems({
+      ...SPEC_GAME,
+      window: { ...SPEC_GAME.window, placed: { who: ["roof"] } },
+    }),
+    ['The window, in "placed", names the who "roof", which isn\'t one.'],
+  );
+});
+
+test("what a thing is given is checked as it is read", () => {
+  const set = (line: string) => notes(rule(line), "person");
+  assert.deepEqual(set('my direction = "Up"'), []);
+  assert.deepEqual(set('my direction = "north"'), [
+    "error window.no-direction on 2",
+  ]);
+  assert.deepEqual(set('my direction = "(@way)"'), []);
+  assert.deepEqual(set("my column = my column + 1"), []);
+  assert.deepEqual(set("my row = 300"), ["warning amount.a-lot on 2"]);
+  assert.deepEqual(set("my row = 0"), ["warning amount.too-few on 2"]);
+  assert.deepEqual(set("my column = 2.5"), ["warning amount.not-whole on 2"]);
+  // A picture is written out wherever the line is.
+  assert.deepEqual(set('my picture = "goblin angry"'), []);
+  assert.deepEqual(set('my picture = "goblin (@mood)"'), [
+    "error window.written-out on 2",
+  ]);
+  assert.deepEqual(set(`my picture = "${"x".repeat(65)}"`), [
+    "error window.no-picture on 2",
+  ]);
+  assert.deepEqual(set("add 1 to my column"), [
+    "warning property.set-with on 2",
+  ]);
+});
+
+test("the top of a thing's script says what it is as the game starts", () => {
+  const parsed = (source: string) =>
+    windowed.parse(source, { owner: SPEC_OWNERS.person });
+  const source = [
+    'my picture = " goblin "',
+    "my column = 4",
+    "my row = 300",
+    'my direction = "LEFT"',
+    "when I start",
+    '  my picture = "ghost"',
+    "  my column = 9",
+    "  if my row > 2",
+    '    my picture = "goblin"',
+    "  end",
+    "end",
+    "learn to hide",
+    '  my picture = "bush"',
+    "end",
+  ].join("\n");
+  assert.deepEqual(scriptWindowPlaced(parsed(source)), {
+    picture: "goblin",
+    column: 4,
+    row: 200,
+    direction: "left",
+  });
+  assert.deepEqual(scriptWindowPictures(parsed(source)), [
+    "goblin",
+    "ghost",
+    "bush",
+  ]);
+  // What can't be read before the game starts is left out.
+  assert.deepEqual(
+    scriptWindowPlaced(
+      parsed('my column = @c\nmy direction = "north"\nmy picture = "(@p)"'),
+    ),
+    {},
+  );
+  assert.deepEqual(scriptWindowPictures(parsed('my picture = "(@p)"')), []);
+});
+
+test("a thing's picture and place reach the game checked, and are read back", () => {
+  const { sets, lines } = play(
+    "when I open\n  log {Baker}'s column\n  log my column\nend",
+    [
+      'my picture = "baker"',
+      "my column = 4",
+      rule(
+        "log my column",
+        "log my row",
+        "my column = my column + 300",
+        '@way = "Down"',
+        'my direction = "(@way)"',
+        '@way = "north"',
+        'my direction = "(@way)"',
+        "log my direction",
+        "log {Window}'s picture",
+      ),
+    ].join("\n"),
+    { 1: "open" },
+  );
+  assert.deepEqual(sets, [
+    'Baker picture="baker"',
+    "Baker column=4",
+    "Baker column=200",
+    'Baker direction="down"',
+  ]);
+  assert.deepEqual(lines, [
+    "Baker: my column is 4",
+    "Baker: my row is nothing",
+    `Baker: "north" isn't a way to face, so I face as I did`,
+    'Baker: my direction is "down"',
+    "Baker: {Window}'s picture is nothing",
+    "Window: {Baker}'s column is 200",
+    "Window: my column is nothing",
+  ]);
 });

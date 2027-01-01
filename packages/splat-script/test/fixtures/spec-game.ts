@@ -250,6 +250,7 @@ export const SPEC_GAME = defineVocabulary({
   window: {
     owner: { who: ["window"] },
     others: { who: ["person", "village"] },
+    placed: { who: ["person"] },
   },
   everyRule: [{ traits: { who: ["village"] } }],
   familyRules: { notFor: [{ traits: { who: ["village"] } }] },

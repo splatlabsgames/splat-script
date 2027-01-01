@@ -758,6 +758,7 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
   if (vocabulary.window) {
     owners("The window", vocabulary.window.owner);
     owners(`The window, in "others",`, vocabulary.window.others);
+    owners(`The window, in "placed",`, vocabulary.window.placed);
     if (!Object.keys(vocabulary.window.owner).length)
       say("The window needs an owner: the one script that is the window's.");
   }

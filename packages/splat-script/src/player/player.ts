@@ -287,6 +287,10 @@ function optionProblems(
     problems.push(
       `window: the "window" feature is on and the game has a window, so say what its settings do.`,
     );
+  if (scriptWindowOf(splat)?.placed && window && !window.placed)
+    problems.push(
+      `window.placed: the game's window shows things at a place, so say where each is.`,
+    );
   const words = new Map(splat.words.map((word) => [word.id, word]));
   for (const id of Object.keys(steps ?? {})) {
     const word = words.get(id);

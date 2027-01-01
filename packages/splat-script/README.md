@@ -385,6 +385,18 @@ screenLog; // ["my width is 640"]
 - The layout (`my columns`, `my rows`, `my tile size`, `my perspective`) is only at the
   top of the script, and `scriptWindowOpening` is how you read it.
 
+A game whose window shows things, each in a cell, says whose scripts they are with
+`placed` beside `owner`: `window: { owner: { model: ["screen"] }, placed: { model:
+["robot"] } }`. Those scripts then have `my picture = "goblin"`, `my column = 4`,
+`my row = 3` and `my direction = "left"`, and anyone reads `{Goblin}'s column`.
+
+- `scriptWindowPlaced(parsed)` gives what the top of a script writes out, and
+  `scriptWindowPictures(parsed)` every picture the script names anywhere, so you can
+  have them all ready before the game starts.
+- Give the player's `window` a `placed` part: `read(turn, id, what)` for what a thing
+  has now, and `set(turn, id, what, value)` for a script that changes its own.
+- Which pictures there are, and which cell is column 1 and row 1, is yours to say.
+
 ## Run scripts in your game
 
 The player is a second entry of this package. It does all that is the

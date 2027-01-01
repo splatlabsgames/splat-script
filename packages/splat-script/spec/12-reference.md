@@ -229,6 +229,8 @@ every game, so that a script reads the same everywhere.
 | A window's `width` and `height`           | 100 to 8000               |
 | A window's `x` and `y`                    | -8000 to 16000            |
 | Letters in a window's `title`             | 60                        |
+| A thing's `column` and `row`              | 1 to 200                  |
+| Letters in a picture's name               | 64                        |
 
 <!-- /table -->
 

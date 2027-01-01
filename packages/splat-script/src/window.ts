@@ -29,7 +29,37 @@ export type ScriptWindowDef = {
    * Absent: everyone's.
    */
   others?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Whose scripts are things the window shows, each at a place: an owner
+   * any of these traits pick out has "my picture", "my column", "my row"
+   * and "my direction". Absent: no script has them.
+   */
+  placed?: Readonly<Record<string, readonly string[]>>;
 };
+
+/** Which way a thing the window shows can face. */
+export const SCRIPT_WINDOW_DIRECTIONS = [
+  "left",
+  "right",
+  "up",
+  "down",
+] as const;
+export type ScriptWindowDirection = (typeof SCRIPT_WINDOW_DIRECTIONS)[number];
+
+/**
+ * What a thing the window shows says of itself: what it looks like, which
+ * cell it is in, and which way it faces.
+ */
+export type ScriptWindowPlaced = {
+  /** The name of its picture. Which pictures there are is the game's. */
+  picture: string;
+  /** Its cell. How cells are counted is the game's. */
+  column: number;
+  row: number;
+  direction: ScriptWindowDirection;
+};
+
+export type ScriptWindowPlace = keyof ScriptWindowPlaced;
 
 /** What a window can be: as it opened, put away, or as big as the screen. */
 export const SCRIPT_WINDOW_STATES = [
@@ -95,6 +125,9 @@ const {
 /** The most letters a title keeps, and the name of an icon's file. */
 export const SCRIPT_WINDOW_TITLE_LETTERS = 60;
 const FILE_NAME = { min: 1, max: 1000 };
+/** The most letters a picture's name has. */
+export const SCRIPT_WINDOW_PICTURE_LETTERS = 64;
+const PICTURE_NAME = { min: 1, max: SCRIPT_WINDOW_PICTURE_LETTERS };
 
 /** The window's own kinds of number, as `argKinds` has them. */
 const SLOTS = {
@@ -103,6 +136,12 @@ const SLOTS = {
     limits: CELLS,
     whole: true,
     needs: "how many cells",
+  },
+  window_cell: {
+    type: "number",
+    limits: CELLS,
+    whole: true,
+    needs: "which cell",
   },
   window_dots: {
     type: "number",
@@ -240,6 +279,50 @@ export const SCRIPT_WINDOW_FACTS = [
 ] as const;
 export type ScriptWindowFact = (typeof SCRIPT_WINDOW_FACTS)[number];
 
+/** Each thing a placed script says of itself, as a setting is above. */
+const PLACED = {
+  picture: {
+    slot: "text",
+    example: '"goblin"',
+    help: "What I look like: the name of a picture of the game's, written out in quotes.",
+  },
+  column: {
+    slot: "window_cell",
+    example: "4",
+    help: "Which column of cells I am in.",
+  },
+  row: {
+    slot: "window_cell",
+    example: "3",
+    help: "Which row of cells I am in.",
+  },
+  direction: {
+    slot: "text",
+    example: '"left"',
+    help: `Which way I face: ${quoted(SCRIPT_WINDOW_DIRECTIONS, "or")}.`,
+  },
+} as const satisfies Record<
+  ScriptWindowPlace,
+  { slot: Slot; example: string; help: string }
+>;
+
+/** What a placed script says of itself, in the order a word list has them. */
+export const SCRIPT_WINDOW_PLACED = Object.keys(
+  PLACED,
+) as readonly ScriptWindowPlace[];
+
+/** The id of the word that sets one of them: "window_my_column". */
+export const scriptWindowPlaces = (what: ScriptWindowPlace): string =>
+  `window_my_${what}`;
+
+/** What a word sets of a placed thing, by the word's id, if it sets any. */
+const placeOf = (word: string): ScriptWindowPlace | undefined =>
+  SCRIPT_WINDOW_PLACED.find((what) => scriptWindowPlaces(what) === word);
+
+/** A placed thing's part as a property: "window.column". */
+export const scriptWindowPlacedProperty = (what: ScriptWindowPlace) =>
+  `window.${what}`;
+
 /** A fact's key as a property: "window.title". */
 export const scriptWindowProperty = (fact: ScriptWindowFact) =>
   `window.${fact}`;
@@ -284,6 +367,7 @@ const pattern = (slot: Slot) => `{${slot}}`;
 export function scriptWindowWords({
   owner,
   others,
+  placed,
 }: ScriptWindowDef): WordDef[] {
   const own = { owners: owner };
   const theirs = others ? { owners: others } : {};
@@ -368,6 +452,19 @@ export function scriptWindowWords({
         },
       ];
     }),
+    ...(placed
+      ? SCRIPT_WINDOW_PLACED.map((key): WordDef => {
+          const { slot, example, help } = PLACED[key];
+          return {
+            id: scriptWindowPlaces(key),
+            kind: "look",
+            patterns: [`my ${key} = ${pattern(slot)}`],
+            example: `my ${key} = ${example}`,
+            help,
+            owners: placed,
+          };
+        })
+      : []),
   ];
 }
 
@@ -386,7 +483,10 @@ export function isScriptWindowWord(splat: SplatScript, id: string): boolean {
     splat
       .kept(
         "window-words",
-        () => new Set(scriptWindowWords({ owner: {} }).map((word) => word.id)),
+        () =>
+          new Set(
+            scriptWindowWords({ owner: {}, placed: {} }).map((word) => word.id),
+          ),
       )
       .has(id)
   );
@@ -422,6 +522,12 @@ export function withScriptWindow<V extends Vocabulary>(vocabulary: V): V {
       ...SCRIPT_WINDOW_FACTS.map((fact) => ({
         key: scriptWindowProperty(fact),
         words: [fact],
+        setByStep: true as const,
+      })),
+      // Anyone can name these too, and only a placed thing has them.
+      ...(window.placed ? SCRIPT_WINDOW_PLACED : []).map((what) => ({
+        key: scriptWindowPlacedProperty(what),
+        words: [what],
         setByStep: true as const,
       })),
     ],
@@ -483,6 +589,23 @@ const perspectiveIn = (words: string): ScriptWindowPerspective | undefined =>
     (one) => one === words.trim().toLowerCase().replace(/\s+/g, "-"),
   );
 
+/** Which way some words say a thing faces. */
+export const scriptWindowDirection = (
+  words: string,
+): ScriptWindowDirection | undefined =>
+  SCRIPT_WINDOW_DIRECTIONS.find((one) => one === words.trim().toLowerCase());
+
+/** A picture's name as a game is given it, or undefined when it can be none. */
+export function scriptWindowPicture(words: string): string | undefined {
+  const name = words.trim();
+  const letters = Array.from(name).length;
+  return letters >= PICTURE_NAME.min &&
+    letters <= PICTURE_NAME.max &&
+    !/\p{Cc}/u.test(name)
+    ? name
+    : undefined;
+}
+
 /** Whether a file can be a window's icon, going by its name. */
 export const isScriptWindowIcon = (name: string) => /\.png$/i.test(name.trim());
 
@@ -506,6 +629,7 @@ const orList = (words: readonly string[]) =>
 /** What a message is told of each list of choices. */
 const STATES_SAID = orList(SCRIPT_WINDOW_STATES);
 const PERSPECTIVES_SAID = orList(SCRIPT_WINDOW_PERSPECTIVES);
+const DIRECTIONS_SAID = orList(SCRIPT_WINDOW_DIRECTIONS);
 
 /** With something to fill in, "(@color)", words are known when they run. */
 const isFilledIn = (words: string) =>
@@ -517,10 +641,30 @@ const isFilledIn = (words: string) =>
  */
 export function windowWordProblem(
   splat: SplatScript,
-  { word, args: { text } }: Pick<PhraseHookMatch, "word" | "args">,
+  { word, args }: Pick<PhraseHookMatch, "word" | "args">,
 ): PhraseHookProblem | undefined {
   if (!isScriptWindowWord(splat, word.id)) return undefined;
+  const { text } = args;
+  // A game knows every picture before it starts, wherever the line is.
+  if (word.id === scriptWindowPlaces("picture")) {
+    const written = windowWritten({ args }, "text");
+    if (typeof written !== "string")
+      return {
+        code: "window.written-out",
+        data: { said: "my picture", example: PLACED.picture.example },
+      };
+    return scriptWindowPicture(written) === undefined && written.trim()
+      ? { code: "window.no-picture", data: { written: written.trim() } }
+      : undefined;
+  }
   if (typeof text !== "string" || isFilledIn(text)) return undefined;
+  if (word.id === scriptWindowPlaces("direction"))
+    return scriptWindowDirection(text)
+      ? undefined
+      : {
+          code: "window.no-direction",
+          data: { written: text, directions: DIRECTIONS_SAID },
+        };
   if (word.id === "window_perspective")
     return perspectiveIn(text)
       ? undefined
@@ -620,4 +764,38 @@ export function scriptWindowOpening({
     if (kept !== undefined) opening[setting] = kept;
   }
   return opening as Partial<ScriptWindowLayout & ScriptWindowSettings>;
+}
+
+/**
+ * What the top of a placed thing's script says of it, written out: its
+ * picture, its cell and the way it faces. A part the script leaves out, or
+ * gives something that can't be read before the game starts, is left out
+ * here. `parsed` is the script as its owner's (SplatScript.parse).
+ */
+export function scriptWindowPlaced({
+  setup,
+}: Pick<ParsedScript, "setup">): Partial<ScriptWindowPlaced> {
+  const said: Partial<Record<ScriptWindowPlace, string | number>> = {};
+  for (const command of setup) {
+    const what = placeOf(command.word);
+    if (what === undefined) continue;
+    const value = windowWritten(command, PLACED[what].slot);
+    const kept =
+      typeof value !== "string"
+        ? value
+        : what === "picture"
+          ? scriptWindowPicture(value)
+          : scriptWindowDirection(value);
+    if (kept !== undefined) said[what] = kept;
+  }
+  return said as Partial<ScriptWindowPlaced>;
+}
+
+/** The picture a line names, if it is one that sets a thing's picture. */
+export function windowPictureNamed(
+  command: Pick<ScriptCommand, "word" | "args">,
+): string | undefined {
+  if (command.word !== scriptWindowPlaces("picture")) return undefined;
+  const written = windowWritten(command, "text");
+  return typeof written === "string" ? scriptWindowPicture(written) : undefined;
 }

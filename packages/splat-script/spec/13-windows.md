@@ -16,7 +16,8 @@ window's **owner**, as in [chapter 10](10-vocabulary.md#owners).
 
 - Only the window's script has the lines that start with `my` in this chapter, the
   rules in [What happens to a window](#what-happens-to-a-window), and `show`. In
-  any other script they are the error `word.wrong-owner`.
+  any other script they are the error `word.wrong-owner`. The four lines of
+  [Things in the window](#things-in-the-window) are for other scripts.
 - The window's rules run **side by side**. A rule that starts doesn't take the
   place of one that is running.
 - A game has one window at most.
@@ -51,11 +52,16 @@ window's **owner**, as in [chapter 10](10-vocabulary.md#owners).
 | `window_y`             | `{Window} y = {window_spot}`             | step          | `{Window} y = 50`                   |
 | `window_my_state`      | `my state = {text}`                      | setting       | `my state = "maximized"`            |
 | `window_state`         | `{Window} state = {text}`                | step          | `{Window} state = "maximized"`      |
+| `window_my_picture`    | `my picture = {text}`                    | setting       | `my picture = "goblin"`             |
+| `window_my_column`     | `my column = {window_cell}`              | setting       | `my column = 4`                     |
+| `window_my_row`        | `my row = {window_cell}`                 | setting       | `my row = 3`                        |
+| `window_my_direction`  | `my direction = {text}`                  | setting       | `my direction = "left"`             |
 
 <!-- /table -->
 
-`{window_cells}`, `{window_dots}`, `{window_wide}` and `{window_spot}` are whole
-numbers, each with [limits](12-reference.md#limits) of its own.
+`{window_cells}`, `{window_cell}`, `{window_dots}`, `{window_wide}` and
+`{window_spot}` are whole numbers, each with [limits](12-reference.md#limits) of
+its own.
 
 ## The layout
 
@@ -323,6 +329,107 @@ minimized
 the game starts, so a script only needs it in a game that can hide its window.
 `show me` and `show myself` say the same.
 
+## Things in the window
+
+A game can say that some of its scripts are **things the window shows**, like the
+people of a village. Such a script says what its thing looks like and where it is:
+
+| Written                 | What it is                                                   |
+| ----------------------- | ------------------------------------------------------------ |
+| `my picture = "goblin"` | What it looks like: the name of a picture of the game's      |
+| `my column = 4`         | Which column of cells it is in                               |
+| `my row = 3`            | Which row of cells it is in                                  |
+| `my direction = "left"` | Which way it faces: `"left"`, `"right"`, `"up"`, or `"down"` |
+
+<!-- script
+logs:
+  my column is 4
+  my column is 5
+  my direction is "right"
+  {Baker}'s row is 3
+  {Baker}'s picture is "baker"
+-->
+
+```splatscript
+# {Baker}'s script
+my picture = "baker"
+my column = 4
+my row = 3
+my direction = "left"
+
+when I start
+  log my column
+  my column = my column + 1
+  my direction = "right"
+  log my column
+  log my direction
+  broadcast "look"
+end
+
+# {Miller}'s script
+when "look"
+  log {Baker}'s row
+  log {Baker}'s picture
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+my column is 4
+my column is 5
+my direction is "right"
+{Baker}'s row is 3
+{Baker}'s picture is "baker"
+```
+
+<!-- /gives -->
+
+- At the top of a script, written out, they say how the thing is when the game
+  starts. A game can read them before it starts.
+- Each can be set in a rule or a function too. Only a thing's own script sets
+  them. In a script that isn't such a thing's, a line is the error
+  `word.wrong-owner`.
+- **A picture is always written out**, in quotes: `my picture = "goblin"`. So a
+  game knows every picture a script can ask for before it starts. Words with a
+  variable in them are the error `window.written-out`. A name is one line, of 64
+  letters at most, or it is the error `window.no-picture`. Which pictures there
+  are is left to the game.
+- **A column or a row** is a whole number, with [limits](12-reference.md#limits).
+  One past a limit is brought back to it, with a warning.
+- **A direction** that isn't one of the four is the error `window.no-direction`.
+  Capitals don't count. Words with a variable in them, like
+  `my direction = "(@way)"`, are checked when the line runs, and a thing that is
+  given something else faces as it did.
+- Each can be read as a [property](03-values.md#properties): `my column` in the
+  thing's own script, and `{Baker}'s column` in any other. It gives what the thing
+  has **now**. One that isn't known is [nothing](03-values.md#kinds-of-value), and
+  so is each of them when asked of something the window doesn't show that way.
+
+<!-- script
+problems: error window.written-out on 2, error window.no-direction on 3, warning amount.a-lot on 4
+-->
+
+```splatscript
+when I start
+  my picture = "goblin (@mood)"
+  my direction = "north"
+  my row = 300
+end
+```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- error `window.written-out` on line 2
+- error `window.no-direction` on line 3
+- warning `amount.a-lot` on line 4
+
+<!-- /gives -->
+
 ## When the feature is off
 
 A game without a window leaves the feature off, as every feature is until a game
@@ -336,6 +443,8 @@ window words, and nothing changes.
 ## Left to the game
 
 - Which script is the window's, and which scripts can name `{Window}`.
+- Which scripts are things the window shows, which pictures there are, which
+  cell is column 1 and row 1, and what a thing shows when its script doesn't say.
 - What a cell is, what the perspective changes, and what the window shows.
 - How the window opens when its script doesn't say.
 - Where an icon's file is looked for, and what happens when it isn't there.

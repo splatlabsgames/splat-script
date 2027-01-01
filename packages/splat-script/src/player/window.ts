@@ -8,14 +8,21 @@ import { NOTHING } from "../values";
 import {
   isScriptWindowIcon,
   SCRIPT_WINDOW_FACTS,
+  SCRIPT_WINDOW_PLACED,
   SCRIPT_WINDOW_SETTINGS,
   SCRIPT_WINDOW_SHOW,
   scriptWindowColor,
+  scriptWindowDirection,
+  scriptWindowPicture,
+  scriptWindowPlacedProperty,
+  scriptWindowPlaces,
   scriptWindowProperty,
   scriptWindowSets,
   scriptWindowState,
   scriptWindowTitle,
   type ScriptWindowFact,
+  type ScriptWindowPlace,
+  type ScriptWindowPlaced,
   type ScriptWindowSetting,
   type ScriptWindowSettings,
 } from "../window";
@@ -63,6 +70,35 @@ export type ScriptWindow<Game extends ScriptGame = ScriptGame> = {
   ): void;
   /** `show`. Absent: it does nothing, as for a window that always shows. */
   show?(turn: ScriptTurn<Game>): void;
+  /**
+   * The things the window shows, each at a place. Needed when the game's
+   * vocabulary says whose scripts they are (ScriptWindowDef.placed).
+   */
+  placed?: {
+    /**
+     * A thing's picture, its cell or the way it faces now, by its ID as
+     * ScriptTurn.whose gives it. Undefined: it isn't such a thing, or has
+     * none, and reads as nothing.
+     */
+    read(
+      turn: ScriptTurn<Game>,
+      id: string | undefined,
+      what: ScriptWindowPlace,
+    ): string | number | undefined;
+    /**
+     * A script sets one of its own thing's, which has this ID. What it
+     * gives has been checked: a picture is a written-out name, a cell's
+     * number is whole and within its limits, and a direction is one of the
+     * four. Whether there is such a picture or such a cell is the game's
+     * to say.
+     */
+    set<What extends ScriptWindowPlace>(
+      turn: ScriptTurn<Game>,
+      id: string,
+      what: What,
+      value: ScriptWindowPlaced[What],
+    ): void;
+  };
 };
 
 type Steps = Record<string, ScriptStepHandler>;
@@ -106,6 +142,30 @@ const CHECKED: {
   y: (_turn, { window_spot: spot }) => number(spot),
 };
 
+/** What a placed thing is given, once it's read: undefined after saying why not. */
+const PLACED: {
+  [What in ScriptWindowPlace]: (
+    turn: ScriptTurn,
+    args: Readonly<Record<string, unknown>>,
+  ) => ScriptWindowPlaced[What] | undefined;
+} = {
+  picture(turn, { text }) {
+    const name = scriptWindowPicture(words(text));
+    if (name === undefined)
+      turn.report(`"${words(text)}" can't be a picture's name, so mine stays`);
+    return name;
+  },
+  column: (_turn, { window_cell: cell }) => number(cell),
+  row: (_turn, { window_cell: cell }) => number(cell),
+  direction(turn, { text }) {
+    const written = turn.filledIn(words(text));
+    const direction = scriptWindowDirection(written);
+    if (direction === undefined)
+      turn.report(`"${written}" isn't a way to face, so I face as I did`);
+    return direction;
+  },
+};
+
 const words = (value: unknown) => (typeof value === "string" ? value : "");
 const number = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
@@ -132,7 +192,22 @@ export function windowParts(window: ScriptWindow): {
     steps[scriptWindowSets(key, false)] = step;
   };
   for (const key of SCRIPT_WINDOW_SETTINGS) setting(key);
+  const { placed } = window;
+  const place = <What extends ScriptWindowPlace>(what: What) => {
+    steps[scriptWindowPlaces(what)] = (turn, args) => {
+      const value = PLACED[what](turn, args);
+      const id = turn.whose("me");
+      if (value !== undefined && id !== undefined)
+        placed?.set(turn, id, what, value);
+    };
+  };
+  for (const what of SCRIPT_WINDOW_PLACED) place(what);
   const properties: Properties = {};
+  for (const what of SCRIPT_WINDOW_PLACED)
+    properties[scriptWindowPlacedProperty(what)] = {
+      get: (turn, who: ScriptWho) =>
+        placed?.read(turn, turn.whose(who), what) ?? NOTHING,
+    };
   for (const fact of SCRIPT_WINDOW_FACTS)
     properties[scriptWindowProperty(fact)] = {
       get: (turn, who: ScriptWho) =>

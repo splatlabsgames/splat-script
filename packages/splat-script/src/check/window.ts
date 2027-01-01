@@ -3,6 +3,7 @@
  * are in ../window.ts): lines that name it in a game that has it turned
  * off, and a layout that isn't written where a game can read it.
  */
+import type { ParsedScript } from "../ast";
 import type { SplatScript } from "../language";
 import type { ScriptLine } from "../lines";
 import { type ScriptProblem, scriptSaid } from "../problems";
@@ -13,6 +14,7 @@ import {
   namesWindowSetting,
   scriptWindowOf,
   WINDOW_LAYOUT,
+  windowPictureNamed,
   windowWritten,
 } from "../window";
 import { eachScriptStatement } from "./steps";
@@ -90,4 +92,25 @@ export function windowReview(splat: SplatScript): readonly ReviewHook[] {
   return scriptWindowOf(splat)
     ? splat.kept("window-review", () => [{ check: layoutProblems }])
     : [];
+}
+
+/**
+ * Every picture a script gives a thing, at its top, in its rules and in its
+ * functions, each once and in the order they are written. A game can have
+ * them all ready before it starts: a picture is always written out.
+ * `parsed` is the script as its owner's (SplatScript.parse).
+ */
+export function scriptWindowPictures({
+  setup,
+  rules,
+  words,
+}: Pick<ParsedScript, "setup" | "rules" | "words">): string[] {
+  const found = new Set<string>();
+  for (const body of [setup, ...[...rules, ...words].map(({ body }) => body)])
+    eachScriptStatement(body, (statement) => {
+      if (statement.type !== "command") return;
+      const name = windowPictureNamed(statement);
+      if (name !== undefined) found.add(name);
+    });
+  return [...found];
 }

@@ -609,6 +609,8 @@ the same name.
 | `window.icon-png`       | error | An icon is a PNG picture of the game's, with a name that ends in .png, like "icons/game.png".                       |
 | `window.no-perspective` | error | "‹written›" isn't a perspective. Use ‹perspectives›.                                                                |
 | `window.written-out`    | error | Write out what "‹said›" is, like this: ‹said› = ‹example›. It is read before the game starts.                       |
+| `window.no-direction`   | error | "‹written›" isn't a way to face. Use ‹directions›.                                                                  |
+| `window.no-picture`     | error | "‹written›" can't be a picture's name. A name is one line, of 64 letters at most.                                   |
 | `window.at-top`         | error | "‹said›" goes at the top of the window's script, above its rules and functions. It is set once, for the whole game. |
 
 ### Using functions

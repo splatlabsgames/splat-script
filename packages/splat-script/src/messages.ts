@@ -574,6 +574,10 @@ export const SCRIPT_MESSAGES = {
     '"${written}" isn\'t a perspective. Use ${perspectives}.',
   "window.written-out":
     'Write out what "${said}" is, like this: ${said} = ${example}. It is read before the game starts.',
+  "window.no-direction":
+    '"${written}" isn\'t a way to face. Use ${directions}.',
+  "window.no-picture":
+    "\"${written}\" can't be a picture's name. A name is one line, of 64 letters at most.",
   "window.at-top":
     '"${said}" goes at the top of the window\'s script, above its rules and functions. It is set once, for the whole game.',
   "import.needs-name":
