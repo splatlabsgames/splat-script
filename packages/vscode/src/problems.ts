@@ -5,6 +5,7 @@ import type {
   SplatScript,
 } from "@splatlabsgames/splat-script";
 
+import { type Family, familyNamed } from "./families";
 import { ANYONE, ownersOf, plainLineEnds } from "./language";
 import {
   NOT_KNOWING,
@@ -31,6 +32,15 @@ const GAME_KNOWS: ReadonlySet<string> = new Set([
   "family.none-yet",
 ]);
 
+/** Problems that go by the rules of its family, when that wasn't found. */
+const FAMILY_KNOWS: ReadonlySet<string> = new Set([
+  "spy.no-rule",
+  "do.no-rule",
+]);
+
+/** Problems with whose script it is, like "word.wrong-owner". */
+const OF_OWNER = /[.-]owner$/;
+
 /** Problems a line only has for how a property was swapped (see properties.ts). */
 const OF_SWAPPING: ReadonlySet<string> = new Set([
   "splat-labs/my-variable-top",
@@ -46,9 +56,15 @@ export function fileProblems(
   splat: SplatScript,
   text: string,
   sources?: ScriptSources,
+  family?: Family,
 ): FileProblem[] {
   const source = plainLineEnds(text);
-  const problems = anyonesProblems(splat, source, sources);
+  const lost = !family && familyNamed(splat, source) !== undefined;
+  const check = (written: string) =>
+    anyonesProblems(splat, written, sources, family).filter(
+      ({ code }) => !lost || !FAMILY_KNOWS.has(code),
+    );
+  const problems = check(source);
   const lines = source.split("\n");
 
   let made = 0;
@@ -67,10 +83,8 @@ export function fileProblems(
   if (!ways.size) return problems;
 
   const read = (swaps: ReadonlyMap<number, Swap[]>) =>
-    anyonesProblems(
-      splat,
+    check(
       lines.map((line, at) => swapped(line, swaps.get(at) ?? [])).join("\n"),
-      sources,
     );
   /** The lines that were only wrong for their properties. */
   const right = new Map<number, Swap[]>();
@@ -126,10 +140,15 @@ function anyonesProblems(
   splat: SplatScript,
   source: string,
   sources?: ScriptSources,
+  family?: Family,
 ): FileProblem[] {
   const read = (owner: ScriptOwner) =>
     splat
-      .parse(source, { owner, sources })
+      .parse(source, {
+        owner,
+        sources,
+        ...(family ? { scopes: { family } } : {}),
+      })
       .problems.filter((each) => !GAME_KNOWS.has(each.code ?? ""));
 
   const readings = [read(ANYONE)];
@@ -167,18 +186,26 @@ function lineKeysUpTo(problem: ScriptProblem): string[] {
 
 /**
  * What to say about a line that every reading has a problem with: the
- * problems of all that have one as bad, or else the one most of them have.
+ * problems of all that have one as bad, or else the one most of them have. That
+ * it is for another's script is only said when that is all there is to say, as
+ * this may be that script.
  */
 function agreed(
   readings: readonly (readonly ScriptProblem[])[],
   key: string,
 ): ScriptProblem[] {
+  const onLine = readings.map((reading) =>
+    reading.filter((problem) => lineKey(problem) === key),
+  );
+  const ofLine = onLine.map((reading) =>
+    reading.filter((problem) => !OF_OWNER.test(problem.code ?? "")),
+  );
+  const told = ofLine.some((reading) => reading.length) ? ofLine : onLine;
   const codes = new Map<string, { count: number; problems: ScriptProblem[] }>();
   let having = 0;
-  for (const reading of readings) {
+  for (const reading of told) {
     const here = new Map<string, ScriptProblem[]>();
     for (const problem of reading) {
-      if (lineKey(problem) !== key) continue;
       const code = problem.code ?? "";
       here.set(code, [...(here.get(code) ?? []), problem]);
     }

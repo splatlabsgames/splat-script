@@ -1,6 +1,9 @@
 import type { ScriptSources, SplatScript } from "@splatlabsgames/splat-script";
 import * as vscode from "vscode";
 
+import { gameAround } from "./command-line";
+import { type Family, familyFile, familyFrom, familyNamed } from "./families";
+import { namesIn } from "./games";
 import { libraryFolders, loadLibraries } from "./libraries";
 import { fileProblems, type FileProblem } from "./problems";
 import type { Vocabularies } from "./vocabularies";
@@ -15,32 +18,71 @@ const SEVERITIES: Record<
   keyof typeof vscode.DiagnosticSeverity
 > = { error: "Error", warning: "Warning", tip: "Information" };
 
-/** The libraries a file imports: other files, as they are in the editor or saved. */
+/** What is in a script: as it is in the editor, or else saved. */
+async function textAt(file: vscode.Uri): Promise<string | undefined> {
+  const open = vscode.workspace.textDocuments.find(
+    (other) => other.uri.toString() === file.toString(),
+  );
+  if (open) return open.getText();
+  try {
+    const bytes = await vscode.workspace.fs.readFile(file);
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return undefined; // It isn't there.
+  }
+}
+
+/** The libraries a file imports, which are other files. */
 export function librariesOf(
   splat: SplatScript,
   document: vscode.TextDocument,
 ): Promise<ScriptSources> {
-  const { uri } = document;
-  const folder = uri.path.slice(0, uri.path.lastIndexOf("/"));
-  const root = vscode.workspace.getWorkspaceFolder(uri)?.uri.path ?? folder;
-  return loadLibraries(splat, document.getText(), async (name) => {
-    // One that isn't saved yet is in no folder.
-    if (document.isUntitled) return undefined;
+  // One that isn't saved yet is in no folder.
+  return librariesFor(
+    splat,
+    document.getText(),
+    document.isUntitled ? undefined : document.uri,
+  );
+}
+
+function librariesFor(
+  splat: SplatScript,
+  text: string,
+  uri: vscode.Uri | undefined,
+): Promise<ScriptSources> {
+  return loadLibraries(splat, text, async (name) => {
+    if (!uri) return undefined;
+    const folder = uri.path.slice(0, uri.path.lastIndexOf("/"));
+    const root = vscode.workspace.getWorkspaceFolder(uri)?.uri.path ?? folder;
     for (const each of libraryFolders(folder, root)) {
-      const file = uri.with({ path: `${each}/${name}.splatscript` });
-      const open = vscode.workspace.textDocuments.find(
-        (other) => other.uri.toString() === file.toString(),
+      const found = await textAt(
+        uri.with({ path: `${each}/${name}.splatscript` }),
       );
-      if (open) return open.getText();
-      try {
-        const bytes = await vscode.workspace.fs.readFile(file);
-        return new TextDecoder().decode(bytes);
-      } catch {
-        // Not in this folder.
-      }
+      if (found !== undefined) return found;
     }
     return undefined;
   });
+}
+
+/** The family a file's script is in, from the "families" folder of its game. */
+async function familyOf(
+  splat: SplatScript,
+  document: vscode.TextDocument,
+): Promise<Family | undefined> {
+  const name = familyNamed(splat, document.getText());
+  if (name === undefined || document.isUntitled) return undefined;
+  const { uri } = document;
+  const look = namesIn(uri);
+  const game = await gameAround(uri.path, look);
+  if (game === undefined) return undefined;
+  const folder = vscode.Uri.joinPath(uri.with({ path: game }), "families");
+  const file = familyFile(name, await look(folder.path));
+  if (file === undefined) return undefined;
+  const found = vscode.Uri.joinPath(folder, file);
+  const text = await textAt(found);
+  if (text === undefined) return undefined;
+  const sources = await librariesFor(splat, text, found);
+  return familyFrom(splat, name, text, sources);
 }
 
 /** Shows the problems of every script that is open, and keeps them right. */
@@ -52,10 +94,10 @@ export class Checker implements vscode.Disposable {
 
   constructor(private readonly vocabularies: Vocabularies) {
     const files = vscode.workspace.createFileSystemWatcher("**/*.splatscript");
-    const importers = () => this.checkAll(importsSome);
-    files.onDidCreate(importers);
-    files.onDidChange(importers);
-    files.onDidDelete(importers);
+    const readers = () => this.checkAll(readsOthers);
+    files.onDidCreate(readers);
+    files.onDidChange(readers);
+    files.onDidDelete(readers);
     this.parts = [
       this.shown,
       files,
@@ -66,8 +108,8 @@ export class Checker implements vscode.Disposable {
       vscode.workspace.onDidChangeTextDocument(({ document }) => {
         if (document.languageId !== LANGUAGE) return;
         this.check(document);
-        // It may be a library of another one that is open.
-        this.checkAll((other) => other !== document && importsSome(other));
+        // It may be a library or the family of another one that is open.
+        this.checkAll((other) => other !== document && readsOthers(other));
       }),
       vscode.workspace.onDidCloseTextDocument((document) => {
         this.stop(document);
@@ -109,13 +151,20 @@ export class Checker implements vscode.Disposable {
   private async show(document: vscode.TextDocument) {
     const { version } = document;
     const splat = await this.vocabularies.of(document);
-    const sources = splat && (await librariesOf(splat, document));
+    const [sources, family] = splat
+      ? await Promise.all([
+          librariesOf(splat, document),
+          familyOf(splat, document),
+        ])
+      : [];
     // Closed or changed since: what it says now is checked by itself.
     if (document.isClosed || document.version !== version) return;
     this.shown.set(
       document.uri,
       splat
-        ? fileProblems(splat, document.getText(), sources).map(diagnostic)
+        ? fileProblems(splat, document.getText(), sources, family).map(
+            diagnostic,
+          )
         : [],
     );
   }
@@ -127,8 +176,11 @@ export class Checker implements vscode.Disposable {
   }
 }
 
-function importsSome(document: vscode.TextDocument): boolean {
-  return /^[ \t]*(?:(?:log|debug)[ \t]+)?import\b/im.test(document.getText());
+/** Whether a script is read with another: a library, or its family's. */
+function readsOthers(document: vscode.TextDocument): boolean {
+  return /^[ \t]*(?:(?:(?:log|debug)[ \t]+)?import|my[ \t]+family)\b/im.test(
+    document.getText(),
+  );
 }
 
 function diagnostic(problem: FileProblem): vscode.Diagnostic {

@@ -61,3 +61,15 @@ test("the example of every word is right in some script", () => {
     );
   }
 });
+
+test("a bad line in a window's script says what is wrong with it", () => {
+  const codes = (script: string) =>
+    fileProblems(terminal, script).map(({ code }) => code);
+  assert.deepEqual(codes('my perspective = "sideways"'), [
+    "window.no-perspective",
+  ]);
+  assert.deepEqual(codes('when I start\n  my state = "sideways"\nend'), [
+    "window.no-state",
+  ]);
+  assert.deepEqual(codes('when I start\n  my state = "normal"\nend'), []);
+});
