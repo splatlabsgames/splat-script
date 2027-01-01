@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.16.0 (2027-01-01)
+
 - **The word "trigger" is gone from the language.** The syntax number, `SCRIPT_SYNTAX_VERSION`, is 3, and a script written in the old words no longer reads. The converter changes one: see below. What each old word is now:
 
   | Was                                                            | Now                                                                |

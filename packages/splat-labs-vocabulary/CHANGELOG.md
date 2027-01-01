@@ -5,6 +5,8 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+## 0.14.0 (2027-01-01)
+
 - **The games' words follow Splat Script's new ones,** where "trigger" is gone: `broadcast "alarm"`, `parent`, `message @count`, `sender name`, `{sender}`, `stop the message`. It needs the release of the language that has them.
 - The check on who sent a message is `message is from a boss`, and `sender is making deals`. They were `trigger is from a boss` and `trigger is making deals`. Their codes are `splat-labs/check-message-not`, `splat-labs/check-message-from` and `splat-labs/message-from-outside-heard`.
 - What a rule brings is read as `message skill`, `message crop`, `message pest` and `message power-up`.
