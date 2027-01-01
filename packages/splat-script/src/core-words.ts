@@ -1,6 +1,6 @@
 /**
  * The words every Splat Script has, whatever the game: rules that hear a
- * trigger or keep time, waiting, @variables and lists, and notes for the
+ * message or keep time, waiting, @variables and lists, and notes for the
  * one writing the script. The language reads these itself, so a game
  * can't change how they are written.
  *
@@ -24,8 +24,8 @@ export type ScriptCoreWordId =
   | "after_test"
   | "after_testing"
   | "wait"
-  | "trigger"
-  | "stop_triggering"
+  | "broadcast"
+  | "stop_message"
   | "log"
   | "log_value"
   | "dump"
@@ -52,7 +52,7 @@ export const SCRIPT_CORE_WORDS: {
     kind: "event",
     patterns: ["when {text}"],
     example: 'when "alarm"',
-    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger name for who set it off.",
+    help: "When any script broadcasts a message with this name, like broadcast “alarm”. Read what it brought with message @count, message 1st value, or sender name for who sent it.",
   },
   every: {
     id: "every",
@@ -132,19 +132,19 @@ export const SCRIPT_CORE_WORDS: {
     secondsRange: true,
     beat: true,
   },
-  trigger: {
-    id: "trigger",
+  broadcast: {
+    id: "broadcast",
     kind: "step",
-    patterns: ["trigger {text}"],
-    example: 'trigger "alarm"',
-    help: "Set off every rule that starts with when and this name, in any script. Send values along after “with”, like trigger “alarm” with 3.",
+    patterns: ["broadcast {text}"],
+    example: 'broadcast "alarm"',
+    help: "Send a message to every script. Each one that has a “when” with this name starts it. Send values along after “with”, like broadcast “alarm” with 3.",
   },
-  stop_triggering: {
-    id: "stop_triggering",
+  stop_message: {
+    id: "stop_message",
     kind: "step",
-    patterns: ["stop triggering"],
-    example: "stop triggering",
-    help: "Keep a trigger from the scripts that haven’t heard it yet. The steps after this one still run.",
+    patterns: ["stop the message"],
+    example: "stop the message",
+    help: "Keep a message from the scripts that haven’t got it yet. The steps after this one still run.",
   },
   log: {
     id: "log",
@@ -238,7 +238,7 @@ export const SCRIPT_CORE_WORDS: {
     // parser reads the rule itself.
     patterns: [],
     example: "@spy = spy on when I start",
-    help: "In a test: remember a spy on one of the script’s rules, or on one of its functions by name. trigger @spy starts it, and then the spy holds how it went. Its answers are what the questions it asks get.",
+    help: "In a test: remember a spy on one of the script’s rules, or on one of its functions by name. do @spy starts it, and then the spy holds how it went. Its answers are what the questions it asks get.",
   },
   set_random: {
     id: "set_random",

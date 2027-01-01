@@ -185,7 +185,7 @@ test("a trigger's name and a file's name stay on one line", () => {
     problems(
       [
         "when I start",
-        `  trigger ${Q}a`,
+        `  broadcast ${Q}a`,
         `  b${Q}`,
         "end",
         `when ${Q}a`,
@@ -194,11 +194,14 @@ test("a trigger's name and a file's name stay on one line", () => {
         "end",
       ].join("\n"),
     ),
-    ["error trigger.name-one-line on 2", "error trigger.name-one-line on 5"],
+    [
+      "error broadcast.name-one-line on 2",
+      "error broadcast.name-one-line on 5",
+    ],
   );
   const named = [
     "when I start",
-    `  trigger ${Q}alarm${Q}`,
+    `  broadcast ${Q}alarm${Q}`,
     "end",
     `when ${Q}alarm${Q}`,
     '  log "heard"',

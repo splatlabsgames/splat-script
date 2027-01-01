@@ -393,7 +393,7 @@ test("a rule put by for a trigger still gets its own file", () => {
   ].join("\n\n");
   const stage = player.stage([
     { id: "Me", source, owner },
-    { id: "Other", source: when('trigger "go" and go'), owner },
+    { id: "Other", source: when('broadcast "go" and go'), owner },
   ]);
   run(stage, 5);
   ready = true;
@@ -452,7 +452,7 @@ test("a trigger that comes while a script loads is heard when it starts", () => 
       source: 'my @a = the text of "a.txt"\n\nwhen "go"\n  log "heard @a"\nend',
       owner,
     },
-    { id: "Other", source: when('trigger "go" and go'), owner },
+    { id: "Other", source: when('broadcast "go" and go'), owner },
   ]);
   run(stage, 5);
   ready = true;

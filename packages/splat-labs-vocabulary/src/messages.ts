@@ -29,7 +29,7 @@ export const SPLAT_LABS_MESSAGES = {
   "test.needs-check":
     '"test if" needs a check after it, like "test if the {Hero} health > 50".',
   "family.none-yet":
-    'This isn\'t in a family yet, so "trigger my family" does nothing. Pick a family in the Family menu.',
+    "This isn't in a family yet, so ${written} does nothing here. Pick a family in the Family menu.",
   "list.setup-written":
     'A list or a record at the top of a script is written out: words, numbers, yes, no and nothing. To put @variables or things in it, set it in a rule, like "when the game starts".',
   "top.no-functions":
@@ -172,10 +172,10 @@ export const SPLAT_LABS_MESSAGES = {
     'Checking whether {${id}} is locked or open is for the game script and level scripts. A character can check how near it is, like "{${id}} is near me", or whether a switch is on, like "{${id}} is on".',
   "splat-labs/check-thing-states":
     '{${id}} can be checked for locked, unlocked, open or closed, like "{${id}} is locked". A switch can be checked for on or off, like "{${id}} is on".',
-  "splat-labs/check-trigger-not":
-    'Put "not" in front of the check, like "if not trigger is from me".',
-  "splat-labs/check-trigger-from":
-    'Say who sent it, like "trigger is from a boss", "trigger is from me" or "trigger is making deals".',
+  "splat-labs/check-message-not":
+    'Put "not" in front of the check, like "if not message is from me".',
+  "splat-labs/check-message-from":
+    'Say who sent it, like "message is from a boss", "message is from me" or "sender is making deals".',
   "splat-labs/check-online-owner":
     '"the game is online" is for the game, level and hero scripts.',
   "splat-labs/check-number-of-heroes-only":
@@ -300,11 +300,11 @@ export const SPLAT_LABS_MESSAGES = {
     "Count the {Hero}'s ${unit}, like \"${variable} is the number of the {Hero}'s ${unit}\".",
   "splat-labs/bag-platformer-unit": "A Platformer's hero has no ${unit}.",
 
-  // Rules, repeats, ifs, triggers and tellings.
+  // Rules, repeats, ifs, messages and tellings.
   "splat-labs/block-own-id":
     "{${id}} is a block's own, so only a block's script has it.",
-  "splat-labs/trigger-from-outside-heard":
-    '"trigger is from …" only works in a "when" with a name, like when "alarm".',
+  "splat-labs/message-from-outside-heard":
+    '"message is from …" only works in a "when" with a name, like when "alarm".',
   "splat-labs/block-memory-whole":
     'Memory is for all the blocks that share a script. Write "my ${said}" in their own script.',
   "splat-labs/block-tell-shape":
@@ -332,7 +332,7 @@ export const SPLAT_LABS_MESSAGES = {
   "splat-labs/talking-call":
     '"${name}" asks the hero something, offers a deal or shows a scroll. A villager can only do that with the hero who is talking to them. Use it in "when the {Hero} talks to me".',
   "splat-labs/hatch-loop":
-    'This gives a power-up every time one hatches. The new egg hatches too, so it never stops. Put it under an "if", like "if trigger power-up is shield".',
+    'This gives a power-up every time one hatches. The new egg hatches too, so it never stops. Put it under an "if", like "if message power-up is shield".',
   "splat-labs/scroll-opens-below":
     "The scroll opens on line ${line}, below this, so it isn't open here yet. Move this under that line.",
   "splat-labs/scroll-put-away":

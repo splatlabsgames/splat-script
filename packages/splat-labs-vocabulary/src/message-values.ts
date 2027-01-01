@@ -1,17 +1,17 @@
 /**
- * What a Splat Labs trigger knows without being given it, besides its name
- * and sender (which every game's triggers know): where it happened, and
+ * What a Splat Labs message knows without being given it, besides its name
+ * and sender (which every game's messages know): where it happened, and
  * what a rule the game starts by itself brings, like an event's kind in
  * JavaScript (`KeyboardEvent` adds `key`).
  */
-import type { TriggerValueDef } from "@splatlabsgames/splat-script";
+import type { MessageValueDef } from "@splatlabsgames/splat-script";
 
 /**
- * What a rule the game starts by itself can bring its trigger: the words
- * after "trigger", and what it can be. The rules that bring each say so
+ * What a rule the game starts by itself can bring its message: the words
+ * after "message", and what it can be. The rules that bring each say so
  * (a word's `brings`).
  */
-export const TRIGGER_BROUGHT: ReadonlyMap<
+export const MESSAGE_BROUGHT: ReadonlyMap<
   string,
   { words: readonly string[]; choices: readonly string[] }
 > = new Map([
@@ -41,11 +41,11 @@ export const TRIGGER_BROUGHT: ReadonlyMap<
   ["pest", { words: ["pest"], choices: ["raven", "locusts", "boar"] }],
 ]);
 
-/** `trigger row`, `trigger column`, then what a rule brings. */
-export const SPLAT_LABS_TRIGGER_VALUES: readonly TriggerValueDef[] = [
+/** `message row`, `message column`, then what a rule brings. */
+export const SPLAT_LABS_MESSAGE_VALUES: readonly MessageValueDef[] = [
   { key: "row", words: ["row"] },
   { key: "column", words: ["column"] },
-  ...[...TRIGGER_BROUGHT].map(([key, { words, choices }]): TriggerValueDef => ({
+  ...[...MESSAGE_BROUGHT].map(([key, { words, choices }]): MessageValueDef => ({
     key,
     words,
     choices,

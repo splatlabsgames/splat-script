@@ -1,6 +1,6 @@
 /**
  * Checks on the names a script uses once it's read: IDs, properties,
- * other scripts' @variables and triggers, against what the game has.
+ * other scripts' @variables and messages, against what the game has.
  */
 import { idParts, scriptIdKey, scriptThingShown } from "../ids";
 import type { SplatScript } from "../language";
@@ -11,16 +11,18 @@ import {
   scriptPropertyShown,
   type ScriptWho,
   THEIR_VARIABLE_IN_WORDS,
-  TRIGGER_ID_KEY,
+  SCRIPT_TAKEN_IDS,
+  FAMILY_ID_KEY,
+  SIBLINGS_ID_KEY,
 } from "../lexer";
 import type { ScriptLine } from "../lines";
 import { scriptMathVariables } from "../math";
 import { variablesRead } from "../paths";
 import { editDistance, scriptAndList } from "../phrases";
 import { type ScriptProblem, type ScriptSaid, scriptSaid } from "../problems";
-import type { ScriptIds, ScriptTriggerIndex } from "../reading";
-import { scriptTriggerKey } from "../read/statement-helpers";
-import type { ScriptTrigger } from "../ast";
+import type { ScriptIds, ScriptMessageIndex } from "../reading";
+import { scriptMessageKey } from "../read/statement-helpers";
+import type { ScriptBroadcast } from "../ast";
 import type { ScriptToken } from "../tokens";
 import type { EntityDef } from "../vocabulary";
 import { scriptOwnerIs, type ScriptOwner } from "../words";
@@ -45,47 +47,48 @@ export function scriptEntityOf(
 }
 
 /**
- * An ID every game has, never a thing's: an entity (`{Hero}`),
- * `{trigger id}`, or `{me}`.
+ * An ID every game has, never a thing's: an entity (`{Hero}`), `{me}`, or
+ * one of the language's others (`{sender}`, `{message target}`,
+ * `{Family}`, `{Siblings}`).
  */
 function isBuiltInId(splat: SplatScript, id: string): boolean {
   const key = scriptIdKey(id);
   return (
-    key === TRIGGER_ID_KEY || key === "me" || entitiesByKey(splat).has(key)
+    SCRIPT_TAKEN_IDS.has(key) || key === "me" || entitiesByKey(splat).has(key)
   );
 }
 
-/** The triggers a script's own lines send, hear and read. */
-export type ScriptOwnTriggers = {
-  triggerSends: readonly { trigger: ScriptTrigger; line: ScriptLine }[];
-  triggerHears: readonly { name: string; line: ScriptLine }[];
-  triggerReads: readonly { key: string; name: string; line: ScriptLine }[];
+/** The messages a script's own lines send, hear and read. */
+export type ScriptOwnMessages = {
+  broadcastSends: readonly { broadcast: ScriptBroadcast; line: ScriptLine }[];
+  messageHears: readonly { name: string; line: ScriptLine }[];
+  messageReads: readonly { key: string; name: string; line: ScriptLine }[];
 };
 
 /**
- * Tips for triggers nobody hears, `when`s nothing sets off, and values a
- * `when` reads that no trigger sends, against the whole game's triggers
+ * Tips for messages nobody hears, `when`s nothing sets off, and values a
+ * `when` reads that no message sends, against the whole game's messages
  * and this script's own (it may be newer than the game's copy).
  */
-export function triggerTips(
+export function messageTips(
   splat: SplatScript,
-  own: ScriptOwnTriggers,
-  index: ScriptTriggerIndex,
+  own: ScriptOwnMessages,
+  index: ScriptMessageIndex,
 ): ScriptProblem[] {
   const tips: ScriptProblem[] = [];
   const heard = new Set([
     ...index.heard,
-    ...own.triggerHears.map((hear) => scriptTriggerKey(hear.name)),
+    ...own.messageHears.map((hear) => scriptMessageKey(hear.name)),
   ]);
   const sent = new Map<string, Set<string> | null>();
   for (const [key, names] of index.sent)
     sent.set(key, names === null ? null : new Set(names));
-  for (const { trigger } of own.triggerSends) {
-    const key = scriptTriggerKey(trigger.name);
+  for (const { broadcast } of own.broadcastSends) {
+    const key = scriptMessageKey(broadcast.name);
     const before = sent.get(key);
-    if (!trigger.names && trigger.values.length) sent.set(key, null);
+    if (!broadcast.names && broadcast.values.length) sent.set(key, null);
     else if (before !== null)
-      sent.set(key, new Set([...(before ?? []), ...(trigger.names ?? [])]));
+      sent.set(key, new Set([...(before ?? []), ...(broadcast.names ?? [])]));
   }
   const tip = (line: ScriptLine, said: ScriptSaid, suggestion?: string) =>
     tips.push({
@@ -103,44 +106,44 @@ export function triggerTips(
       (other) => other !== name && editDistance(other, name, most) <= most,
     );
   };
-  for (const { trigger, line } of own.triggerSends) {
-    const key = scriptTriggerKey(trigger.name);
+  for (const { broadcast, line } of own.broadcastSends) {
+    const key = scriptMessageKey(broadcast.name);
     if (heard.has(key)) continue;
     const better = near(key, heard);
     tip(
       line,
       better
-        ? scriptSaid(splat, "trigger.no-when-meant", {
-            name: trigger.name,
+        ? scriptSaid(splat, "broadcast.no-when-meant", {
+            name: broadcast.name,
             better,
           })
-        : scriptSaid(splat, "trigger.no-when", { name: trigger.name }),
+        : scriptSaid(splat, "broadcast.no-when", { name: broadcast.name }),
       better
-        ? line.text.text.replace(`"${trigger.name}"`, `"${better}"`)
+        ? line.text.text.replace(`"${broadcast.name}"`, `"${better}"`)
         : undefined,
     );
   }
-  for (const { name, line } of own.triggerHears) {
-    const key = scriptTriggerKey(name);
+  for (const { name, line } of own.messageHears) {
+    const key = scriptMessageKey(name);
     if (sent.has(key)) continue;
     const better = near(key, sent.keys());
     tip(
       line,
       better
-        ? scriptSaid(splat, "when.no-trigger-meant", { name, better })
-        : scriptSaid(splat, "when.no-trigger", { name }),
+        ? scriptSaid(splat, "when.no-broadcast-meant", { name, better })
+        : scriptSaid(splat, "when.no-broadcast", { name }),
       better ? line.text.text.replace(`"${name}"`, `"${better}"`) : undefined,
     );
   }
-  for (const { key, name, line } of own.triggerReads) {
+  for (const { key, name, line } of own.messageReads) {
     const names = sent.get(key);
     if (!names || names.has(name)) continue;
     const better = near(name, names);
     tip(
       line,
       better
-        ? scriptSaid(splat, "trigger.value-not-sent-meant", { name, better })
-        : scriptSaid(splat, "trigger.value-not-sent", { name }),
+        ? scriptSaid(splat, "message.not-sent-meant", { name, better })
+        : scriptSaid(splat, "message.not-sent", { name }),
     );
   }
   return tips;
@@ -179,6 +182,10 @@ export function idProblems(
       });
     if (scriptIdKey(head) === "me" && known) {
       error(scriptSaid(splat, "id.me-taken"));
+      continue;
+    }
+    if (SCRIPT_TAKEN_IDS.has(scriptIdKey(head)) && known) {
+      error(scriptSaid(splat, "id.family-taken", { id: known.id }));
       continue;
     }
     // An entity is every game's own.
@@ -378,7 +385,12 @@ export function propertyProblems(
           continue;
         }
         const known = context.ids?.get(scriptIdKey(who.id));
-        if (known?.family)
+        // {Family} stands for no thing, and {Siblings} for many.
+        if (scriptIdKey(who.id) === FAMILY_ID_KEY)
+          error(scriptSaid(splat, "family.not-a-value"));
+        else if (scriptIdKey(who.id) === SIBLINGS_ID_KEY)
+          error(scriptSaid(splat, "property.family", { id: who.id.trim() }));
+        else if (known?.family)
           error(scriptSaid(splat, "property.family", { id: known.id }));
         // A place is everywhere in itself.
         else if (known?.everywhere && known.where.length === 1)
@@ -435,6 +447,11 @@ export function theirVariableProblems(
         continue;
       }
       const known = ids.get(scriptIdKey(id!));
+      // Many things have no one @variable to read.
+      if (scriptIdKey(id!) === SIBLINGS_ID_KEY) {
+        error(scriptSaid(splat, "their.no-variables", { id: id!.trim() }));
+        continue;
+      }
       // An entity's own @variables are its own script's to say.
       if (!known && isBuiltInId(splat, id!)) continue;
       // An ID the game doesn't have: idProblems' checks say so for the

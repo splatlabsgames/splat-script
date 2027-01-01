@@ -179,7 +179,7 @@ export const ROBOT_VOCABULARY = defineVocabulary({
     { key: "factory.speed", words: ["speed"], of: { lead: "factory" } },
   ],
   propertySteps: [{ words: ["recharge", "my"], line: "holds" }],
-  triggerValues: [
+  messageValues: [
     { key: "aisle", words: ["aisle"] },
     {
       key: "parcel-size",

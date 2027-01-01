@@ -151,9 +151,9 @@ export type ScriptWordId =
   | "after_test"
   | "after_testing"
   | "test"
-  | "trigger"
-  | "stop_triggering"
-  | "trigger_family"
+  | "broadcast"
+  | "stop_message"
+  | "parent"
   | "block_steps_on"
   | "block_steps_off"
   | "block_hit_below"
@@ -677,7 +677,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     ...SCRIPT_CORE_WORDS.heard,
     example: 'when "alarm"',
     characters: EVERYONE,
-    help: "When any script sets off a trigger with this name, like trigger “alarm”. Read what it brought with trigger @count, trigger 1st value, or trigger name for who set it off.",
+    help: "When any script broadcasts a message with this name, like broadcast “alarm”. Read what it brought with message @count, message 1st value, or sender name for who sent it.",
   },
   {
     id: "start",
@@ -702,7 +702,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
       "floating_platform",
       ...ADVENTURE_WALKED_OVER,
     ],
-    help: "When the hero lands or walks onto me, and again each time they walk onto another of my blocks. {trigger id} is the block they're on.",
+    help: "When the hero lands or walks onto me, and again each time they walk onto another of my blocks. {message target} is the block they're on.",
     target: true,
   },
   {
@@ -716,7 +716,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
       "floating_platform",
       ...ADVENTURE_WALKED_OVER,
     ],
-    help: "When the hero isn't standing on any of my blocks any more. {trigger id} is the last block they were on.",
+    help: "When the hero isn't standing on any of my blocks any more. {message target} is the last block they were on.",
     target: true,
   },
   {
@@ -730,7 +730,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I get hit from below",
     characters: BLOCK,
     games: PLATFORMER,
-    help: "When the hero jumps up and bumps their head on one of my blocks. {trigger id} is that block.",
+    help: "When the hero jumps up and bumps their head on one of my blocks. {message target} is that block.",
     target: true,
   },
   {
@@ -747,7 +747,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
       "vertical_saw",
       ...ADVENTURE_OBJECT_KINDS,
     ],
-    help: "When the hero's attack reaches me (or one of my blocks), once a swing. Nothing else happens to me unless my script says so. For blocks, {trigger id} is the block hit.",
+    help: "When the hero's attack reaches me (or one of my blocks), once a swing. Nothing else happens to me unless my script says so. For blocks, {message target} is the block hit. For objects that share a script, it is the one hit.",
     target: true,
   },
   {
@@ -1562,7 +1562,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I gain a skill",
     characters: HERO,
     games: ADVENTURE,
-    help: "When I gain a skill, like Dash. Inside the rule, trigger skill is which one: dash, smash or swim.",
+    help: "When I gain a skill, like Dash. Inside the rule, message skill is which one: dash, smash or swim.",
     brings: ["skill"],
   },
   {
@@ -1572,7 +1572,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when any {Heroes} gains a skill",
     characters: PLACES,
     games: ADVENTURE,
-    help: "When a hero gains a skill, like Dash. Inside the rule, the {Hero} is that hero, and trigger skill is which one: dash, smash or swim.",
+    help: "When a hero gains a skill, like Dash. Inside the rule, the {Hero} is that hero, and message skill is which one: dash, smash or swim.",
     brings: ["skill"],
   },
   {
@@ -1618,7 +1618,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I plant",
     characters: HERO,
     games: ADVENTURE,
-    help: "Each time I plant a seed. Inside the rule, trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time I plant a seed. Inside the rule, message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["crop"],
   },
   {
@@ -1628,7 +1628,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when any {Heroes} plants",
     characters: PLACES,
     games: ADVENTURE,
-    help: "Each time a hero plants a seed. Inside the rule, the {Hero} is that hero, and trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time a hero plants a seed. Inside the rule, the {Hero} is that hero, and message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["crop"],
   },
   {
@@ -1638,7 +1638,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I harvest",
     characters: HERO,
     games: ADVENTURE,
-    help: "Each time I harvest a ripe crop. Inside the rule, trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time I harvest a ripe crop. Inside the rule, message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["crop"],
   },
   {
@@ -1648,7 +1648,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when any {Heroes} harvests",
     characters: PLACES,
     games: ADVENTURE,
-    help: "Each time a hero harvests a ripe crop. Inside the rule, the {Hero} is that hero, and trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time a hero harvests a ripe crop. Inside the rule, the {Hero} is that hero, and message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["crop"],
   },
   {
@@ -1676,7 +1676,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when a crop is ripe",
     characters: PLACES,
     games: ADVENTURE,
-    help: "When a crop in the hero's level is ready to harvest. It happens once for each kind of crop, not once for each plant. Inside the rule, trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "When a crop in the hero's level is ready to harvest. It happens once for each kind of crop, not once for each plant. Inside the rule, message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["crop"],
   },
   {
@@ -1686,7 +1686,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I shoo a pest",
     characters: HERO,
     games: ADVENTURE,
-    help: "Each time I scare a pest away from a crop. Inside the rule, trigger pest is which pest (raven, locusts or boar), and trigger crop is the crop it was after: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time I scare a pest away from a crop. Inside the rule, message pest is which pest (raven, locusts or boar), and message crop is the crop it was after: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["pest", "crop"],
   },
   {
@@ -1696,7 +1696,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when any {Heroes} shoos a pest",
     characters: PLACES,
     games: ADVENTURE,
-    help: "Each time a hero scares a pest away from a crop. Inside the rule, the {Hero} is that hero, trigger pest is which pest (raven, locusts or boar), and trigger crop is the crop it was after: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "Each time a hero scares a pest away from a crop. Inside the rule, the {Hero} is that hero, message pest is which pest (raven, locusts or boar), and message crop is the crop it was after: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["pest", "crop"],
   },
   {
@@ -1706,7 +1706,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when a pest comes",
     characters: PLACES,
     games: ADVENTURE,
-    help: "When a pest reaches a crop in the hero's level. The hero has a few seconds to shoo it. Inside the rule, trigger pest is which pest (raven, locusts or boar), and trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "When a pest reaches a crop in the hero's level. The hero has a few seconds to shoo it. Inside the rule, message pest is which pest (raven, locusts or boar), and message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["pest", "crop"],
   },
   {
@@ -1716,7 +1716,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when a crop is set back",
     characters: PLACES,
     games: ADVENTURE,
-    help: "When a pest was not shooed in time and set a crop back a stage. Inside the rule, trigger pest is which pest (raven, locusts or boar), and trigger crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
+    help: "When a pest was not shooed in time and set a crop back a stage. Inside the rule, message pest is which pest (raven, locusts or boar), and message crop is which crop: wheat, carrots, potatoes, cabbages or pumpkins.",
     brings: ["pest", "crop"],
   },
   {
@@ -1757,7 +1757,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when I hatch a power-up",
     characters: HERO,
     games: PLATFORMER,
-    help: "When I hatch a power-up egg. Inside the rule, trigger power-up is which one, like speed boost.",
+    help: "When I hatch a power-up egg. Inside the rule, message power-up is which one, like speed boost.",
     brings: ["power-up"],
   },
   {
@@ -1772,7 +1772,7 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     example: "when any {Heroes} hatches a power-up",
     characters: PLACES,
     games: PLATFORMER,
-    help: "When a hero hatches a power-up egg. Inside the rule, the {Hero} is that hero, and trigger power-up is which one, like speed boost.",
+    help: "When a hero hatches a power-up egg. Inside the rule, the {Hero} is that hero, and message power-up is which one, like speed boost.",
     brings: ["power-up"],
   },
   {
@@ -2314,27 +2314,27 @@ const WRITTEN_WORDS: readonly WrittenWord[] = [
     patterns: ["my name = {text}"],
     example: 'my name = "Goblin"',
     characters: [...BOTH, "hero"],
-    help: "The name the triggers I send give as trigger name. Until I set one, it's my brush's name, like “Bubble, green”. A name is words, not an ID: other scripts still point at me with my ID.",
+    help: "The name the messages I broadcast give as sender name. Until I set one, it's my brush's name, like “Bubble, green”. A name is words, not an ID: other scripts still point at me with my ID.",
   },
   {
-    ...SCRIPT_CORE_WORDS.trigger,
-    example: 'trigger "alarm"',
+    ...SCRIPT_CORE_WORDS.broadcast,
+    example: 'broadcast "alarm"',
     characters: EVERYONE,
-    help: "Set off every “when” with this name, in every script, and wait until they're all done. Give it values by name, like trigger “alarm” with @count = 5, and they read them as trigger @count. End with “and go” to carry on straight away.",
+    help: "Set off every “when” with this name, in every script, and wait until they're all done. Give it values by name, like broadcast “alarm” with @count = 5, and they read them as message @count. End with “and go” to carry on straight away.",
   },
   {
-    ...SCRIPT_CORE_WORDS.stop_triggering,
-    example: "stop triggering",
+    ...SCRIPT_CORE_WORDS.stop_message,
+    example: "stop the message",
     characters: EVERYONE,
-    help: "Inside a “when” with a name: the scripts after this one don't hear the trigger. Put it before any step that takes time.",
+    help: "Inside a “when” with a name: the scripts after this one don't hear the message. Put it before any step that takes time.",
   },
   {
-    id: "trigger_family",
+    id: "parent",
     kind: "step",
-    patterns: ["trigger my family"],
-    example: "trigger my family",
+    patterns: ["parent"],
+    example: "parent",
     characters: [...BOTH, "block", "object"],
-    help: "Run my family's steps for this same “when”, right here. A “when” of mine takes the place of my family's “when” with the same words, so this is how I do theirs too.",
+    help: "Run my family's steps for this same “when”, right here. Add a rule's first line to run another of theirs, like parent when I start, or one of their functions, like parent cheer.",
   },
   {
     id: "say",
@@ -3833,7 +3833,7 @@ export function scriptWordInGame(
 
 /** Word-list headings for each kind of word. */
 export const SCRIPT_WORD_KIND_LABELS: Record<ScriptWordKind, string> = {
-  event: "Triggers",
+  event: "Events",
   mode: "Behaviors",
   step: "Actions",
   look: "Settings",

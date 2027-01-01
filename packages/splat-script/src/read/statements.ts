@@ -1,11 +1,15 @@
 /**
  * Reads the script's tree (tree.ts) into statements: each rule's and
  * function's steps, the "if"s and "repeat"s among them, calls to
- * functions, tellings and triggers, and the problems with each line, in
+ * functions, tellings and messages, and the problems with each line, in
  * words a kid can follow. Each line's phrase is matched against the
  * vocabulary's words by phrases.ts.
  */
 import type {
+  ScriptFamilyRule,
+  ScriptLearned,
+  ScriptOwnCall,
+  ScriptOwnRule,
   ScriptOwnWord,
   ScriptRule,
   ScriptStatement,
@@ -20,7 +24,7 @@ import { SCRIPT_TEST_RULES } from "../core-words";
 import {
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
+  readMessageVariable,
   scriptPropertyShown,
   scriptVariableShown,
 } from "../lexer";
@@ -53,17 +57,21 @@ import { ControlReader } from "./control";
 import { builtinClash, readLearnHeader } from "./names";
 import { ownerIsAny } from "./statement-base";
 import {
+  byLength,
+  callValues,
   givesBack,
   isBreakLine,
-  isFamilyRuleLine,
   isGiveBackLine,
   isVariableTell,
   readLookLineCalls,
   scriptRuleKey,
-  scriptTriggerKey,
+  scriptMessageKey,
 } from "./statement-helpers";
 
 export class Parser extends ControlReader {
+  /** The family's functions "parent" can run, longest name first. */
+  private familyWords?: ReturnType<typeof byLength<ScriptLearned>>;
+
   parseScript(): ScriptRule[] {
     const rules: ScriptRule[] = [];
     const seen = new Map<string, number>();
@@ -163,7 +171,31 @@ export class Parser extends ControlReader {
     for (const { key, written, line } of this.spies)
       if (!own.has(key) && !family?.has(key))
         this.error(line, this.say("spy.no-rule", { rule: written }));
+    // And so is a rule that "do" starts. (What "parent" names is the
+    // family's, and its line has said so if there is none.)
+    for (const start of this.ruleStarts)
+      if (!start.family && !own.has(start.key) && !family?.has(start.key))
+        this.error(start.line, this.say("do.no-rule", { rule: start.written }));
+    this.tipUnsentReads();
     return rules;
+  }
+
+  /**
+   * A tip for each `message @count` in a rule no broadcast starts, when no
+   * line of the script gives that rule a @count. Not in a family, where
+   * another script's lines may start the rule, nor for a rule with a spy
+   * on it, which gives it values of its own.
+   */
+  private tipUnsentReads() {
+    if (this.context.family || this.context.isFamily) return;
+    const spied = new Set(this.spies.map((spy) => spy.key));
+    for (const { key, name, line } of this.ruleReads) {
+      if (spied.has(key)) continue;
+      const given = this.ruleStarts.filter((start) => start.key === key);
+      if (given.some(({ names }) => names === null || names.includes(name)))
+        continue;
+      this.tip(line, this.say("message.not-sent", { name }));
+    }
   }
 
   /** A rule: its "when" line, then its statements. */
@@ -174,11 +206,11 @@ export class Parser extends ControlReader {
     const event = this.readWhen(header);
     this.inHeard = event?.word === "heard";
     if (this.inHeard && event?.args.text?.includes("\n")) {
-      this.error(header, this.say("trigger.name-one-line"));
+      this.error(header, this.say("broadcast.name-one-line"));
     }
     if (this.inHeard && event?.args.text !== undefined) {
-      this.heardKey = scriptTriggerKey(event.args.text);
-      this.triggerHears.push({ name: event.args.text, line: header });
+      this.heardKey = scriptMessageKey(event.args.text);
+      this.messageHears.push({ name: event.args.text, line: header });
     }
     this.brings = event
       ? scriptWordOf(this.splat, event.word).brings
@@ -405,8 +437,7 @@ export class Parser extends ControlReader {
         }
       }
       if (line.broken || isImportLine(this.splat, line, false)) continue;
-      line = this.loggedSpyTrigger(line);
-      if (!this.triggerValuesFit(line)) continue;
+      if (!this.messageValuesFit(line)) continue;
       if (line.local && !this.localFits(line)) continue;
       if (node.kind === "repeat") {
         body.push(...this.parseRepeat(node));
@@ -425,12 +456,12 @@ export class Parser extends ControlReader {
       }
       if (
         isWordToken(line.tokens[0], "stop") &&
-        isWordToken(line.tokens[1], "triggering") &&
-        line.tokens.length === 2
+        isWordToken(line.tokens.at(-1), "message") &&
+        line.tokens.length === (isWordToken(line.tokens[1], "the") ? 3 : 2)
       ) {
         if (this.inHeard && !this.inLearn)
-          body.push({ type: "stopTriggering", line: line.number });
-        else this.error(line, this.say("stop-triggering.outside-heard"));
+          body.push({ type: "stopMessage", line: line.number });
+        else this.error(line, this.say("stop-message.outside-heard"));
         continue;
       }
       if (!this.fileWordsFit(line)) continue;
@@ -458,17 +489,38 @@ export class Parser extends ControlReader {
       if (expanded.failed) continue;
       body.push(...expanded.calls);
       line = expanded.line;
-      if (isFamilyRuleLine(line)) {
-        const read = this.readFamilyRule(line);
-        if (read) body.push(read);
+      // Every line that starts with "parent" is the language's.
+      if (isWordToken(line.tokens[0], "parent")) {
+        const read = this.readParent(line);
+        if (read)
+          body.push(line.logged ? { ...read, log: line.text.text } : read);
         continue;
       }
-      if (isWordToken(line.tokens[0], "trigger")) {
-        const trigger = this.readTrigger(line);
-        if (trigger) {
-          body.push(trigger);
-          if (trigger.spy === undefined)
-            this.triggerSends.push({ trigger, line });
+      // "do when I start": one of the script's own rules, by its first
+      // line. Any line that starts with "do" and then something else is
+      // read as it would be without this.
+      if (isWordToken(line.tokens[0], "do") && startsRule(line.tokens[1])) {
+        const read = this.readDo(line);
+        if (read)
+          body.push(line.logged ? { ...read, log: line.text.text } : read);
+        continue;
+      }
+      if (this.setsMessage(line)) continue;
+      // "do @spy": a spy is started. Any other line that starts with "do"
+      // is read as it would be without this.
+      if (
+        isWordToken(line.tokens[0], "do") &&
+        line.tokens[1]?.type === "variable"
+      ) {
+        const start = this.readSpyStart(line);
+        if (start) body.push(start);
+        continue;
+      }
+      if (isWordToken(line.tokens[0], "broadcast")) {
+        const broadcast = this.readBroadcast(line);
+        if (broadcast) {
+          body.push(broadcast);
+          this.broadcastSends.push({ broadcast, line });
         }
         continue;
       }
@@ -599,35 +651,6 @@ export class Parser extends ControlReader {
   }
 
   /**
-   * `log trigger @m`, in a rule for testing: after "log" the lexer takes
-   * "trigger @m" for a value a trigger brought, which no rule for testing
-   * has. It is the line that starts a spy, with "log" in front, and with
-   * what the spy is given after it.
-   */
-  private loggedSpyTrigger(line: ScriptLine): ScriptLine {
-    const [only, ...given] = line.tokens;
-    if (!line.logged || only?.type !== "variable" || !this.inTesting())
-      return line;
-    const name = readTriggerVariable(only.value);
-    if (name === undefined || !/^[a-z0-9_]+$/i.test(name)) return line;
-    const { line: number, start, end } = only;
-    return {
-      ...line,
-      tokens: [
-        {
-          type: "word",
-          value: "trigger",
-          line: number,
-          start,
-          end: start + "trigger".length,
-        },
-        { ...only, value: name, start: end - name.length - 1 },
-        ...given,
-      ],
-    };
-  }
-
-  /**
    * `@spy = spy on when I start`, in a rule for testing: a spy on one of the
    * script's rules, named by its first line. The rule is read as a first
    * line is, so the two are the same rule when they read the same. What
@@ -641,7 +664,7 @@ export class Parser extends ControlReader {
       into?.type !== "variable" ||
       !isWordToken(is, "is") ||
       !isWordToken(spy, "spy") ||
-      readTriggerVariable(into.value) !== undefined ||
+      readMessageVariable(into.value) !== undefined ||
       readTheirVariable(into.value) ||
       readPropertyVariable(into.value)
     )
@@ -661,25 +684,191 @@ export class Parser extends ControlReader {
     }
     if (!EVENT_STARTS.has(first.type === "word" ? first.value : ""))
       return this.readFunctionSpy(line, into.value, rest);
-    const written = line.text.text.slice(first.start - line.text.start).trim();
-    const event = this.readWhen({
-      number: line.number,
-      tokens: rest,
-      broken: false,
-      text: { text: written, start: first.start, end: line.text.end },
-    });
-    if (!event) return null;
-    if (SCRIPT_TEST_RULES.has(event.word)) {
-      this.error(line, this.say("spy.test-rule", { rule: written }));
-      return null;
-    }
-    const key = scriptRuleKey(event);
+    const rule = this.readRuleLine(line, rest, "spy.test-rule");
+    if (!rule) return null;
+    const { key, written } = rule;
     this.spies.push({ key, written, line });
     return {
       word: "set_spy",
       args: { variable: into.value, spies: key, text: written },
       line: line.number,
     };
+  }
+
+  /**
+   * A rule's first line in the middle of a line, after `do`, `parent` or
+   * `spy on`: the rule it names. It is read as a first line is, so the two
+   * are the same rule when they read the same. Null when it can't be read,
+   * or names one of the rules for testing (reported, the last with `test`).
+   */
+  private readRuleLine(
+    line: ScriptLine,
+    tokens: readonly PhraseToken[],
+    test: string,
+  ): { key: string; written: string } | null {
+    const first = tokens[0]!;
+    const end = tokens.at(-1)!.end;
+    const written = line.text.text
+      .slice(first.start - line.text.start, end - line.text.start)
+      .trim();
+    const event = this.readWhen({
+      number: line.number,
+      tokens: [...tokens],
+      broken: false,
+      text: { text: written, start: first.start, end },
+    });
+    if (!event) return null;
+    if (SCRIPT_TEST_RULES.has(event.word)) {
+      this.error(line, this.say(test, { rule: written }));
+      return null;
+    }
+    return { key: scriptRuleKey(event), written };
+  }
+
+  /**
+   * What comes after `do` or `parent` when it is a rule's first line: the
+   * rule, and the values after "with", which are its message. The whole of
+   * it is tried as a rule's line first, so a rule with "with" in its own
+   * line is found. Null when it can't be read (reported).
+   */
+  private readStartedRule(
+    line: ScriptLine,
+    tokens: readonly PhraseToken[],
+    family: boolean,
+  ): Pick<ScriptOwnRule, "key" | "written" | "values" | "names"> | null {
+    const said = this.problems.length;
+    const whole = this.readRuleLine(line, tokens, "do.rule-test");
+    const withAt = tokens
+      .map((token) => isWordToken(token, "with"))
+      .lastIndexOf(true);
+    let rule = whole;
+    let given: ReturnType<typeof callValues> = null;
+    if (!whole && withAt > 0) {
+      // What was wrong with the whole of it isn't what is wrong.
+      this.problems.splice(said);
+      rule = this.readRuleLine(line, tokens.slice(0, withAt), "do.rule-test");
+      if (!rule) return null;
+      const after = tokens.slice(withAt + 1);
+      given = after.length > 0 ? callValues(after) : null;
+      const twice = given?.names?.find(
+        (each, index) => given!.names!.indexOf(each) !== index,
+      );
+      if (!given || twice) {
+        this.error(
+          line,
+          twice
+            ? this.say("call.value-twice", { name: twice })
+            : after.some((token) => isWordToken(token, "is"))
+              ? this.say("broadcast.values-named")
+              : this.say("call.values-kinds", {
+                  usage: `"${rule.written}"`,
+                }),
+        );
+        return null;
+      }
+    }
+    if (!rule) return null;
+    this.ruleStarts.push({
+      ...rule,
+      names: given?.names ?? (given?.values.length ? null : []),
+      family,
+      line,
+    });
+    return {
+      ...rule,
+      ...(given ? { values: given.values } : {}),
+      ...(given?.names ? { names: given.names } : {}),
+    };
+  }
+
+  /**
+   * `do when I start`: one of the script's own rules, started by its first
+   * line. Null when it can't be read (the problem is reported).
+   */
+  private readDo(line: ScriptLine): ScriptOwnRule | null {
+    const tokens = line.tokens.slice(1);
+    if (isWordToken(tokens.at(-2), "and") && isWordToken(tokens.at(-1), "go")) {
+      this.error(line, this.say("do.and-go"));
+      return null;
+    }
+    const rule = this.readStartedRule(line, tokens, false);
+    return rule ? { type: "ownRule", line: line.number, ...rule } : null;
+  }
+
+  /**
+   * A line that starts with `parent`: the family's rule for the event the
+   * line is in (nothing after it), another of the family's rules
+   * (`parent when I start`), or one of its functions (`parent cheer`). It
+   * is always waited for. Null when it can't be read, or does nothing (the
+   * problem or the tip is reported).
+   */
+  private readParent(
+    line: ScriptLine,
+  ): ScriptFamilyRule | ScriptOwnCall | null {
+    const tokens = line.tokens.slice(1);
+    if (isWordToken(tokens.at(-2), "and") && isWordToken(tokens.at(-1), "go")) {
+      this.error(line, this.say("family.and-go"));
+      return null;
+    }
+    if (!this.familyWordFits(line, '"parent"')) return null;
+    if (this.context.isFamily) {
+      this.error(line, this.say("family.is-family"));
+      return null;
+    }
+    const first = tokens[0];
+    if (isWordToken(first, "with")) {
+      this.error(line, this.say("family.whole-line"));
+      return null;
+    }
+    const family = this.context.family;
+    if (first && !startsRule(first)) {
+      // With no family, the tip has said that this does nothing.
+      if (!family) return null;
+      this.familyWords ??= byLength(family.words ?? []);
+      const call = this.readCallOf(tokens, this.familyWords, line);
+      if (call)
+        return { type: "call", ...call, family: true, line: line.number };
+      if (call === null) return null;
+      const secret = this.secretNamed(tokens);
+      this.error(
+        line,
+        secret?.family
+          ? this.say("call.family-secret", { name: secret.name })
+          : this.say("parent.not-a-function", {
+              said: line.text.text.slice(first.start - line.text.start).trim(),
+            }),
+      );
+      return null;
+    }
+    const named = first ? this.readStartedRule(line, tokens, true) : undefined;
+    if (named === null) return null;
+    // The rule the line is in: the family's steps go right here, with the
+    // sender and the message this rule got, so there is nothing to give.
+    const here = !this.inLearn && this.rule && named?.key === this.rule.key;
+    if (here && named.values) {
+      this.error(line, this.say("family.whole-line"));
+      return null;
+    }
+    const rule = here ? undefined : named;
+    if (!rule && (this.inLearn || !this.rule)) {
+      this.error(
+        line,
+        this.say("family.only-in-when", { rule: this.examples.rule }),
+      );
+      return null;
+    }
+    const wanted = rule ?? this.rule!;
+    if (family && !family.rules.has(wanted.key))
+      this.tip(
+        line,
+        family.name
+          ? this.say("family.no-rule-named", {
+              family: family.name,
+              rule: wanted.written,
+            })
+          : this.say("family.no-rule", { rule: wanted.written }),
+      );
+    return { type: "familyRule", line: line.number, ...(rule ? { rule } : {}) };
   }
 
   /**
@@ -875,4 +1064,9 @@ export class Parser extends ControlReader {
           : this.say("step.after-end", { line: endedAt }),
     );
   }
+}
+
+/** Whether a token is the first word of a rule's first line. */
+function startsRule(token: PhraseToken | undefined): boolean {
+  return token?.type === "word" && EVENT_STARTS.has(token.value);
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Color Splat Script's new words: `broadcast "alarm"`, `stop the message`, `do when I start` and `parent when I start` (the rule's first line as a rule's), `parent cheer`, `do @spy`, `message @count`, `message 1st value` and `sender name`. The old words with "trigger" are no longer colored.
+
 ## 0.13.0 (2026-12-31)
 
 - Color a spy on a function, which Splat Script now has: in `@spy = spy on sum up`, the function's name is colored as a function, as `spy on` is.

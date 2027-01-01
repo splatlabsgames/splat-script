@@ -11,9 +11,9 @@ import type { SplatScript } from "./language";
 import {
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
+  readMessageVariable,
   scriptVariableShown,
-  triggerValueOf,
+  messageValueOf,
 } from "./lexer";
 import { scriptMathShown } from "./math";
 import {
@@ -74,7 +74,7 @@ export type ScriptCoreCheck<Kind extends string = string> =
       op: ScriptCompare;
       value: ScriptValueArg<Kind>;
     }
-  /** `{trigger id} is in {Coin brick}`: the thing is in the family with this name. */
+  /** `{sender} is in {Coin brick}`: the thing is in the family with this name. */
   | { kind: "in_family"; id: string; family: string }
   /** `{Baker} is in @found`: the thing is one of the things the @variable holds. */
   | { kind: "in_list"; id: string; list: string }
@@ -374,7 +374,7 @@ function variableThingLead(
     who?.type !== "variable" ||
     readTheirVariable(who.value) ||
     readPropertyVariable(who.value) ||
-    readTriggerVariable(who.value) !== undefined ||
+    readMessageVariable(who.value) !== undefined ||
     (verb !== "is" && verb !== "are") ||
     what === undefined ||
     !t.thingWords.has(what)
@@ -537,11 +537,11 @@ function readValueCheck(
   )[operator.comparison];
   flip = operator.comparison === "!=";
   const token = rest[at];
-  // What a rule the game starts brings: "trigger power-up is speed boost"
+  // What a rule the game starts brings: "message power-up is speed boost"
   // or "is a speed boost", without quotes, like a setting's words. Words
   // in quotes and @variables are checked as usual, below.
   const brought =
-    lead.type === "variable" ? triggerValueOf(splat, lead.value) : undefined;
+    lead.type === "variable" ? messageValueOf(splat, lead.value) : undefined;
   if (brought?.choices && lead.type === "variable") {
     const after = rest.slice(at);
     const skip =
@@ -842,7 +842,7 @@ function readAtom(
     return "error" in read ? read : done(read.atom, read.flip);
   }
 
-  // "{trigger id} is in {Coin brick}": what family it's in. "{Baker} is in
+  // "{sender} is in {Coin brick}": what family it's in. "{Baker} is in
   // @found": one of the things a @variable holds.
   if (lead?.type === "id" && wordAt(rest, 1) === "is") {
     const turned = wordAt(rest, 2) === "not";

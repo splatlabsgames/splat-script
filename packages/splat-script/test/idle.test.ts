@@ -38,7 +38,7 @@ test("what one script sets off in another is waited for", () => {
   const waits = (event: string) => `${event}\n  wait 1 second\nend`;
   const after = (set: string, event: string) =>
     idleAfter(waits(event), `when I start\n  ${set}\nend`)!;
-  assert.ok(after('trigger "alarm"', 'when "alarm"') > 20);
+  assert.ok(after('broadcast "alarm"', 'when "alarm"') > 20);
   assert.ok(after("@count = 3", "when @count == 3") > 20);
   assert.ok(
     idleAfter(

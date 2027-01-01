@@ -10,7 +10,7 @@ export const splat: SplatScript = splatFor(SPLAT_LABS);
 
 /** Words whose example only reads in one place, and that place around it. */
 const PLACES: Readonly<Record<string, (example: string) => string>> = {
-  stop_triggering: (example) => `when "alarm"\n  ${example}\nend`,
+  stop_message: (example) => `when "alarm"\n  ${example}\nend`,
   give_back: (example) => `learn to total with @a, @b\n  ${example}\nend`,
   set_spy: (example) => `when testing "it"\n  ${example}\nend`,
   show_scroll: (example) =>
@@ -42,7 +42,9 @@ export function wordPlaced(id: string, words: string): string {
 
 /** A check, in a script where it can be asked. */
 export function checkPlaced(example: string): string {
-  const head = example.includes("trigger") ? 'when "alarm"' : "when I start";
+  const head = example.includes("message is from")
+    ? 'when "alarm"'
+    : "when I start";
   return `${head}\n  if ${example.replace(/^if /, "")}\n    log "x"\n  end\nend`;
 }
 

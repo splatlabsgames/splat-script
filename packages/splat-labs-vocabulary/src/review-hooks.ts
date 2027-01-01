@@ -296,7 +296,7 @@ function hatchLoopProblems(script: ScriptReview): ScriptProblem[] {
 /** The games' checks, each with the check of Splat Script's it runs before. */
 export const SPLAT_LABS_REVIEW_HOOKS: readonly ReviewHook[] = [
   { before: "ids", check: bossIdProblems },
-  { before: "triggers", check: heroWithoutHeroProblems },
+  { before: "messages", check: heroWithoutHeroProblems },
   { before: "lists", check: talkingCallProblems },
   { before: "lists", check: scrollOrderProblems },
   { before: "lists", check: hatchLoopProblems },

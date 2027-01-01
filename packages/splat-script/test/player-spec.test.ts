@@ -28,6 +28,7 @@ for (const [file, page] of specPages(SPEC))
     scripts,
     libraries,
     files,
+    families,
     seconds,
     logs,
   } of specScripts(file, page)) {
@@ -42,6 +43,7 @@ for (const [file, page] of specPages(SPEC))
         seconds,
         libraries,
         files,
+        families,
       ).filter(({ text }) => !PLAYERS_OWN.test(text));
       assert.deepEqual(
         lines.map(({ text, seconds: was }, index) => ({

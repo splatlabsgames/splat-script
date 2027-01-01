@@ -33,6 +33,9 @@ importers:
         specifier: workspace:^
         version: link:../splat-script
     devDependencies:
+      '@splatlabsgames/splat-labs-vocabulary-2':
+        specifier: npm:@splatlabsgames/splat-labs-vocabulary@0.13.0
+        version: '@splatlabsgames/splat-labs-vocabulary@0.13.0'
       '@types/node':
         specifier: ^20
         version: 20.19.43
@@ -41,7 +44,7 @@ importers:
         version: 9.39.5
       eslint-config-next:
         specifier: 16.4.6
-        version: 16.4.6(eslint@9.39.5)(typescript@5.9.3)
+        version: 16.4.6(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5)(typescript@5.9.3)
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.2.0(eslint@9.39.5)
@@ -57,6 +60,9 @@ importers:
 
   packages/splat-script:
     devDependencies:
+      '@splatlabsgames/splat-script-2':
+        specifier: npm:@splatlabsgames/splat-script@0.15.0
+        version: '@splatlabsgames/splat-script@0.15.0'
       '@splatlabsgames/splat-script-legacy':
         specifier: npm:@splatlabsgames/splat-script@0.3.0
         version: '@splatlabsgames/splat-script@0.3.0'
@@ -144,7 +150,7 @@ importers:
         version: 9.39.5
       eslint-config-next:
         specifier: 16.4.6
-        version: 16.4.6(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5)(typescript@5.9.3)
+        version: 16.4.6(eslint@9.39.5)(typescript@5.9.3)
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.2.0(eslint@9.39.5)
@@ -1039,6 +1045,15 @@ packages:
 
   '@shikijs/vscode-textmate@10.1.0':
     resolution: {integrity: sha512-cVBuhDQjBZaNMTwBquYfPydrUP+E3hE6oYGasx8h6ZrODIM7/r+gxLDXdd66oszbrggZHEntdE6j+5gYIVyMWQ==}
+
+  '@splatlabsgames/splat-labs-vocabulary@0.13.0':
+    resolution: {integrity: sha512-m+kp+LVVx4+M5mDZ+VLM0haZ56V7lsNVFw81hWz1TR2eE0fx11mS3+mOaU5Q7/lu46dVoQcy9KDfGgLgh8Ofxg==}
+    engines: {node: '>=20'}
+
+  '@splatlabsgames/splat-script@0.15.0':
+    resolution: {integrity: sha512-8y6pB10irri5xE7x4MsOE+5ddN8BaWQai0bRHY/FU8asaNDUZbiBpYOi7PHM0+KBx/HJK0tu59klerrc9kWi/Q==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   '@splatlabsgames/splat-script@0.3.0':
     resolution: {integrity: sha512-ckVtvBZKCAZ51gFWqQ24Ah/2YrHbMMsYw5zpdiviG/V4sQSdOM/PFtNmlGfIWd/ts1T17NFNTHq+RMkqNa1TRg==}
@@ -3750,6 +3765,12 @@ snapshots:
 
   '@shikijs/vscode-textmate@10.1.0': {}
 
+  '@splatlabsgames/splat-labs-vocabulary@0.13.0':
+    dependencies:
+      '@splatlabsgames/splat-script': 0.15.0
+
+  '@splatlabsgames/splat-script@0.15.0': {}
+
   '@splatlabsgames/splat-script@0.3.0': {}
 
   '@tybys/wasm-util@0.11.3':
@@ -4493,7 +4514,7 @@ snapshots:
       eslint: 9.39.5
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5)
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5)
       eslint-plugin-react: 7.37.5(eslint@9.39.5)
       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5)
@@ -4554,7 +4575,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5)
     transitivePeerDependencies:
       - supports-color
 
@@ -4594,7 +4615,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.1

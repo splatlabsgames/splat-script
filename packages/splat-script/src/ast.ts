@@ -124,6 +124,11 @@ export type ScriptOwnCall = {
    * compiler places it; see compile.ts).
    */
   check?: true;
+  /**
+   * `parent cheer`: the family's function of this name, even when the
+   * script has one of its own.
+   */
+  family?: true;
 };
 
 /** "give back @a + @b": ends its function, and hands the value back. */
@@ -179,24 +184,57 @@ export type ScriptStatement =
   | ScriptBreak
   | ScriptOwnCall
   | ScriptTell
-  | ScriptTrigger
-  | ScriptStopTriggering
+  | ScriptBroadcast
+  | ScriptStopMessage
   | ScriptFamilyRule
+  | ScriptOwnRule
   | ScriptReturn;
 
-/**
- * `trigger my family`: in a rule that takes the place of the family's rule
- * for the same event, the family's steps run here, like `super()` in a
- * class. With no such family rule it does nothing.
- */
-export type ScriptFamilyRule = { type: "familyRule"; line: number };
+/** A rule named by its first line, and what a line that starts it gives it. */
+export type ScriptRuleStart = {
+  /** The rule, as scriptRuleKey gives it. */
+  key: string;
+  /** Its first line as written, "when I start". */
+  written: string;
+  /** The values after "with": the message the rule gets. */
+  values?: ScriptValueArg[];
+  /** The values' names, when given by name, in the order of `values`. */
+  names?: string[];
+};
 
 /**
- * `trigger "alarm" with @count is 5 and go`: sets off every `when "alarm"`
+ * `parent`: in a rule that takes the place of the family's rule for the
+ * same event, the family's steps run here, like `super()` in a class.
+ * `parent when I start` names another of the family's rules, which runs as
+ * a function does. With no such family rule it does nothing.
+ */
+export type ScriptFamilyRule = {
+  type: "familyRule";
+  line: number;
+  /** The rule named. Absent: the rule the line is in. */
+  rule?: ScriptRuleStart;
+  /** "log" in front: the line, as written, for the log. */
+  log?: string;
+};
+
+/**
+ * `do when I start`: the script's own rule with that first line (or else
+ * its family's) runs now, as a function does. The line is the rule's name:
+ * nothing in it is worked out.
+ */
+export type ScriptOwnRule = ScriptRuleStart & {
+  type: "ownRule";
+  line: number;
+  /** "log" in front: the line, as written, for the log. */
+  log?: string;
+};
+
+/**
+ * `broadcast "alarm" with @count is 5 and go`: sets off every `when "alarm"`
  * in the game.
  */
-export type ScriptTrigger = {
-  type: "trigger";
+export type ScriptBroadcast = {
+  type: "broadcast";
   /** Its name as written between the quotes. */
   name: string;
   values: ScriptValueArg[];
@@ -205,7 +243,7 @@ export type ScriptTrigger = {
   /** "and go": this script doesn't wait for the listeners. */
   go?: true;
   /**
-   * `trigger @spy`, in a rule for testing: the @variable that holds the spy
+   * `do @spy`, in a rule for testing: the @variable that holds the spy
    * whose rule or function it starts. It has no name, and its values are
    * for what it starts.
    */
@@ -215,8 +253,8 @@ export type ScriptTrigger = {
   log?: string;
 };
 
-/** "stop triggering": the listeners after this one don't hear it. */
-export type ScriptStopTriggering = { type: "stopTriggering"; line: number };
+/** "stop the message": the listeners after this one don't hear it. */
+export type ScriptStopMessage = { type: "stopMessage"; line: number };
 
 /** A function: `learn to <name> with @a, @b` … `end` ("to" may be left out). */
 export type ScriptOwnWord = {

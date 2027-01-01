@@ -28,7 +28,25 @@ are, and what an answer does, so that a test can
 
 A game can't change how the language's own words are written, or give a pattern of
 its own to one. It can say who has them, and leave out those that only make sense
-for some owners, like a rule that waits for a check.
+for some owners, like a rule that waits for a check. No word of a game's can
+start with `broadcast` or `parent`, which are the language's.
+
+### What a message brings
+
+A game starts the rules for its own events, and sends their
+[messages](07-messages.md#every-rule-has-a-sender). For each event it can say:
+
+- **What the message brings:** words that go after `message` in that rule, like
+  a `message crop` in a rule for a harvest. What each can hold is the game's to
+  say. In any other rule the word is the error `message.brought-only`.
+- **That it happens at one thing** among several that share a script. That
+  thing is the rule's
+  [`{message target}`](07-messages.md#the-thing-a-rule-happened-at), and the
+  game says which one each time it starts the rule. The village's
+  `when someone visits me` is such an event.
+
+A game also says who sends the rules it starts by itself. In the village that is
+"The village".
 
 ### Slots
 
@@ -91,7 +109,7 @@ like only doors for `open the {id}`. Readers use this in their notes about
 
 It can also add [properties](03-values.md#properties),
 [checks](05-checks.md#a-games-own-checks) and
-[words after `trigger`](07-triggers.md#hearing).
+[words after `message`](#what-a-message-brings).
 
 A game with a [window](13-windows.md) says which script is the window's. The
 window's words are the language's own, and come with the `window` feature.

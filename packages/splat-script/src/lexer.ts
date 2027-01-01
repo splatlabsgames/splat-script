@@ -29,7 +29,7 @@ import type {
   StrictScriptOperator,
   StrictScriptToken,
 } from "./tokens";
-import type { PartsDef, PropertyDef, TriggerValueDef } from "./vocabulary";
+import type { PartsDef, PropertyDef, MessageValueDef } from "./vocabulary";
 
 /**
  * Words that come before a value, so a "(" stuck to one opens math, not a
@@ -155,81 +155,132 @@ export function readTheirVariable(
 }
 
 /**
- * What a trigger brought, read inside its "when": `trigger @count` (a
- * value given by name), `trigger 2 value` or `trigger 2nd value` (by
- * number), and what it knows without being given it, `trigger name`,
- * `trigger id`, and whatever the game's vocabulary adds (`trigger row`,
- * `trigger power-up`). Each is one variable: TRIGGER_VARIABLE then "count",
- * "#2", or TRIGGER_OWN and the thing (".name", ".power-up"), so `trigger
+ * What a message brought, read inside its rule: `message @count` (a
+ * value given by name), `message 2 value` or `message 2nd value` (by
+ * number), and what it knows without being given it, `sender name`,
+ * `sender id`, and whatever the game's vocabulary adds (`message row`,
+ * `message power-up`). Each is one variable: MESSAGE_VARIABLE then "count",
+ * "#2", or MESSAGE_OWN and the thing (".name", ".power-up"), so `sender
  * name` and a value named @name stay apart.
  */
-export const TRIGGER_VARIABLE = "trigger:";
+export const MESSAGE_VARIABLE = "message:";
 
 /** In front of a known thing's name in its variable. */
-const TRIGGER_OWN = ".";
+const MESSAGE_OWN = ".";
 
-/** `{trigger id}` as scriptIdKey gives it: the sender of a trigger. */
-export const TRIGGER_ID_KEY = "trigger id";
+/** `{sender}` as scriptIdKey gives it: the sender of a message. */
+export const SENDER_ID_KEY = "sender";
 
-/** What every trigger knows without being given it: its name, and who sent it. */
-const TRIGGER_BUILT_INS: readonly TriggerValueDef[] = [
+/**
+ * `{message target}` as scriptIdKey gives it: the one thing a rule
+ * happened at, among those that share its script.
+ */
+export const MESSAGE_TARGET_KEY = "message target";
+
+/** `{Family}` as scriptIdKey gives it: the family a script's thing is in. */
+export const FAMILY_ID_KEY = "family";
+
+/** `{Siblings}` as scriptIdKey gives it: the others in that family. */
+export const SIBLINGS_ID_KEY = "siblings";
+
+/**
+ * The IDs that mean the same in every script, so no thing can have one:
+ * `{me}` is the fifth, with a message of its own.
+ */
+export const SCRIPT_TAKEN_IDS: ReadonlySet<string> = new Set([
+  SENDER_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  FAMILY_ID_KEY,
+  SIBLINGS_ID_KEY,
+]);
+
+/** What every message knows of who sent it: `sender name`, `sender id`. */
+const SENDER_BUILT_INS: readonly MessageValueDef[] = [
   { key: "name", words: ["name"] },
   { key: "id", words: ["id"] },
 ];
 
+/** The known things that are written after "sender", not after "message". */
+export const SENDER_OWN: ReadonlySet<string> = new Set(
+  SENDER_BUILT_INS.map((value) => value.key),
+);
+
+/** The word a known thing is written after: `sender name`, `message row`. */
+function messageLead(own: string): "sender" | "message" {
+  return SENDER_OWN.has(own) ? "sender" : "message";
+}
+
 /**
- * Everything a trigger can know without being given it: its name and
- * sender, then what the game's vocabulary adds.
+ * Everything a message can know without being given it: its sender's name
+ * and ID, then what the game's vocabulary adds.
  */
-export function scriptTriggerValues(
+export function scriptMessageValues(
   splat: SplatScript,
-): readonly TriggerValueDef[] {
-  return tablesOf(splat).triggerValues;
+): readonly MessageValueDef[] {
+  return tablesOf(splat).messageValues;
 }
 
 /**
- * `name`, `power-up`… after "trigger", as a regex group's source: for
- * `trigger name` in words in quotes and in math.
+ * What a message brought as it is written in words in quotes and in math,
+ * as a regex's source: `message @count`, `message 2nd value`,
+ * `message power-up`, `sender name`. messageWrittenRead says which it found.
+ * `\message` and `\sender` are plain words, and are passed by.
  */
-export function triggerOwnSource(splat: SplatScript): string {
-  return scriptTriggerValues(splat)
-    .map((value) => value.words.join("[- ]"))
-    .join("|");
+export function messageWrittenSource(splat: SplatScript): string {
+  const own = (sender: boolean) =>
+    scriptMessageValues(splat)
+      .filter((value) => SENDER_OWN.has(value.key) === sender)
+      .map((value) => value.words.join("[- ]"))
+      .join("|");
+  // With no known thing of the message's, a group that never matches.
+  const brought = own(false) || "(?!)";
+  // (Not after the mark the lexer leaves for a backslash before the word.)
+  return String.raw`(?<!\uE001)\b(?:message\s+(?:@([a-z0-9_]+)|(\d+)(?:st|nd|rd|th)?\s+value\b|(${brought})\b)|sender\s+(${own(true)})\b)`;
 }
 
-/** A known thing as written after "trigger" ("power up"): its read name. */
-export function triggerOwnRead(
+/** The read name ("count", "#2", ".name") of a match of messageWrittenSource. */
+export function messageWrittenRead(
+  splat: SplatScript,
+  match: RegExpMatchArray,
+): string {
+  if (match[1] !== undefined) return match[1];
+  if (match[2] !== undefined) return `#${match[2]}`;
+  return messageOwnRead(splat, (match[3] ?? match[4])!) ?? "";
+}
+
+/** A known thing as written after "message" or "sender" ("power up"): its read name. */
+export function messageOwnRead(
   splat: SplatScript,
   written: string,
 ): string | undefined {
   const words = written.toLowerCase().split(/[- ]+/).join(" ");
-  const value = scriptTriggerValues(splat).find(
+  const value = scriptMessageValues(splat).find(
     (each) => each.words.join(" ") === words,
   );
-  return value ? TRIGGER_OWN + value.key : undefined;
+  return value ? MESSAGE_OWN + value.key : undefined;
 }
 
-/** The known thing ("name", "power-up") a trigger value is, if it's one. */
-export function triggerOwnOf(read: string): string | undefined {
-  return read.startsWith(TRIGGER_OWN)
-    ? read.slice(TRIGGER_OWN.length)
+/** The known thing ("name", "power-up") a message's value is, if it's one. */
+export function messageOwnOf(read: string): string | undefined {
+  return read.startsWith(MESSAGE_OWN)
+    ? read.slice(MESSAGE_OWN.length)
     : undefined;
 }
 
-/** What a variable is when it is a known thing a trigger brings (`trigger power-up`). */
-export function triggerValueOf(
+/** What a variable is when it is a known thing a message brings (`message power-up`). */
+export function messageValueOf(
   splat: SplatScript,
   variable: string,
-): TriggerValueDef | undefined {
-  const read = readTriggerVariable(variable);
-  const thing = read === undefined ? undefined : triggerOwnOf(read);
+): MessageValueDef | undefined {
+  const read = readMessageVariable(variable);
+  const thing = read === undefined ? undefined : messageOwnOf(read);
   return thing === undefined
     ? undefined
-    : scriptTriggerValues(splat).find((value) => value.key === thing);
+    : scriptMessageValues(splat).find((value) => value.key === thing);
 }
 
-/** The shortcuts "1st" to "5th"; past that it's "trigger 7 value". */
-const TRIGGER_ORDINALS: ReadonlyMap<number, string> = new Map([
+/** The shortcuts "1st" to "5th"; past that it's "message 7 value". */
+const MESSAGE_ORDINALS: ReadonlyMap<number, string> = new Map([
   [1, "st"],
   [2, "nd"],
   [3, "rd"],
@@ -237,22 +288,22 @@ const TRIGGER_ORDINALS: ReadonlyMap<number, string> = new Map([
   [5, "th"],
 ]);
 
-/** A trigger value's name ("count", "#2", ".name"), if `name` is one. */
-export function readTriggerVariable(name: string): string | undefined {
-  return name.startsWith(TRIGGER_VARIABLE)
-    ? name.slice(TRIGGER_VARIABLE.length)
+/** The name ("count", "#2", ".name") of what a message brought, if `name` is one. */
+export function readMessageVariable(name: string): string | undefined {
+  return name.startsWith(MESSAGE_VARIABLE)
+    ? name.slice(MESSAGE_VARIABLE.length)
     : undefined;
 }
 
-/** How a trigger value is written: "trigger @count", "trigger 2nd value". */
-export function triggerVariableShown(name: string): string {
+/** How it is written: "message @count", "message 2nd value", "sender name". */
+export function messageVariableShown(name: string): string {
   if (name.startsWith("#")) {
     const number = Number(name.slice(1));
-    const ordinal = TRIGGER_ORDINALS.get(number);
-    return `trigger ${number}${ordinal ?? ""} value`;
+    const ordinal = MESSAGE_ORDINALS.get(number);
+    return `message ${number}${ordinal ?? ""} value`;
   }
-  const own = triggerOwnOf(name);
-  return own !== undefined ? `trigger ${own}` : `trigger @${name}`;
+  const own = messageOwnOf(name);
+  return own !== undefined ? `${messageLead(own)} ${own}` : `message @${name}`;
 }
 
 /**
@@ -285,22 +336,35 @@ function joinLedProperties(tokens: ScriptRawToken[], tables: LexerTables) {
   }
 }
 
-/** Joins "trigger @count", "trigger 1st value" and the like into one variable. */
-function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
-  // At the start of a line "trigger" sets one off: never a value.
+/**
+ * Joins "message @count", "message 1st value", "sender name" and the like
+ * into one variable.
+ */
+function joinMessage(tokens: ScriptRawToken[], tables: LexerTables) {
+  // Never at the start of a line: a value doesn't start one.
   for (let at = 1; at < tokens.length; at += 1) {
     const token = tokens[at];
-    if (token.type !== "word" || token.value !== "trigger") continue;
+    if (
+      token.type !== "word" ||
+      (token.value !== "message" && token.value !== "sender")
+    )
+      continue;
+    const lead = token.value;
     const next = tokens[at + 1];
     let name: string | undefined;
     let last = at + 1;
-    if (next?.type === "variable" && !variableBase(next.value).includes(":"))
+    if (
+      lead === "message" &&
+      next?.type === "variable" &&
+      !variableBase(next.value).includes(":")
+    )
       name = next.value;
     else if (next?.type === "word") {
-      // "trigger power-up" (one word) or "trigger power up" (two).
-      for (const { key, words } of tables.triggerValues) {
+      // "message power-up" (one word) or "message power up" (two).
+      for (const { key, words } of tables.messageValues) {
+        if (messageLead(key) !== lead) continue;
         if (next.value === words.join("-")) {
-          name = TRIGGER_OWN + key;
+          name = MESSAGE_OWN + key;
           break;
         }
         const said = words.every((word, index) => {
@@ -308,11 +372,12 @@ function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
           return token?.type === "word" && token.value === word;
         });
         if (!said) continue;
-        name = TRIGGER_OWN + key;
+        name = MESSAGE_OWN + key;
         last = at + words.length;
         break;
       }
     } else if (
+      lead === "message" &&
       next?.type === "number" &&
       Number.isInteger(next.value) &&
       next.value >= 1 &&
@@ -323,7 +388,7 @@ function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
       const valueAt =
         ending?.type === "word" &&
         ending.start === next.end &&
-        TRIGGER_ORDINALS.get(next.value) === ending.value
+        MESSAGE_ORDINALS.get(next.value) === ending.value
           ? at + 3
           : at + 2;
       const value = tokens[valueAt];
@@ -335,7 +400,7 @@ function joinTrigger(tokens: ScriptRawToken[], tables: LexerTables) {
     if (name === undefined) continue;
     tokens.splice(at, last - at + 1, {
       type: "variable",
-      value: prefixedVariable(TRIGGER_VARIABLE, name),
+      value: prefixedVariable(MESSAGE_VARIABLE, name),
       line: token.line,
       start: token.start,
       end: tokens[last]!.end,
@@ -480,8 +545,8 @@ export function scriptVariableShown(splat: SplatScript, name: string): string {
   if (property) return scriptPropertyShown(splat, property);
   const theirs = readTheirVariable(name);
   if (theirs) return `{${theirs.id}} @${theirs.name}`;
-  const fromTrigger = readTriggerVariable(name);
-  if (fromTrigger !== undefined) return triggerVariableShown(fromTrigger);
+  const fromMessage = readMessageVariable(name);
+  if (fromMessage !== undefined) return messageVariableShown(fromMessage);
   return name.startsWith(SHARED_VARIABLE)
     ? `shared @${name.slice(SHARED_VARIABLE.length)}`
     : `@${name}`;
@@ -561,7 +626,7 @@ type LexerTables = {
   properties: ReadonlyMap<string, PropertyDef>;
   /** Lines where a property's words are a step's. */
   steps: readonly PropertyStep[];
-  triggerValues: readonly TriggerValueDef[];
+  messageValues: readonly MessageValueDef[];
   parts: PartsDef | undefined;
 };
 
@@ -620,10 +685,7 @@ function tablesOf(splat: SplatScript): LexerTables {
         ),
         whole: step.line === "is",
       })),
-      triggerValues: [
-        ...TRIGGER_BUILT_INS,
-        ...(vocabulary.triggerValues ?? []),
-      ],
+      messageValues: [...SENDER_BUILT_INS, ...(vocabulary.messageValues ?? [])],
       parts: vocabulary.parts,
     };
   });
@@ -1247,14 +1309,16 @@ function longQuoteWords(written: readonly string[]): {
  * never starts code.
  */
 function unescapeWords(inside: string): string {
-  return inside.replace(/\\(["\\@(]|shared\b)/gi, (_, kept: string) =>
-    kept === "@"
-      ? SCRIPT_PLAIN_AT
-      : kept === "("
-        ? SCRIPT_PLAIN_BRACKET
-        : kept.length > 1
-          ? SCRIPT_PLAIN_WORD + kept
-          : kept,
+  return inside.replace(
+    /\\(["\\@(]|(?:shared|message|sender)\b)/gi,
+    (_, kept: string) =>
+      kept === "@"
+        ? SCRIPT_PLAIN_AT
+        : kept === "("
+          ? SCRIPT_PLAIN_BRACKET
+          : kept.length > 1
+            ? SCRIPT_PLAIN_WORD + kept
+            : kept,
   );
 }
 
@@ -1519,7 +1583,7 @@ function writtenToken(
   };
 }
 
-/** A line's words joined: a thing's parts, properties, and a trigger's values. */
+/** A line's words joined: a thing's parts, properties, and a message's values. */
 function joinTokens(
   splat: SplatScript,
   tokens: ScriptRawToken[],
@@ -1529,7 +1593,7 @@ function joinTokens(
   const tables = tablesOf(splat);
   joinParts(tokens, 0, tables.parts);
   joinLedProperties(tokens, tables);
-  joinTrigger(tokens, tables);
+  joinMessage(tokens, tables);
   joinOwnedProperties(splat, tokens, placeIds, carried);
 }
 

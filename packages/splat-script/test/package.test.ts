@@ -22,7 +22,10 @@ test("the package has source files to check", () => {
 });
 
 test("nothing in src imports from outside src", () => {
-  assertImportsStayInside(SRC, ["@splatlabsgames/splat-script-legacy"]);
+  assertImportsStayInside(SRC, [
+    "@splatlabsgames/splat-script-legacy",
+    "@splatlabsgames/splat-script-2",
+  ]);
 });
 
 test("no comment in src points at a plan that isn't published", () => {
@@ -44,7 +47,7 @@ test("normal language and player imports never reach the migration reader or CLI
     const source = fs.readFileSync(file, "utf8");
     assert.doesNotMatch(
       source,
-      /from\s+["'](?:node:|@splatlabsgames\/splat-script-legacy)/,
+      /from\s+["'](?:node:|@splatlabsgames\/splat-script-(?:legacy|2))/,
       file,
     );
     for (const [, imported] of source.matchAll(

@@ -8,7 +8,7 @@ import {
   SCRIPT_CORE_WORD_LIST,
   scriptOwnVariables,
   scriptRuleKey,
-  scriptTriggerIndex,
+  scriptMessageIndex,
   scriptVariableSets,
   type ScriptIdEntry,
   type ScriptOwner,
@@ -124,7 +124,7 @@ test("a script reads into its setup, rules and functions", () => {
       'when "go"',
       "  patrol with 2",
       "  @n = (patrol with 3) + 1",
-      '  trigger "done" with @count = @n',
+      '  broadcast "done" with @count = @n',
       "end",
     ].join("\n"),
     DEPOT_LIFTER,
@@ -163,7 +163,7 @@ test("a script reads into its setup, rules and functions", () => {
       line: 21,
     },
     {
-      type: "trigger",
+      type: "broadcast",
       name: "done",
       values: [{ variable: "n" }],
       names: ["count"],
@@ -309,7 +309,7 @@ test("a family lends its functions, its rules and its @variables", () => {
       'my @load = "full"',
       "when I power on",
       "  regroup",
-      "  trigger my family",
+      "  parent",
       "  @load = @load + 1",
       "end",
     ].join("\n"),
@@ -475,26 +475,26 @@ test("another script's @variables are checked against what it has", () => {
 });
 
 test("triggers get tips against the whole game's", () => {
-  const triggers = scriptTriggerIndex([
-    'when I power on\n  trigger "go" with @count = 2\nend',
+  const messages = scriptMessageIndex([
+    'when I power on\n  broadcast "go" with @count = 2\nend',
     undefined,
   ]);
-  assert.deepEqual([...triggers.sent.get("go")!], ["count"]);
+  assert.deepEqual([...messages.sent.get("go")!], ["count"]);
   assert.deepEqual(
     notes(
       [
         'when "go"',
-        "  log trigger @count",
-        "  log trigger @size",
+        "  log message @count",
+        "  log message @size",
         "end",
         "when I power on",
-        '  trigger "stop"',
+        '  broadcast "stop"',
         "end",
       ].join("\n"),
       DEPOT_ROLLER,
-      { triggers },
+      { messages },
     ),
-    ["3 tip trigger.value-not-sent", "6 tip trigger.no-when"],
+    ["3 tip message.not-sent", "6 tip broadcast.no-when"],
   );
 });
 

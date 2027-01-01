@@ -1,7 +1,7 @@
 /**
  * What a Splat Labs script can ask on an "if" line, beyond what every
  * Splat Script game can: how near things are, what the hero carries,
- * whether a door is locked or a switch on, who sent a trigger. Here are
+ * whether a door is locked or a switch on, who sent a message. Here are
  * what each check says once read (its atom), the list of checks for a
  * word list and help, and the words that shape an "if". The code that
  * reads them is in check-hooks.ts.
@@ -27,8 +27,8 @@ export type ScriptItemId = (typeof SCRIPT_ITEM_NAMES)[number]["id"];
 /** What "the {Hero} has …" counts. */
 export type ScriptHeroHas = "coins" | "shards" | "goal_keys" | "item" | "id";
 
-/** Who can send a trigger, as "trigger is from …" checks it. */
-export type ScriptTriggerFrom =
+/** Who can send a message, as "message is from …" checks it. */
+export type ScriptMessageFrom =
   | "me"
   | "hero"
   | "friend"
@@ -39,8 +39,8 @@ export type ScriptTriggerFrom =
   | "game"
   | "level";
 
-/** "trigger is from a boss": the words after "is", "a"/"an"/"the" left out. */
-export const SCRIPT_TRIGGER_FROM: ReadonlyMap<string, ScriptTriggerFrom> =
+/** "message is from a boss": the words after "is", "a"/"an"/"the" left out. */
+export const SCRIPT_MESSAGE_FROM: ReadonlyMap<string, ScriptMessageFrom> =
   new Map([
     ["from me", "me"],
     ["from hero", "hero"],
@@ -111,10 +111,10 @@ export type SplatLabsCheck =
   /** "the game is online": friends play together. */
   | { kind: "online" }
   /**
-   * In a `when "alarm"`: who sent the trigger, "trigger is from a boss",
-   * "trigger is making deals".
+   * In a `when "alarm"`: who sent the message, "message is from a boss",
+   * "sender is making deals".
    */
-  | { kind: "trigger_from"; from: ScriptTriggerFrom };
+  | { kind: "message_from"; from: ScriptMessageFrom };
 
 /** One of the things an `if` can ask, as the games list them. */
 export type ScriptCheckWord = {
@@ -339,9 +339,9 @@ export const SCRIPT_CONDITION_WORDS: readonly ScriptCheckWord[] = [
     characters: ["game", "level", "hero"],
   },
   {
-    id: "trigger_from",
-    example: "if trigger is from a boss",
-    help: "In a “when” with a name: who sent the trigger. From me, the hero, a friend, an enemy, a boss, a shop keeper, the game or a level; or “trigger is making deals” for a villager whose item is a deal.",
+    id: "message_from",
+    example: "if message is from a boss",
+    help: "In a “when” with a name: who sent the message. From me, the hero, a friend, an enemy, a boss, a shop keeper, the game or a level; or “sender is making deals” for a villager whose item is a deal.",
     characters: ["enemy", "villager", "game", "level", "hero"],
   },
   {

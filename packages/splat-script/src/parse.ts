@@ -33,7 +33,7 @@ import {
   idProblems,
   propertyProblems,
   theirVariableProblems,
-  triggerTips,
+  messageTips,
 } from "./check/names";
 import {
   callerProblems,
@@ -51,7 +51,7 @@ import { commentStart, scriptMaskedLines, scriptMaskedSource } from "./lexer";
 import { isLearnLine } from "./lines";
 import { type ScriptProblem, scriptSaid } from "./problems";
 import { readLearnHeader } from "./read/names";
-import { scriptTriggerKey } from "./read/statement-helpers";
+import { scriptMessageKey } from "./read/statement-helpers";
 import { Parser } from "./read/statements";
 import type {
   ReviewHook,
@@ -59,7 +59,7 @@ import type {
   ScriptOwnVariable,
   ScriptReadContext,
   ScriptReview,
-  ScriptTriggerIndex,
+  ScriptMessageIndex,
 } from "./reading";
 import { pathProblems } from "./check/paths";
 import { windowReview } from "./check/window";
@@ -105,7 +105,7 @@ export function scriptOwnVariables(
 /**
  * A script's lines as written, with each one that ends in a comma joined
  * to the deeper lines under it that carry it on (see groupLines): a long
- * trigger's values, one to a line, read as one line.
+ * message's values, one to a line, read as one line.
  */
 function carriedOnLines(source: string): string[] {
   const joined: { text: string; indent: number }[] = [];
@@ -130,22 +130,22 @@ function carriedOnLines(source: string): string[] {
 }
 
 /**
- * The triggers in some scripts, read quickly from their lines (no full
- * reading), for the tips in each script (ScriptReadContext.triggers).
+ * The messages in some scripts, read quickly from their lines (no full
+ * reading), for the tips in each script (ScriptReadContext.messages).
  */
-export function scriptTriggerIndex(
+export function scriptMessageIndex(
   sources: readonly (string | undefined)[],
-): ScriptTriggerIndex {
+): ScriptMessageIndex {
   const heard = new Set<string>();
   const sent = new Map<string, Set<string> | null>();
   for (const source of sources)
     for (const raw of carriedOnLines(source ?? "")) {
       const line = raw.replace(/^\s*(?:log|debug)\s+/i, "").trim();
       const when = /^when\s+"([^"]+)"\s*(?:#.*)?$/i.exec(line);
-      if (when) heard.add(scriptTriggerKey(when[1]!));
-      const send = /^trigger\s+"([^"]+)"(.*)$/i.exec(line);
+      if (when) heard.add(scriptMessageKey(when[1]!));
+      const send = /^broadcast\s+"([^"]+)"(.*)$/i.exec(line);
       if (!send) continue;
-      const key = scriptTriggerKey(send[1]!);
+      const key = scriptMessageKey(send[1]!);
       const rest = send[2]!.replace(/#.*$/, "");
       const names = [...rest.matchAll(/@([a-z0-9_]+)\s*=(?!=)/gi)].map(
         (match) => match[1]!.toLowerCase(),
@@ -352,7 +352,7 @@ const CHECK_ORDER: readonly ScriptCheckName[] = [
   "ids",
   "properties",
   "their-variables",
-  "triggers",
+  "messages",
   "lists",
   "types",
 ];
@@ -454,6 +454,7 @@ function readScript(
           family: {
             rules: scopes.family.rules,
             ...(scopes.family.name ? { name: scopes.family.name } : {}),
+            words: familyWords.filter((word) => !word.secret),
           },
         }
       : {}),
@@ -564,8 +565,8 @@ function readScript(
       context.ids
         ? theirVariableProblems(splat, masked, context.ids, context.self)
         : [],
-    triggers: () =>
-      context.triggers ? triggerTips(splat, parser, context.triggers) : [],
+    messages: () =>
+      context.messages ? messageTips(splat, parser, context.messages) : [],
     // Without the game's @variable types, the types below aren't checked;
     // a list written out mixing words and numbers needs none of them.
     lists: () =>

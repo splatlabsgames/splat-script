@@ -18,6 +18,7 @@ import {
   type ScriptLine,
 } from "../lines";
 import { readPathVariable } from "../paths";
+import { EVENT_STARTS } from "../phrases";
 import { type ScriptSaid, scriptSaid } from "../problems";
 import {
   scriptListedWords,
@@ -182,6 +183,8 @@ const SHAPE_WORDS = new Set([
   "not",
   "and",
   "or",
+  "broadcast",
+  "parent",
 ]);
 
 /**
@@ -195,7 +198,12 @@ export function builtinClash(
   owner?: ScriptOwner,
 ): ScriptSaid | undefined {
   const parts = name.split(" ");
-  if (SHAPE_WORDS.has(parts[0]))
+  // "do" and then a rule's first line starts that rule: a function can be
+  // called "do a flip", but not "do", nor "do when ready".
+  if (
+    SHAPE_WORDS.has(parts[0]) ||
+    (parts[0] === "do" && (parts.length === 1 || EVENT_STARTS.has(parts[1]!)))
+  )
     return scriptSaid(splat, "learn.name-shape-word", { word: parts[0] });
   const scoped = scriptOwnerTraits(splat).filter((trait) => trait.scoped);
   /** Whether a word is no word at all to this owner. */

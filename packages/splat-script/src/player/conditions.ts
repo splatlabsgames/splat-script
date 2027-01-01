@@ -11,8 +11,13 @@ import {
   type ScriptConditionAtom,
   type ScriptCoreCheck,
 } from "../conditions";
-import { scriptIdKey } from "../ids";
-import { readPropertyVariable, scriptVariableShown } from "../lexer";
+import { SCRIPT_ME_ID, scriptIdKey } from "../ids";
+import {
+  FAMILY_ID_KEY,
+  readPropertyVariable,
+  scriptVariableShown,
+  SIBLINGS_ID_KEY,
+} from "../lexer";
 import { isScriptMath, scriptMathShown } from "../math";
 import { isScriptValueAsIs, type ScriptValueArg } from "../phrases";
 import { scriptKeyOf } from "../records";
@@ -79,10 +84,19 @@ function coreHolds(
   run: ScriptRun,
 ): boolean {
   switch (atom.kind) {
-    case "in_family":
-      return (
-        scriptIdKey(turn.familyOf(atom.id) ?? "") === scriptIdKey(atom.family)
-      );
+    case "in_family": {
+      const theirs = scriptIdKey(turn.familyOf(atom.id) ?? "");
+      const family = scriptIdKey(atom.family);
+      // "is in {Family}", "is in {Siblings}": the family of the script
+      // whose turn it is. Its siblings are the others in it.
+      if (family === FAMILY_ID_KEY || family === SIBLINGS_ID_KEY)
+        return (
+          theirs !== "" &&
+          theirs === scriptIdKey(turn.familyOf(SCRIPT_ME_ID) ?? "") &&
+          (family === FAMILY_ID_KEY || !turn.isMe(atom.id))
+        );
+      return theirs === family;
+    }
     case "in_list":
       // "{Baker} is in @found", "@month is in @months": a thing, or what a
       // @variable holds.

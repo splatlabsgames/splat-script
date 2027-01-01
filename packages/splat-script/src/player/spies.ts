@@ -1,6 +1,6 @@
 /**
  * Spies: `@spy = spy on when I start` makes a record of one of the script's
- * rules, or `@spy = spy on bake` of one of its functions, and `trigger @spy`,
+ * rules, or `@spy = spy on bake` of one of its functions, and `do @spy`,
  * in a rule for testing, starts that rule or function and waits for it. When
  * it is over, the record says how it went. Meanwhile the questions it asks
  * take the spy's `answers` (the specification's "Spies").
@@ -140,12 +140,12 @@ function filled(
   ]);
 }
 
-/** What `trigger @spy with …` gives: its values, read, and how they'd come. */
+/** What `do @spy with …` gives: its values, read, and how they'd come. */
 export type ScriptSpyGiven = {
   values: ScriptValue[];
   /** The values' names, when given by name, in the order of `values`. */
   names?: readonly string[];
-  /** What a trigger with this name brings, with the values. */
+  /** What a message with this name brings, with the values. */
   brought(key: string, token: string, values: ScriptValue[]): ScriptEvent;
 };
 
@@ -192,10 +192,10 @@ function begun(
     (each) => each.written === written && !SCRIPT_TEST_RULES.has(each.event),
   );
   if (rule < 0) return SCRIPT_SPY_ERRORS.missing;
-  if (given.values.length === 0) return { run: { rule, step: 0, counts: [] } };
-  // Only a `when "alarm"` has anything brought to it.
-  const key = [...program.heard].find(([, rules]) => rules.includes(rule))?.[0];
-  if (key === undefined) return SCRIPT_SPY_ERRORS.values;
+  // Every rule has a message: this one is from the script itself, with
+  // what the line gave it.
+  const key =
+    [...program.heard].find(([, rules]) => rules.includes(rule))?.[0] ?? "";
   return {
     run: {
       rule,
@@ -207,7 +207,7 @@ function begun(
 }
 
 /**
- * `trigger @spy`: the rule or the function that the spy in @spy is on starts,
+ * `do @spy`: the rule or the function that the spy in @spy is on starts,
  * and the rule that said so waits until it is over. Where rules run side by
  * side it goes on a track of its own; otherwise the waiting rule is put by,
  * as it is for a `when "alarm"`.
@@ -223,7 +223,7 @@ export function startSpy(
   const spy = turn.variable(variable);
   if (!isScriptRecord(spy)) {
     turn.report(
-      `${log ?? `trigger ${turn.shown(variable)}`}: skipped, ${turn.shown(variable)} holds no spy`,
+      `${log ?? `do ${turn.shown(variable)}`}: skipped, ${turn.shown(variable)} holds no spy`,
     );
     return;
   }
@@ -257,7 +257,7 @@ export function startSpy(
     const same = (other: ScriptRun) =>
       rule !== SCRIPT_SPIED_RULE &&
       other.rule === rule &&
-      other.event?.ref === undefined &&
+      other.at?.ref === undefined &&
       turn.parts.marks.every(
         (mark) => (other as Record<string, unknown>)[mark] === undefined,
       );
@@ -294,7 +294,7 @@ function changeSpying(
 
 /**
  * The spy whose run the running rule is part of: the run a spy started, or,
- * one rule at a time, a rule that run set off with a trigger and waits for.
+ * one rule at a time, a rule that run set off with a message and waits for.
  */
 function spyInCharge({ state, program }: Turn): ScriptSpying | undefined {
   const token =

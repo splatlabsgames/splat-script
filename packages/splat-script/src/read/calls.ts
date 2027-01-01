@@ -4,7 +4,7 @@
  * kept as values.
  */
 import { SCRIPT_RECORD_DEPTH } from "../records";
-import type { ScriptFamilyRule, ScriptLearned, ScriptOwnCall } from "../ast";
+import type { ScriptLearned, ScriptOwnCall } from "../ast";
 import {
   readScriptBuiltin,
   scriptBuiltinFile,
@@ -42,7 +42,7 @@ import { readPathVariable } from "../paths";
 import type { ScriptProblem, ScriptSaid } from "../problems";
 import { scriptTestText } from "../test-text";
 import type { ScriptOwner } from "../words";
-import { ownerIsAny, StatementReader } from "./statement-base";
+import { StatementReader } from "./statement-base";
 import {
   callValue,
   callValues,
@@ -1060,51 +1060,5 @@ export abstract class CallReader extends StatementReader {
       return { name: word.name, values };
     }
     return undefined;
-  }
-
-  /**
-   * `trigger my family`: only in a character's rule (not a function), and
-   * never "and go", as a character does one thing at a time. Tips when it
-   * would do nothing: no family, or no family rule for this event.
-   */
-  protected readFamilyRule(line: ScriptLine): ScriptFamilyRule | null {
-    if (line.tokens.length > 3) {
-      this.error(
-        line,
-        isWordToken(line.tokens[3], "and") && isWordToken(line.tokens[4], "go")
-          ? this.say("family.and-go")
-          : this.say("family.whole-line"),
-      );
-      return null;
-    }
-    const familyRules = this.splat.vocabulary.familyRules;
-    if (ownerIsAny(this.owner, familyRules?.notFor)) {
-      this.error(line, this.say("family.not-for-owner"));
-      return null;
-    }
-    if (this.context.isFamily) {
-      this.error(line, this.say("family.is-family"));
-      return null;
-    }
-    if (this.inLearn || !this.rule) {
-      this.error(line, this.say("family.only-in-when"));
-      return null;
-    }
-    const family = this.context.family;
-    if (!family) {
-      // Some owners get no tip: theirs come in a family or not one by one.
-      if (!ownerIsAny(this.owner, familyRules?.noTip))
-        this.tip(line, this.say("family.none-yet"));
-    } else if (!family.rules.has(this.rule.key))
-      this.tip(
-        line,
-        family.name
-          ? this.say("family.no-rule-named", {
-              family: family.name,
-              rule: this.rule.written,
-            })
-          : this.say("family.no-rule", { rule: this.rule.written }),
-      );
-    return { type: "familyRule", line: line.number };
   }
 }

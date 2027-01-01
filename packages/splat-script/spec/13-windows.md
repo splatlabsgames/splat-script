@@ -171,7 +171,7 @@ end
 when I start
   log {Window}'s title
   {Window} title = "Bakery"
-  trigger "look"
+  broadcast "look"
 end
 ```
 

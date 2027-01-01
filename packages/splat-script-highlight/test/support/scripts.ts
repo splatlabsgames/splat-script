@@ -45,6 +45,18 @@ when I see the {Hero} within 5 blocks
     stop repeating
   end
   add 3 to @list
+  broadcast "alarm" with @loud = yes and go
+end
+
+when "alarm"
+  parent
+  if message @loud and sender name != "Bell"
+    say message 1st value
+    stop the message
+  end
+  do when I start
+  parent when I am hurt with @by = 2
+  parent cheer loudly
 end
 
 learn to dance with @n
@@ -118,11 +130,11 @@ end
 
 when testing "the alarm counts"
   local @rung = spy on when "alarm"
-  trigger @rung
+  do @rung
   test if @rung.happy
   local @sum = spy on sum up
   @sum.answers = ["yes"]
-  trigger @sum with 1, 2
+  do @sum with 1, 2
   test if @sum.gave == 3
 end
 

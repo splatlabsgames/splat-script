@@ -70,23 +70,24 @@ export const RESERVED_SCRIPT_IDS: readonly string[] = [
   FIRST_BLOCK_SCRIPT_ID,
   MIDDLE_BLOCK_SCRIPT_ID,
   LAST_BLOCK_SCRIPT_ID,
+  // The language's own: the same in every script.
+  "Sender",
+  "Message target",
+  "Family",
+  "Siblings",
 ];
 
 const RESERVED_KEYS = new Set(RESERVED_SCRIPT_IDS.map(scriptIdKey));
 
 /** Whether `id` (as written, or as scriptIdKey gives it) is a reserved name. */
 export function isReservedScriptId(id: string): boolean {
-  const key = scriptIdKey(id);
-  // "trigger…": `{trigger id}` and anything like it are the scripts' own.
-  return RESERVED_KEYS.has(key) || key.startsWith("trigger");
+  return RESERVED_KEYS.has(scriptIdKey(id));
 }
 
 /** The red note for a reserved name typed as an ID, or a family's name. */
 export function reservedScriptIdProblem(id: string): string | null {
   if (!isReservedScriptId(id)) return null;
-  return scriptIdKey(id).startsWith("trigger")
-    ? `An ID can't start with "trigger": scripts use that word. Try another.`
-    : `{${id.trim()}} is a name scripts already use. Try another.`;
+  return `{${id.trim()}} is a name scripts already use. Try another.`;
 }
 
 /** `{Heroes}`, or the `{Heros}` slip. */

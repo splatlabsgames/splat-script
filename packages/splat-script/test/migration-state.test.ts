@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createScriptPlayer as previousPlayer } from "@splatlabsgames/splat-script-2/player";
 import { createScriptPlayer as legacyPlayer } from "@splatlabsgames/splat-script-legacy/player";
 import {
   createScriptPlayer,
@@ -7,7 +8,10 @@ import {
 } from "../src/player/index";
 import { createSplatScript } from "../src/index";
 import { SPEC_GAME, SPEC_OWNERS } from "./fixtures/spec-game";
-import { legacyMigrationLanguage } from "../src/migration/structure";
+import {
+  legacyMigrationLanguage,
+  previousMigrationLanguage,
+} from "../src/migration/structure";
 import { convertScript, migrateScriptState } from "../src/migration/index";
 
 const owner = SPEC_OWNERS.person;
@@ -18,6 +22,7 @@ const source =
 const converted = convertScript(source, {
   vocabulary: SPEC_GAME,
   reading: { owner },
+  from: 1,
 });
 const before = archived.program(source, owner),
   after = current.program(converted.converted, owner);
@@ -48,7 +53,7 @@ test("save migration preserves a waiting frame and earned values without replayi
     ticksPerSecond: 20,
     variables: { coins: 8 },
   }).state;
-  assert.ok(saved.run, "the trigger is still running");
+  assert.ok(saved.run, "the rule is still running");
   assert.equal(saved.waitUntilTick, 41);
   const input = structuredClone(saved);
   const upgraded = migrateScriptState(saved, before, after);
@@ -107,18 +112,32 @@ test("an unmigrated saved state is reported and preserved rather than reinitiali
     ...archived.step(before, undefined, { tick: 0, ticksPerSecond: 20 }).state,
     mine: { visits: 7 },
   };
-  const result = guarded.step(after, saved, { tick: 10, ticksPerSecond: 20 });
+  // (A state of the old player's, handed over as it is.)
+  const result = guarded.step(
+    after,
+    saved as unknown as Parameters<typeof guarded.step>[1],
+    { tick: 10, ticksPerSecond: 20 },
+  );
   assert.strictEqual(result.state, saved);
   assert.equal(result.state.mine?.visits, 7);
   assert.equal(errors.length, 1);
 });
 
-test("a migrated save retains future random choices, trigger tokens and sender identity", () => {
+/** A state as words, with the one name the old player had for a broadcast. */
+const named = (state: object): unknown =>
+  JSON.parse(
+    JSON.stringify(state)
+      .replaceAll('"kind":"trigger"', '"kind":"broadcast"')
+      .replaceAll('|trigger"', '|broadcast"'),
+  );
+
+test("a migrated save retains future random choices, message tokens and sender identity", () => {
   const oldSource =
     'every 0.1 to 0.3 seconds\n  @roll is a random number from 1 to 99\n  trigger "echo" and go';
   const result = convertScript(oldSource, {
     vocabulary: SPEC_GAME,
     reading: { owner },
+    from: 1,
   });
   assert.equal(result.verified, true, JSON.stringify(result.notes));
   const oldProgram = archived.program(oldSource, owner);
@@ -134,7 +153,7 @@ test("a migrated save retains future random choices, trigger tokens and sender i
   for (let tick = 1; tick < 8; tick++)
     oldState = archived.step(oldProgram, oldState, { ...world, tick }).state;
   let newState = migrateScriptState(oldState, oldProgram, newProgram);
-  let triggers = 0;
+  let broadcasts = 0;
   for (let tick = 8; tick < 80; tick++) {
     oldState = archived.step(oldProgram, oldState, { ...world, tick }).state;
     newState = current.step(newProgram, newState, { ...world, tick }).state;
@@ -142,15 +161,15 @@ test("a migrated save retains future random choices, trigger tokens and sender i
     assert.equal(compilerVersion, SCRIPT_COMPILER_VERSION);
     assert.equal(programIdentity, oldProgram.key);
     assert.deepEqual(
-      { ...rest, program: oldProgram.key },
-      oldState,
+      named({ ...rest, program: oldProgram.key }),
+      named(oldState),
       `tick ${tick}`,
     );
-    triggers +=
-      newState.effects?.filter((effect) => effect.kind === "trigger").length ??
-      0;
+    broadcasts +=
+      newState.effects?.filter((effect) => effect.kind === "broadcast")
+        .length ?? 0;
   }
-  assert.ok(triggers > 0);
+  assert.ok(broadcasts > 0);
   const changed = current.program("when I start\n  @roll = 42\nend", owner);
   assert.equal(
     current.step(changed, newState, { ...world, tick: 80 }).state
@@ -165,6 +184,7 @@ test("an active told function resumes without repeating its completed work", () 
   const result = convertScript(oldSource, {
     vocabulary: SPEC_GAME,
     reading: { owner },
+    from: 1,
   });
   assert.equal(result.verified, true, JSON.stringify(result.notes));
   const oldProgram = archived.program(oldSource, owner);
@@ -210,4 +230,108 @@ test("an active told function resumes without repeating its completed work", () 
       ),
     /unverified embedded/,
   );
+});
+
+test("a save of generation 2 is carried over with a message waiting and a thing a rule happened at", () => {
+  const archived2 = previousPlayer(previousMigrationLanguage(SPEC_GAME));
+  const oldSource =
+    'when "reward"\n  trigger "paid" with trigger @coins\n  wait 2 seconds\n  say "trigger name"\nend';
+  const result = convertScript(oldSource, {
+    vocabulary: SPEC_GAME,
+    reading: { owner },
+  });
+  assert.deepEqual([result.status, result.verified], ["converted", true]);
+  const oldProgram = archived2.program(oldSource, owner);
+  const newProgram = current.program(result.converted, owner);
+  const world = { tick: 0, ticksPerSecond: 20, who: "Baker", id: "baker" };
+  let saved = archived2.step(oldProgram, undefined, world).state;
+  const heard = {
+    key: "reward",
+    name: "Hero",
+    id: "hero",
+    token: "earned",
+    values: [3],
+    names: ["coins"],
+    sentBy: "hero",
+    depth: 1,
+  };
+  saved = archived2.step(
+    oldProgram,
+    { ...saved, heard: [heard] },
+    {
+      ...world,
+      tick: 1,
+    },
+  ).state;
+  // It broadcast, and waits for whoever hears it.
+  assert.ok(saved.triggering);
+  assert.equal(saved.compilerVersion, 2);
+  const upgraded = migrateScriptState(
+    saved as unknown as Parameters<typeof migrateScriptState>[0],
+    oldProgram as unknown as Parameters<typeof migrateScriptState>[1],
+    newProgram,
+  );
+  assert.equal(upgraded.compilerVersion, SCRIPT_COMPILER_VERSION);
+  assert.deepEqual(upgraded.broadcasting, saved.triggering);
+  assert.equal("triggering" in upgraded, false);
+  // The rule heard a message: who sent it is kept as it was.
+  assert.deepEqual(upgraded.run?.event, heard);
+  assert.deepEqual(
+    upgraded.effects?.map((effect) => effect.kind),
+    ["broadcast"],
+  );
+  // A rule the game started at one thing: the thing was its sender, and
+  // is now what the rule happened at.
+  const at = { name: "Mill door", id: "Mill door", ref: "door-1" };
+  const moved = migrateScriptState(
+    {
+      ...saved,
+      run: {
+        ...saved.run!,
+        rule: 7,
+        event: { ...heard, ...at },
+      },
+    } as unknown as Parameters<typeof migrateScriptState>[0],
+    oldProgram as unknown as Parameters<typeof migrateScriptState>[1],
+    newProgram,
+  );
+  assert.equal(moved.run?.event, undefined);
+  assert.deepEqual(moved.run?.at, at);
+});
+
+test("a save moves over a word the game renamed, and words that say the sender's ID", () => {
+  // The game called its "wave" step "greet" in generation 2.
+  const was = {
+    ...SPEC_GAME,
+    words: SPEC_GAME.words?.map((word) =>
+      word.id === "wave" ? { ...word, id: "greet" } : word,
+    ),
+  };
+  const archived2 = previousPlayer(previousMigrationLanguage(SPEC_GAME, was));
+  const oldSource =
+    'when "reward"\n  wait 2 seconds\n  say "trigger name, trigger id"\n  wave\nend';
+  const newSource = oldSource.replace(
+    "trigger name, trigger id",
+    "sender name, sender id",
+  );
+  const oldProgram = archived2.program(
+    oldSource,
+    owner,
+  ) as unknown as Parameters<typeof migrateScriptState>[1];
+  const newProgram = current.program(newSource, owner);
+  assert.ok(oldProgram.allowed.has("greet"));
+  const saved = archived2.step(
+    oldProgram as unknown as Parameters<typeof archived2.step>[0],
+    undefined,
+    { tick: 0, ticksPerSecond: 20 },
+  ).state as unknown as Parameters<typeof migrateScriptState>[0];
+  assert.throws(
+    () => migrateScriptState(saved, oldProgram, newProgram),
+    /instruction positions changed/,
+  );
+  const moved = migrateScriptState(saved, oldProgram, newProgram, {
+    ids: { greet: "wave" },
+  });
+  assert.equal(moved.compilerVersion, SCRIPT_COMPILER_VERSION);
+  assert.equal(moved.program, newProgram.key);
 });

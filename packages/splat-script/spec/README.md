@@ -22,7 +22,8 @@ still change, and this changes with it.
    filters, functions of your own, libraries
 5. [Checks](05-checks.md): what an `if` can ask
 6. [Steps](06-steps.md): every step the language has itself
-7. [Triggers](07-triggers.md): how scripts talk to each other
+7. [Messages](07-messages.md): what starts a rule, and how scripts talk to each
+   other
 8. [Timing](08-timing.md): how a move speeds up and slows down
 9. [Running](09-running.md): when rules start, what waits, limits, features
 10. [Vocabulary](10-vocabulary.md): the words a game adds
@@ -36,7 +37,7 @@ still change, and this changes with it.
 Three things share the work, and each has its own duties here.
 
 - **The language** is the same in every game: the shape of a script, values,
-  math, checks, triggers and the steps in [chapter 6](06-steps.md).
+  math, checks, messages and the steps in [chapter 6](06-steps.md).
 - **The game** adds the words that do things in its world, like `say "Hello"`.
   The list of them is its **vocabulary**. The language on its own can't move or
   show anything.
@@ -58,14 +59,17 @@ unless it says otherwise. A game may allow more.
 
 The examples are written for a tiny made-up game, a village, so that none of
 them depends on a real one. A person in the village can `say "Hello"`,
-`walk 3 steps`, `wave`, `follow the {Hero}`, `open the {Mill door}` and
-`ask "Ready?" with yes or no`. People have a `color`, an `opacity` and a
+`walk 3 steps`, `wave`, `follow the {Hero}`, `open the {Mill door}`,
+`visit the {Baker}` and `ask "Ready?" with yes or no`. People have a `color`, an `opacity` and a
 `health`. The village also has a script of its own, which belongs to no person and hears
 `when the game starts`. Only the village can have a rule that waits for a check,
 `when @coins >= 3`. The most steps of one `walk` is 50.
 
 Its people are the `{Baker}` and the `{Miller}`, and the `{Guards}` are a
-family. The player's own character is the `{Hero}`. In
+family. The `{Twins}` are two people with one ID and one script, one at the
+bakery and one at the mill: a visit goes to the nearer one, who hears
+`when someone visits me`. The player's own character is the `{Hero}`. A rule
+the village starts by itself is sent by "The village". In
 [chapter 13](13-windows.md) the village has a window, whose script is the
 `{Window}`'s.
 

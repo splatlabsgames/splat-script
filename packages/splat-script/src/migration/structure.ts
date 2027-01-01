@@ -10,6 +10,12 @@ import {
   type ScriptTree,
 } from "@splatlabsgames/splat-script-legacy";
 
+import {
+  createSplatScript as createPrevious,
+  isScriptCoreWord as isPreviousCoreWord,
+  SCRIPT_CORE_WORDS as PREVIOUS_CORE_WORDS,
+} from "@splatlabsgames/splat-script-2";
+
 import type { MigrationEdit, MigrationNote } from "./convert";
 
 import type { Vocabulary } from "../vocabulary";
@@ -26,31 +32,57 @@ export function asLegacyReading(reading: object): LegacyReading {
   return reading as LegacyReading;
 }
 
-/** Adapt declarative current patterns to the pinned migration-only reader. */
-export function legacyMigrationLanguage(vocabulary?: Vocabulary) {
-  if (!vocabulary) return legacy;
+/** The v1 readers made so far, by the vocabulary they are for. */
+const legacyLanguages = new WeakMap<
+  object,
+  ReturnType<typeof createSplatScript>
+>();
+
+/**
+ * Adapt declarative patterns to the pinned migration-only reader. `was` is
+ * the game's vocabulary as generation 2 had it, which is nearer to v1's
+ * than today's is.
+ */
+export function legacyMigrationLanguage(vocabulary?: Vocabulary, was?: object) {
+  const given = was ?? vocabulary;
+  if (!given) return legacy;
+  const kept = legacyLanguages.get(given);
+  if (kept) return kept;
   type LegacyVocabulary = Parameters<typeof createSplatScript>[0];
-  const { words, ...rest } = vocabulary;
-  return createSplatScript({
+  const {
+    words,
+    messageValues,
+    was: _was,
+    ...rest
+  } = given as Vocabulary & { triggerValues?: unknown };
+  const made = createSplatScript({
     ...(rest as LegacyVocabulary),
-    words: words?.map((word) => ({
-      ...(word as NonNullable<LegacyVocabulary["words"]>[number]),
-      patterns: isScriptCoreWord(word.id)
-        ? SCRIPT_CORE_WORDS[word.id].patterns
-        : ["variable_starts_at", "starting_variable"].includes(word.id)
-          ? ["{variable} starts at {value}"]
-          : word.patterns.map((pattern) =>
-              pattern.replace(/ = /g, " is ").replaceAll(",", ""),
-            ),
-    })),
-  });
+    ...(messageValues ? { triggerValues: messageValues } : {}),
+    words: words?.map((word) => {
+      const id = PREVIOUS_CORE_IDS[word.id] ?? word.id;
+      return {
+        ...(word as NonNullable<LegacyVocabulary["words"]>[number]),
+        id,
+        patterns: isScriptCoreWord(id)
+          ? SCRIPT_CORE_WORDS[id].patterns
+          : ["variable_starts_at", "starting_variable"].includes(id)
+            ? ["{variable} starts at {value}"]
+            : word.patterns.map((pattern) =>
+                pattern.replace(/ = /g, " is ").replaceAll(",", ""),
+              ),
+      };
+    }),
+  } as LegacyVocabulary);
+  legacyLanguages.set(given, made);
+  return made;
 }
 
 export function legacyMigrationTree(
   source: string,
   vocabulary?: Vocabulary,
+  was?: object,
 ): ScriptTree {
-  return readScriptTree(legacyMigrationLanguage(vocabulary), source);
+  return readScriptTree(legacyMigrationLanguage(vocabulary, was), source);
 }
 
 /** Close only blocks v1 deliberately allowed to end implicitly. */
@@ -103,4 +135,69 @@ export function explicitBlockEndings(
   return converted
     .flatMap((line, index) => [line, ...(after.get(index + 1) ?? [])])
     .join("\n");
+}
+
+type PreviousVocabulary = Parameters<typeof createPrevious>[0];
+/** The reader of generation 2, for any game. */
+export type PreviousSplat = ReturnType<typeof createPrevious>;
+type PreviousReading = Parameters<PreviousSplat["parseStrict"]>[1];
+
+const previous: PreviousSplat = createPrevious({ name: "migration-v2" });
+
+/** What the language itself called its words in generation 2, by today's id. */
+const PREVIOUS_CORE_IDS: Readonly<Record<string, string>> = {
+  broadcast: "trigger",
+  stop_message: "stop_triggering",
+};
+
+/** The readers of generation 2 made so far, by the vocabulary they are for. */
+const previousLanguages = new WeakMap<object, PreviousSplat>();
+
+/**
+ * The reader of generation 2 for a game, kept only for the converter.
+ * `was` is the game's vocabulary as that generation had it. Without it,
+ * today's is used with what the language itself renamed put back, which
+ * does for a game whose own words didn't change.
+ */
+export function previousMigrationLanguage(
+  vocabulary?: Vocabulary,
+  was?: object,
+): PreviousSplat {
+  const given = was ?? vocabulary;
+  if (!given) return previous;
+  const kept = previousLanguages.get(given);
+  if (kept) return kept;
+  let made: PreviousSplat;
+  if (was) made = createPrevious(was as PreviousVocabulary);
+  else {
+    const { words, messageValues, was: _was, ...rest } = vocabulary!;
+    made = createPrevious({
+      ...(rest as PreviousVocabulary),
+      triggerValues: messageValues,
+      words: words?.map((word) => {
+        const id = PREVIOUS_CORE_IDS[word.id] ?? word.id;
+        return {
+          ...(word as NonNullable<PreviousVocabulary["words"]>[number]),
+          id,
+          ...(isPreviousCoreWord(id)
+            ? { patterns: PREVIOUS_CORE_WORDS[id].patterns }
+            : {}),
+        };
+      }),
+    } as PreviousVocabulary);
+  }
+  previousLanguages.set(given, made);
+  return made;
+}
+
+/**
+ * What is known of a script's game, for the reader of generation 2: the
+ * same, but the game's messages were its triggers.
+ */
+export function asPreviousReading(reading: object): PreviousReading {
+  const { messages, ...rest } = reading as { messages?: unknown };
+  return {
+    ...rest,
+    ...(messages ? { triggers: messages } : {}),
+  } as PreviousReading;
 }

@@ -13,7 +13,10 @@ export default defineConfig({
     "migration/cli": "cli/migrate.ts",
   },
   deps: {
-    alwaysBundle: ["@splatlabsgames/splat-script-legacy"],
+    alwaysBundle: [
+      "@splatlabsgames/splat-script-legacy",
+      "@splatlabsgames/splat-script-2",
+    ],
     onlyBundle: ["@splatlabsgames/splat-script"],
   },
   format: "esm",

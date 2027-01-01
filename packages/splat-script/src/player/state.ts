@@ -65,7 +65,7 @@ export function tellScript<State extends object>(
   };
 }
 
-/** Whether a script still has this trigger to start or is running its "when". */
+/** Whether a script still has this message to start or is running its "when". */
 export function scriptHearing(
   state: Pick<ScriptState, "heard" | "run" | "paused" | "tracks"> | undefined,
   token: string,

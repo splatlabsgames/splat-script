@@ -531,7 +531,7 @@ test("symbolic operators keep their full role, including named argument bindings
       Array(operator.length).fill("comparison"),
     );
   }
-  const source = 'trigger "alarm" with @count = 3, @name = "is under 5"';
+  const source = 'broadcast "alarm" with @count = 3, @name = "is under 5"';
   const roles = robots.roles(source)[0]!;
   for (const match of source.matchAll(/=/g))
     assert.equal(roles[match.index], "set");

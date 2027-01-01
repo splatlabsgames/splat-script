@@ -94,7 +94,7 @@ export {
   SCRIPT_CONDITION_WORDS,
   SCRIPT_HERO_NEAR_BLOCKS,
   SCRIPT_IF_WORDS,
-  SCRIPT_TRIGGER_FROM,
+  SCRIPT_MESSAGE_FROM,
   SPLAT_LABS_CHECK_THING_WORDS,
   SPLAT_LABS_CHECK_UNITS,
   SPLAT_LABS_CHECKS,
@@ -104,7 +104,7 @@ export type {
   ScriptCheckWord,
   ScriptHeroHas,
   ScriptItemId,
-  ScriptTriggerFrom,
+  ScriptMessageFrom,
   SplatLabsCheck,
 } from "./checks";
 export { SPLAT_LABS_CHECK_HOOKS } from "./check-hooks";
@@ -163,7 +163,7 @@ export type {
   SplatLabsWho,
 } from "./place-values";
 
-export { SPLAT_LABS_TRIGGER_VALUES, TRIGGER_BROUGHT } from "./trigger-values";
+export { SPLAT_LABS_MESSAGE_VALUES, MESSAGE_BROUGHT } from "./message-values";
 
 export { splatLabsPropertyProblem } from "./property-rules";
 export { SPLAT_LABS_RETIRED } from "./retired";

@@ -10,13 +10,32 @@ const cli = fileURLToPath(new URL("../cli/migrate.ts", import.meta.url));
 const legacy = 'when "go"\n  @n is 1\n  log "@n"';
 
 test("the CLI converts stdin with the shared converter", () => {
-  const result = spawnSync(process.execPath, ["--import", "tsx", cli], {
-    input: legacy,
-    encoding: "utf8",
-    timeout: 10_000,
-  });
+  const result = spawnSync(
+    process.execPath,
+    ["--import", "tsx", cli, "--from", "1"],
+    { input: legacy, encoding: "utf8", timeout: 10_000 },
+  );
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, 'when "go"\n  @n = 1\n  log "@n"\nend\n');
+});
+
+test("the CLI takes a script of generation 2 unless it is told otherwise", () => {
+  const run = (...flags: string[]) =>
+    spawnSync(process.execPath, ["--import", "tsx", cli, ...flags], {
+      input: 'when "go"\n  trigger "gone" with trigger @n\nend',
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(
+    result.stdout,
+    'when "go"\n  broadcast "gone" with message @n\nend\n',
+  );
+  assert.equal(run("--from", "2").stdout, result.stdout);
+  const wrong = run("--from", "3");
+  assert.equal(wrong.status, 1);
+  assert.equal(wrong.stderr, "--from is 1 or 2.\n");
 });
 
 test("the CLI preserves existing files and refuses unvalidated output", () => {
@@ -26,7 +45,7 @@ test("the CLI preserves existing files and refuses unvalidated output", () => {
     writeFileSync(output, "keep this original");
     const exists = spawnSync(
       process.execPath,
-      ["--import", "tsx", cli, "--out", output],
+      ["--import", "tsx", cli, "--from", "1", "--out", output],
       { input: legacy, encoding: "utf8", timeout: 10_000 },
     );
     assert.equal(exists.status, 1);
@@ -59,7 +78,7 @@ test("the CLI loads an explicit owner vocabulary and reports original text", () 
     const source = 'when "go"\n  wave';
     const result = spawnSync(
       process.execPath,
-      ["--import", "tsx", cli, "--context", context, "--json"],
+      ["--import", "tsx", cli, "--from", "1", "--context", context, "--json"],
       { input: source, encoding: "utf8", timeout: 10_000 },
     );
     assert.equal(result.status, 0, result.stderr);

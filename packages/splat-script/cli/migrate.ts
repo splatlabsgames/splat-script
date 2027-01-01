@@ -15,18 +15,21 @@ try {
       help: { type: "boolean", short: "h" },
       json: { type: "boolean" },
       context: { type: "string" },
+      from: { type: "string" },
       out: { type: "string" },
     },
   });
   if (values.help) {
     process.stdout.write(
-      `Usage: splat-script-migrate [file|-] [--context module.mjs] [--out new-file] [--json]\n\nReads a file or stdin. A context module exports default { vocabulary, reading },\nincluding the script owner's traits and any IDs or shared functions. It is local\nJavaScript and is executed only when explicitly supplied with --context.\n\nWithout a context, only the language's core words are known.\n--out creates a new file and never overwrites an existing file.\n--json prints the complete conversion report, including the original source.\nA conversion needing review exits with status 2 and is not written to --out.\n`,
+      `Usage: splat-script-migrate [file|-] [--from 1|2] [--context module.mjs] [--out new-file] [--json]\n\nReads a file or stdin. --from is the syntax generation the script is of: 2 (the\ndefault) for one whose rules hear a "trigger", 1 for one written before 0.4.\nA context module exports default { vocabulary, reading },\nincluding the script owner's traits and any IDs or shared functions. It is local\nJavaScript and is executed only when explicitly supplied with --context.\n\nWithout a context, only the language's core words are known.\n--out creates a new file and never overwrites an existing file.\n--json prints the complete conversion report, including the original source.\nA conversion needing review exits with status 2 and is not written to --out.\n`,
     );
   } else {
     if (positionals.length > 1)
       throw new Error("Give one input file, or - for stdin.");
     if (values.json && values.out)
       throw new Error("Use --json or --out, not both.");
+    if (values.from !== undefined && !["1", "2"].includes(values.from))
+      throw new Error("--from is 1 or 2.");
     const input = positionals[0] ?? "-";
     const source = readFileSync(input === "-" ? 0 : resolve(input), "utf8");
     let context: MigrationContext = { reading: { owner: { traits: {} } } };
@@ -38,7 +41,10 @@ try {
         );
       context = loaded.default;
     }
-    const result = convertScript(source, context);
+    const result = convertScript(source, {
+      ...context,
+      ...(values.from ? { from: Number(values.from) as 1 | 2 } : {}),
+    });
     const ready =
       result.verified &&
       (result.status === "current" || result.status === "converted");

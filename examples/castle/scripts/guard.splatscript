@@ -8,7 +8,7 @@ when I see the {Thief}
   say "Stop, thief!"
   chase the {Thief} for 4 seconds
   say "Lost them. Dog, the gate!"
-  trigger "alarm"
+  broadcast "alarm"
   keep watch
 end
 

@@ -336,7 +336,7 @@ export function groupLines(
       ...(localAt === undefined ? {} : { local: true, localAt }),
     };
     // A deeper line under a line that ends in a comma carries it on ("my
-    // shot speed is fast," / "  size is small", or a long trigger's values
+    // shot speed is fast," / "  size is small", or a long message's values
     // one to a line): its tokens join the line's, each keeping the line it
     // was written on. Under a "my" line, one starting with "and" joins too,
     // so the "my" line can say "and" is no longer how its parts join. A

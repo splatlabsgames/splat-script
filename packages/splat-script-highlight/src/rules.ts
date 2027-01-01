@@ -295,6 +295,28 @@ export function highlightRules(given: Vocabulary): HighlightRules {
         rest: "step",
         inside: ["values", "options"],
       },
+      // "do @spy with 3": a spy's rule or function started.
+      {
+        starts: [[`do(?=${SPACE}@)`, "step"]],
+        inside: ["values", "options"],
+      },
+      // "do when I start", "parent when I get hurt": a rule started by its
+      // first line.
+      {
+        starts: [
+          [`(?:do|parent)${WORD_END}`, "step"],
+          [SPACE],
+          [anyOf(RULE_STARTS), "event"],
+        ],
+        rest: "event",
+        inside: ["values", "options"],
+      },
+      // "parent", and "parent cheer": a family's function.
+      {
+        starts: [[`parent${WORD_END}`, "step"]],
+        rest: "function",
+        inside: ["values", "options"],
+      },
       ...byRole(words.commands).flatMap(([role, firsts]) =>
         command(role, firsts),
       ),
@@ -368,11 +390,15 @@ export function highlightRules(given: Vocabulary): HighlightRules {
           "whether",
         ),
         [[`\\bthen${SPACE}${anyOf(written(SCRIPT_FILTERS))}`, "option"]],
+        // What a rule's message brought: "message 2nd value".
         [
-          ["\\btrigger", "who"],
+          ["\\bmessage", "who"],
           [SPACE],
           [`\\d+(?:st|nd|rd|th)${SPACE}value\\b`, "number"],
         ],
+        [[`\\bmessage(?=${SPACE}@)`, "who"]],
+        // Who sent it: "sender name".
+        [["\\bsender", "who"], [SPACE], [`(?:name|id)${WORD_END}`, "property"]],
         word("number", "yes", "no", "nothing"),
         word("who", "my", "me", "i"),
       ],

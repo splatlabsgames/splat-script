@@ -13,7 +13,7 @@ import type {
 } from "../ast";
 import { readScriptCondition } from "../conditions";
 import { scriptIdKey, scriptVariableId } from "../ids";
-import { TRIGGER_ID_KEY } from "../lexer";
+import { MESSAGE_TARGET_KEY, SENDER_ID_KEY, SIBLINGS_ID_KEY } from "../lexer";
 import { isElseLine, isWordToken, type ScriptLine } from "../lines";
 import {
   clampAmount,
@@ -237,8 +237,13 @@ export abstract class ControlReader extends TellReader {
     const entity = (this.splat.vocabulary.entities ?? []).find((each) =>
       [each.id, ...(each.also ?? [])].some((id) => scriptIdKey(id) === key),
     );
-    if (entity?.group) return null;
-    if (entity?.one || entity?.each || key === TRIGGER_ID_KEY)
+    if (entity?.group || key === SIBLINGS_ID_KEY) return null;
+    if (
+      entity?.one ||
+      entity?.each ||
+      key === SENDER_ID_KEY ||
+      key === MESSAGE_TARGET_KEY
+    )
       return this.say("repeat.all-one-thing", {
         group: this.examples.group,
         id: group.trim(),
@@ -279,7 +284,7 @@ export abstract class ControlReader extends TellReader {
       return null;
     }
     const written = names.map((token) => (token as { value: string }).value);
-    // Only plain @names: not "trigger @x", "{Guard} @x" or "shared @x".
+    // Only plain @names: not "message @x", "{Guard} @x" or "shared @x".
     if (written.some((name) => !/^[a-z0-9_]+$/i.test(name))) {
       this.error(header, this.say("repeat.for-in-plain"));
       return null;
@@ -419,7 +424,7 @@ export abstract class ControlReader extends TellReader {
       );
       return null;
     }
-    // Only a plain @name: not "trigger @x", "{Guard} @x" or "shared @x".
+    // Only a plain @name: not "message @x", "{Guard} @x" or "shared @x".
     if (!/^[a-z0-9_]+$/i.test(named.value)) {
       this.error(header, this.say("repeat.counter-plain"));
       return null;

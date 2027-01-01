@@ -35,7 +35,7 @@ const testing = (...steps: string[]) =>
 
 test("a spy is a line that sets a @variable, and names a rule by its first line", () => {
   const { rules, problems: found } = read(
-    testing("@m = spy on when I start", "trigger @m"),
+    testing("@m = spy on when I start", "do @m"),
   );
   assert.deepEqual(found, []);
   assert.deepEqual(rules[2]!.body, [
@@ -49,7 +49,7 @@ test("a spy is a line that sets a @variable, and names a rule by its first line"
       },
       line: 8,
     },
-    { type: "trigger", name: "", values: [], spy: "m", line: 9 },
+    { type: "broadcast", name: "", values: [], spy: "m", line: 9 },
   ]);
 });
 
@@ -68,17 +68,17 @@ test("a spy can be local, and logged", () => {
   const { rules, problems: found } = read(
     START +
       rule("before test", "local @m = spy on when I start") +
-      rule("when testing", "log trigger @m", "test if @m.happy"),
+      rule("when testing", "log do @m", "test if @m.happy"),
   );
   assert.deepEqual(found, []);
   assert.deepEqual(rules[1]!.locals, ["m"]);
   assert.deepEqual(rules[2]!.body[0], {
-    type: "trigger",
+    type: "broadcast",
     name: "",
     values: [],
     spy: "m",
     line: 8,
-    log: "trigger @m",
+    log: "do @m",
   });
 });
 
@@ -104,13 +104,13 @@ test("a spy is only for the five rules for testing", () => {
     "after testing",
   ])
     assert.deepEqual(
-      problems(START + rule(first, "@m = spy on when I start", "trigger @m")),
+      problems(START + rule(first, "@m = spy on when I start", "do @m")),
       [],
       first,
     );
-  // Outside them, "trigger" still wants a name.
-  assert.deepEqual(problems(rule("when I start", "trigger @m")), [
-    "error trigger.needs-name on 2",
+  // Outside them, "do" wants a rule's first line.
+  assert.deepEqual(problems(rule("when I start", "do @m")), [
+    "error do.needs-rule on 2",
   ]);
 });
 
@@ -161,7 +161,7 @@ test("a family's rule can be spied on by one of the family", () => {
   const family = parseScript(splat, START, owner, {
     scopes: { isFamily: true },
   });
-  const source = rule("when testing", "@m = spy on when I start", "trigger @m");
+  const source = rule("when testing", "@m = spy on when I start", "do @m");
   const found = parseScript(splat, source, owner, {
     scopes: {
       family: {
@@ -177,33 +177,33 @@ test("a family's rule can be spied on by one of the family", () => {
 
 test("a spy is started with trigger and its @variable, and is always waited for", () => {
   const spy = "@m = spy on when I start";
-  assert.deepEqual(problems(testing(spy, "trigger @m and go")), [
-    "error spy.trigger-alone on 9",
+  assert.deepEqual(problems(testing(spy, "do @m and go")), [
+    "error spy.do-alone on 9",
   ]);
   for (const after of ["3", "with", "with 3 and go", "to 3"])
     assert.deepEqual(
-      problems(testing(spy, `trigger @m ${after}`)),
-      ["error spy.trigger-alone on 9"],
+      problems(testing(spy, `do @m ${after}`)),
+      ["error spy.do-alone on 9"],
       after,
     );
   // A trigger with a name is what it was, in a test too.
-  assert.deepEqual(problems(testing('trigger "alarm" with 3')), []);
+  assert.deepEqual(problems(testing('broadcast "alarm" with 3')), []);
 });
 
 test("what a spy starts is given its values after with, as a trigger's are", () => {
   const { rules, problems: found } = read(
     testing(
       "@m = spy on when I start",
-      "trigger @m with 3",
-      'trigger @m with @count = 2, @words = "Hi"',
-      "log trigger @m with 1 + 1",
+      "do @m with 3",
+      'do @m with @count = 2, @words = "Hi"',
+      "log do @m with 1 + 1",
     ),
   );
   assert.deepEqual(found, []);
   assert.deepEqual(rules[2]!.body.slice(1), [
-    { type: "trigger", name: "", values: [3], spy: "m", line: 9 },
+    { type: "broadcast", name: "", values: [3], spy: "m", line: 9 },
     {
-      type: "trigger",
+      type: "broadcast",
       name: "",
       values: [2, "Hi"],
       names: ["count", "words"],
@@ -211,18 +211,16 @@ test("what a spy starts is given its values after with, as a trigger's are", () 
       line: 10,
     },
     {
-      type: "trigger",
+      type: "broadcast",
       name: "",
       values: [{ math: "+", left: 1, right: 1 }],
       spy: "m",
       line: 11,
-      log: "trigger @m with 1 + 1",
+      log: "do @m with 1 + 1",
     },
   ]);
   assert.deepEqual(
-    problems(
-      testing("@m = spy on when I start", "trigger @m with @a = 1, @a = 2"),
-    ),
+    problems(testing("@m = spy on when I start", "do @m with @a = 1, @a = 2")),
     ["error call.value-twice on 9"],
   );
 });
@@ -238,7 +236,7 @@ test("a spy can be on a function, named without its values", () => {
         "when testing",
         "@m = spy on pay",
         "local @n = spy on greet the baker",
-        "trigger @m with 3",
+        "do @m with 3",
         // A function the line uses for a value is still one.
         "@m.timeout = 2",
       ),
@@ -318,17 +316,17 @@ test("a spy's line is colored as what sets a @variable, then a rule's first line
     ],
     ["learn", "variable", "set", "function", "function", "event", "text"],
   );
-  assert.equal(scriptLineRoles(splat, "trigger @m")[0], "step");
+  assert.equal(scriptLineRoles(splat, "do @m")[0], "step");
 });
 
 test("a spy's lines are laid out as other lines are", () => {
   assert.equal(
     formatScript(
       splat,
-      "when I start\nwave\nend\nwhen testing\nlocal   @m  =  spy   on   when   I   start\n   trigger   @m\nend\n",
+      "when I start\nwave\nend\nwhen testing\nlocal   @m  =  spy   on   when   I   start\n   do   @m\nend\n",
       owner,
     ),
-    "when I start\n  wave\nend\n\nwhen testing\n  local @m = spy on when I start\n  trigger @m\nend",
+    "when I start\n  wave\nend\n\nwhen testing\n  local @m = spy on when I start\n  do @m\nend",
   );
 });
 
@@ -440,7 +438,7 @@ test("a spy is a record from its first line on, and trigger fills it in", () => 
         "@m = spy on when I start",
         "@n = the number of @m.tests",
         'log "(@m.rule), (@m.timeout), (@m.happy), (@m.error), @n"',
-        "trigger @m",
+        "do @m",
         "@n = the number of @m.tests",
         'log "(@m.rule), (@m.timeout), (@m.happy), (@m.error), @n"',
         "repeat for @test in @m.tests",
@@ -475,7 +473,7 @@ test("the test waits for the rule, however long the rule waits", () => {
         "when testing",
         "@m = spy on when I start",
         'log "before"',
-        "trigger @m",
+        "do @m",
         'log "after, (@m.happy)"',
       ),
     ["testing"],
@@ -499,10 +497,10 @@ test("a rule that runs longer than its timeout is stopped, and says so", () => {
         "when testing",
         '@m = spy on when "loop"',
         "@m.timeout = 2",
-        "trigger @m",
+        "do @m",
         "@n = the number of @m.tests",
         'log "(@m.happy), (@m.error), @n"',
-        "trigger @m",
+        "do @m",
         'log "again, (@m.error)"',
       ),
     ["testing"],
@@ -519,10 +517,10 @@ test("the timeout is the game's time, and a rule may take all of it", () => {
         "when testing",
         "@m = spy on when I start",
         "@m.timeout = 2",
-        "trigger @m",
+        "do @m",
         'log "(@m.happy)"',
         "@m.timeout = 1.9",
-        "trigger @m",
+        "do @m",
         'log "(@m.happy), (@m.error)"',
       ),
     ["testing"],
@@ -545,11 +543,11 @@ test("a happy spy has no error, and a later run starts its tests afresh", () => 
         '@m = spy on when "loop"',
         "@m.timeout = 1",
         "@long = yes",
-        "trigger @m",
+        "do @m",
         "@n = the number of @m.tests",
         'log "(@m.happy), (@m.error), @n"',
         "@long = no",
-        "trigger @m",
+        "do @m",
         "@n = the number of @m.tests",
         'log "(@m.happy), (@m.error), @n"',
       ),
@@ -566,7 +564,7 @@ test("a rule that is spied on sees the globals, and not what the tests made loca
       rule(
         "when testing",
         "local @count = 50",
-        "trigger @m",
+        "do @m",
         'log "test: @count, (@m.happy)"',
       ) +
       rule("after test", 'log "after: @count"', "@m = nothing"),
@@ -579,7 +577,7 @@ test("a spy made in before test is each test's own", () => {
   const { logs } = tested(
     rule("when I start", "test if 1 == 1") +
       rule("before test", "local @m = spy on when I start") +
-      rule('when testing "one"', "trigger @m", 'log "one: (@m.happy)"') +
+      rule('when testing "one"', "do @m", 'log "one: (@m.happy)"') +
       rule('when testing "two"', 'log "two: (@m.happy)"'),
     ["before_test", "testing:one", "before_test", "testing:two"],
   );
@@ -594,8 +592,8 @@ test("two spies are two runs, each with its own tests", () => {
         "when testing",
         "@start = spy on when I start",
         '@alarm = spy on when "alarm"',
-        "trigger @start",
-        "trigger @alarm",
+        "do @start",
+        "do @alarm",
         "@n1 = the number of @start.tests",
         "@n2 = the number of @alarm.tests",
         'log "@n1, @n2"',
@@ -609,12 +607,12 @@ test("two spies are two runs, each with its own tests", () => {
 test("a rule that a spy starts can send triggers and call functions", () => {
   const { logs } = tested(
     rule("learn to check", "test if 1 == 1") +
-      rule("when I start", "check", 'trigger "alarm"', 'log "start done"') +
+      rule("when I start", "check", 'broadcast "alarm"', 'log "start done"') +
       rule('when "alarm"', "test if 2 == 2", 'log "alarm"') +
       rule(
         "when testing",
         "@m = spy on when I start",
-        "trigger @m",
+        "do @m",
         // Only what its own run came to: the alarm is another rule's.
         "@n = the number of @m.tests",
         'log "(@m.happy), @n"',
@@ -628,11 +626,11 @@ test("nothing comes with a rule that a spy starts", () => {
   const { logs } = tested(
     rule(
       'when "alarm"',
-      "@count = trigger @count",
-      "@first = trigger 1st value",
+      "@count = message @count",
+      "@first = message 1st value",
       "@none = whether @count == nothing and @first == nothing",
       'log "got @none"',
-    ) + rule("when testing", '@m = spy on when "alarm"', "trigger @m"),
+    ) + rule("when testing", '@m = spy on when "alarm"', "do @m"),
     ["testing"],
   );
   assert.deepEqual(logs, ["got yes"]);
@@ -644,17 +642,17 @@ test("trigger skips what is no spy, and a spy on no rule says so", () => {
       rule(
         "when testing",
         "@m = 3",
-        "log trigger @m",
+        "log do @m",
         "@m = spy on when I start",
         '@m.rule = "when I stop"',
-        "trigger @m",
+        "do @m",
         'log "(@m.happy), (@m.error)"',
       ),
     ["testing"],
   );
   assert.equal(SCRIPT_SPY_ERRORS.missing, "No such rule");
   assert.deepEqual(logs, [
-    "trigger @m: skipped, @m holds no spy",
+    "do @m: skipped, @m holds no spy",
     "no, No such rule",
   ]);
 });
@@ -662,11 +660,11 @@ test("trigger skips what is no spy, and a spy on no rule says so", () => {
 test("a logged trigger says when the rule is done", () => {
   const { logs } = tested(
     rule("when I start", "wait 1 second") +
-      rule("when testing", "@m = spy on when I start", "log trigger @m"),
+      rule("when testing", "@m = spy on when I start", "log do @m"),
     ["testing"],
     { seconds: 2 },
   );
-  assert.deepEqual(logs, ["trigger @m: done after 1 second"]);
+  assert.deepEqual(logs, ["do @m: done after 1 second"]);
 });
 
 test("side by side, a rule that is spied on runs beside the test, which waits for it", () => {
@@ -684,10 +682,10 @@ test("side by side, a rule that is spied on runs beside the test, which waits fo
       "@m = spy on when the game starts",
       '@loop = spy on when "loop"',
       "@loop.timeout = 1",
-      "trigger @m",
+      "do @m",
       "@n = the number of @m.tests",
       'log "(@m.happy), @n"',
-      "trigger @loop",
+      "do @loop",
       'log "(@loop.happy), (@loop.error)"',
     );
   const { logs } = tested(source, ["testing"], { who: "village", seconds: 4 });
@@ -700,7 +698,7 @@ test("side by side, a rule that is spied on that the game starts again was stopp
     rule(
       "when testing",
       "@m = spy on when the game starts",
-      "trigger @m",
+      "do @m",
       'log "(@m.happy), (@m.error)"',
     );
   const { logs } = tested(source, ["testing"], {
@@ -740,7 +738,7 @@ test("a question in a rule that is spied on takes the spy's next answer", () => 
         "@were = the number of @m.asked",
         'log "@left, @were"',
         '@m.answers = ["yes", "no", "yes"]',
-        "trigger @m",
+        "do @m",
         "@left = the number of @m.answers",
         "@were = the number of @m.asked",
         'log "(@m.happy), (@m.asked.1), (@m.asked.2), @were, @left, (@m.answers.1)"',
@@ -763,11 +761,11 @@ test("the answers left are the next run's, and what was asked starts afresh", ()
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["yes", "no"]',
-        "trigger @m",
-        "trigger @m",
+        "do @m",
+        "do @m",
         "@were = the number of @m.asked",
         'log "(@m.happy), @were"',
-        "trigger @m",
+        "do @m",
         "@were = the number of @m.asked",
         'log "(@m.happy), (@m.error), @were"',
       ),
@@ -790,7 +788,7 @@ test("an answer the game won't take stops the rule, and says so", () => {
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["yes", "maybe", "no"]',
-        "trigger @m",
+        "do @m",
         "@left = the number of @m.answers",
         'log "(@m.happy), (@m.error), (@m.asked.2), @left, @tea"',
       ),
@@ -814,10 +812,10 @@ test("an answer is words, and a number or a yes or no counts as its words", () =
         "when testing",
         "@m = spy on when I start",
         "@m.answers = [2]",
-        "trigger @m",
+        "do @m",
         '@n = spy on when "tea"',
         "@n.answers = [no]",
-        "trigger @n",
+        "do @n",
         'log "(@m.happy), (@n.happy)"',
       ),
     ["testing"],
@@ -832,7 +830,7 @@ test("a step with nothing to ask runs as it does, and takes no answer", () => {
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["yes"]',
-        "trigger @m",
+        "do @m",
         "@left = the number of @m.answers",
         "@were = the number of @m.asked",
         'log "(@m.happy), @left, @were"',
@@ -851,7 +849,7 @@ test("answers that are no list count as none", () => {
         "when testing",
         "@m = spy on when I start",
         '@m.answers = "yes"',
-        "trigger @m",
+        "do @m",
         'log "(@m.happy), (@m.error), (@m.answers)"',
       ),
     ["testing"],
@@ -866,7 +864,7 @@ test("a question outside a spy is the game's to ask, as it was", () => {
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["yes"]',
-        "trigger @m",
+        "do @m",
         // The test's own question: its spy's answers aren't for it.
         'ask "Tea?" with yes, no',
         'log "never"',
@@ -883,7 +881,7 @@ test("the answers are also for the functions it uses, and a rule it waits for", 
       rule(
         "when I start",
         '@tea = offer with "Tea"',
-        'trigger "cake"',
+        'broadcast "cake"',
         'log "tea @tea, cake @cake"',
       ) +
       rule('when "cake"', '@cake = offer with "Cake"') +
@@ -891,7 +889,7 @@ test("the answers are also for the functions it uses, and a rule it waits for", 
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["no", "yes"]',
-        "trigger @m",
+        "do @m",
         "@left = the number of @m.answers",
         'log "(@m.happy), (@m.asked.1), (@m.asked.2), @left"',
       ),
@@ -903,13 +901,13 @@ test("the answers are also for the functions it uses, and a rule it waits for", 
 
 test("one at a time, a trigger's rule that it is paused for takes its answers, waited for or not", () => {
   const { logs, asked } = tested(
-    rule("when I start", 'trigger "cake" and go', 'log "start done"') +
+    rule("when I start", 'broadcast "cake" and go', 'log "start done"') +
       rule('when "cake"', 'ask "Cake?" with yes, no', 'log "cake @picked"') +
       rule(
         "when testing",
         "@m = spy on when I start",
         '@m.answers = ["yes"]',
-        "trigger @m",
+        "do @m",
         "@left = the number of @m.answers",
         'log "(@m.happy), (@m.asked.1), @left"',
       ),
@@ -933,10 +931,10 @@ test("a spy on a function is a record too, and trigger fills in what it gave", (
         "when testing",
         "@m = spy on sum up",
         'log "(@m.learned), (@m.rule), (@m.timeout), (@m.happy), (@m.gave)"',
-        "trigger @m with 1, 2",
+        "do @m with 1, 2",
         "@n = the number of @m.tests",
         'log "(@m.learned), (@m.happy), (@m.error), (@m.gave), @n"',
-        "trigger @m with @b = 5, @a = 10",
+        "do @m with @b = 5, @a = 10",
         'log "(@m.gave), (@m.tests.1.words)"',
         "@m.answers = [1]",
         'log "(@m.gave), (@m.answers.1)"',
@@ -967,15 +965,15 @@ test("a function that gives nothing back is happy, and gave nothing", () => {
         "when testing",
         "@count = 1",
         "@m = spy on count up",
-        "trigger @m",
+        "do @m",
         "@none = whether @m.gave == nothing",
         'log "(@m.happy), @none, @count"',
         "@n = spy on leave early",
-        "trigger @n",
+        "do @n",
         'log "(@n.happy), (@n.gave)"',
         // What a run gave isn't the next run's.
         '@n.learned = "count up"',
-        "trigger @n",
+        "do @n",
         "@none = whether @n.gave == nothing",
         'log "(@n.happy), @none, @count"',
       ),
@@ -990,15 +988,15 @@ test("values a function doesn't take start nothing, and the spy says so", () => 
       rule(
         "when testing",
         "@m = spy on sum up",
-        "trigger @m with 1, 2",
-        "trigger @m with 1, 2, 3",
+        "do @m with 1, 2",
+        "do @m with 1, 2, 3",
         'log "(@m.happy), (@m.error), (@m.gave)"',
         // A call gives each of its values, and so does a spy.
-        "log trigger @m with 1",
-        "trigger @m with @c = 3",
+        "log do @m with 1",
+        "do @m with @c = 3",
         'log "(@m.happy), (@m.error)"',
         '@m.learned = "sum down"',
-        "trigger @m",
+        "do @m",
         'log "(@m.happy), (@m.error)"',
       ),
     ["testing"],
@@ -1008,7 +1006,7 @@ test("values a function doesn't take start nothing, and the spy says so", () => 
   assert.deepEqual(logs, [
     "ran",
     "no, Wrong values, ",
-    "trigger @m with 1: skipped, wrong values",
+    "do @m with 1: skipped, wrong values",
     "no, Wrong values",
     "no, No such function",
   ]);
@@ -1020,7 +1018,7 @@ test("a function a library lends can be spied on", () => {
       rule(
         "when testing",
         "@m = spy on double",
-        "trigger @m with 4",
+        "do @m with 4",
         'log "(@m.learned), (@m.happy), (@m.gave)"',
       ),
     ["testing"],
@@ -1039,9 +1037,9 @@ test("a function that is spied on is waited for, and stopped after its timeout",
         "@m = spy on nap",
         "@m.timeout = 2",
         'log "before"',
-        "trigger @m with 1",
+        "do @m with 1",
         'log "(@m.happy), (@m.gave)"',
-        "log trigger @m with 3",
+        "log do @m with 3",
         "@none = whether @m.gave == nothing",
         'log "(@m.happy), (@m.error), @none"',
       ),
@@ -1051,7 +1049,7 @@ test("a function that is spied on is waited for, and stopped after its timeout",
   assert.deepEqual(logs, [
     "before",
     "yes, 1",
-    "trigger @m with 3: timed out after 2.1 seconds",
+    "do @m with 3: timed out after 2.1 seconds",
     "no, Timed out, yes",
   ]);
 });
@@ -1064,7 +1062,7 @@ test("a function that is spied on sees the globals, and not what the tests made 
         "@count = 3",
         'local @mine = "hidden"',
         "local @m = spy on peek",
-        "trigger @m",
+        "do @m",
         'log "still @mine"',
       ),
     ["testing"],
@@ -1079,9 +1077,9 @@ test("a function that asks takes its spy's answers", () => {
         "when testing",
         "@m = spy on offer",
         '@m.answers = ["no"]',
-        'trigger @m with "Tea"',
+        'do @m with "Tea"',
         'log "(@m.happy), (@m.gave), (@m.asked.1)"',
-        'log trigger @m with "Cake"',
+        'log do @m with "Cake"',
         "@none = whether @m.gave == nothing",
         'log "(@m.happy), (@m.error), @none, (@m.asked.1)"',
       ),
@@ -1089,35 +1087,41 @@ test("a function that asks takes its spy's answers", () => {
   );
   assert.deepEqual(logs, [
     "yes, no, Tea?",
-    'trigger @m with "Cake": no answer after 0 seconds',
+    'do @m with "Cake": no answer after 0 seconds',
     "no, No answer, yes, Cake?",
   ]);
   assert.deepEqual(asked, []);
 });
 
-test("a rule a trigger starts is given the spy's values as what the trigger brought", () => {
+test("a rule is given the spy's values as its message, sent by the script itself", () => {
   const { logs } = tested(
     rule(
       'when "order"',
-      "@first = trigger 1st value",
-      "@count = trigger @count",
-      "@words = trigger @words",
+      "@first = message 1st value",
+      "@count = message @count",
+      "@words = message @words",
       'log "@first, @count, @words"',
     ) +
-      rule("when I start", 'log "never"') +
+      rule("when I start", 'log "sender name gave message 1st value"') +
       rule(
         "when testing",
         '@m = spy on when "order"',
-        'trigger @m with 2, "buns"',
-        'trigger @m with @count = 3, @words = "pies"',
+        'do @m with 2, "buns"',
+        'do @m with @count = 3, @words = "pies"',
         'log "(@m.happy)"',
         "@n = spy on when I start",
-        "trigger @n with 1",
+        "do @n with 1",
         'log "(@n.happy), (@n.error)"',
       ),
     ["testing"],
   );
-  assert.deepEqual(logs, ["2, , ", "3, 3, pies", "yes", "no, Wrong values"]);
+  assert.deepEqual(logs, [
+    "2, , ",
+    "3, 3, pies",
+    "yes",
+    "Baker gave 1",
+    "yes, ",
+  ]);
 });
 
 // The village, where anyone can ask: its rules run side by side.
@@ -1140,21 +1144,21 @@ test("side by side, the answers are for the run the spy started", () => {
       'ask "Cake?" with yes, no',
       'log "tea @tea, cake @picked"',
       // Another rule's run, beside this one: the game asks for it.
-      'trigger "pie" and go',
+      'broadcast "pie" and go',
     ) +
     rule('when "pie"', 'ask "More pie?" with yes, no', 'log "never"') +
     rule(
       "when testing",
       "@m = spy on when the game starts",
       '@m.answers = ["no", "yes", "no"]',
-      "trigger @m",
+      "do @m",
       "@left = the number of @m.answers",
       'log "(@m.happy), (@m.asked.2), @left"',
       "@n = spy on offer",
       "@n.answers = @m.answers",
-      'trigger @n with "Pie"',
+      'do @n with "Pie"',
       'log "(@n.happy), (@n.gave), (@n.asked.1)"',
-      'trigger @n with "Pie"',
+      'do @n with "Pie"',
       'log "(@n.happy), (@n.error)"',
     );
   const { logs, asked } = tested(source, ["testing"], {

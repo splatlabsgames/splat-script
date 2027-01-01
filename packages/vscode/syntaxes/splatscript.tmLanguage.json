@@ -263,7 +263,63 @@
       ]
     },
     {
-      "begin": "(?i)^[ \\t]*((?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
+      "begin": "(?i)^[ \\t]*(do(?=[ \\t]+@))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.step.splatscript"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#values"
+        },
+        {
+          "include": "#options"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)^[ \\t]*((?:do|parent)(?![\\w'-]))([ \\t]+)((?:whenever|before|after|every|when)(?![\\w'-]))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.step.splatscript"
+        },
+        "3": {
+          "name": "keyword.control.event.splatscript"
+        }
+      },
+      "end": "$",
+      "contentName": "keyword.control.event.splatscript",
+      "patterns": [
+        {
+          "include": "#values"
+        },
+        {
+          "include": "#options"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)^[ \\t]*(parent(?![\\w'-]))",
+      "beginCaptures": {
+        "1": {
+          "name": "entity.name.function.step.splatscript"
+        }
+      },
+      "end": "$",
+      "contentName": "support.function.splatscript",
+      "patterns": [
+        {
+          "include": "#values"
+        },
+        {
+          "include": "#options"
+        }
+      ]
+    },
+    {
+      "begin": "(?i)^[ \\t]*((?:broadcast|countdown|restore|accept|attack|finish|follow|parent|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
       "beginCaptures": {
         "1": {
           "name": "entity.name.function.step.splatscript"
@@ -281,7 +337,7 @@
       ]
     },
     {
-      "begin": "(?i)^[ \\t]*((?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\})([ \\t]+)((?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
+      "begin": "(?i)^[ \\t]*((?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\})([ \\t]+)((?:broadcast|countdown|restore|accept|attack|finish|follow|parent|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-]))",
       "beginCaptures": {
         "1": {
           "name": "entity.name.type.id.splatscript"
@@ -641,13 +697,28 @@
           "match": "(?i)\\bthen[ \\t]+(?:rounded[ \\t]+down|capitalize|lower[ \\t]+case|rounded[ \\t]+up|upper[ \\t]+case|reverse|rounded)(?![\\w'-])"
         },
         {
-          "match": "(?i)(\\btrigger)([ \\t]+)(\\d+(?:st|nd|rd|th)[ \\t]+value\\b)",
+          "match": "(?i)(\\bmessage)([ \\t]+)(\\d+(?:st|nd|rd|th)[ \\t]+value\\b)",
           "captures": {
             "1": {
               "name": "variable.language.who.splatscript"
             },
             "3": {
               "name": "constant.numeric.splatscript"
+            }
+          }
+        },
+        {
+          "name": "variable.language.who.splatscript",
+          "match": "(?i)\\bmessage(?=[ \\t]+@)"
+        },
+        {
+          "match": "(?i)(\\bsender)([ \\t]+)((?:name|id)(?![\\w'-]))",
+          "captures": {
+            "1": {
+              "name": "variable.language.who.splatscript"
+            },
+            "3": {
+              "name": "variable.other.property.splatscript"
             }
           }
         },

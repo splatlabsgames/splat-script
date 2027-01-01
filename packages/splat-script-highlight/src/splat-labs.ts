@@ -76,9 +76,27 @@ export const SPLAT_LABS_RULES: HighlightRules = {
       inside: ["values", "options"],
     },
     {
+      starts: [["do(?=[ \\t]+@)", "step"]],
+      inside: ["values", "options"],
+    },
+    {
+      starts: [
+        ["(?:do|parent)(?![\\w'-])", "step"],
+        ["[ \\t]+"],
+        ["(?:whenever|before|after|every|when)(?![\\w'-])", "event"],
+      ],
+      rest: "event",
+      inside: ["values", "options"],
+    },
+    {
+      starts: [["parent(?![\\w'-])", "step"]],
+      rest: "function",
+      inside: ["values", "options"],
+    },
+    {
       starts: [
         [
-          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
+          "(?:broadcast|countdown|restore|accept|attack|finish|follow|parent|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
           "step",
         ],
       ],
@@ -90,7 +108,7 @@ export const SPLAT_LABS_RULES: HighlightRules = {
         ["(?:\\b(?:the|my)[ \\t]+)?\\{[^{}\\n]+\\}", "id"],
         ["[ \\t]+"],
         [
-          "(?:countdown|restore|trigger|accept|attack|finish|follow|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
+          "(?:broadcast|countdown|restore|accept|attack|finish|follow|parent|refuse|switch|unlock|bring|close|dodge|flash|float|offer|press|shout|stand|start|touch|back|face|fire|give|hide|jump|lock|look|move|open|play|rise|send|show|shut|sink|stop|take|test|turn|wait|walk|all|cut|fly|get|hop|lie|put|say|use|go)(?![\\w'-])",
           "step",
         ],
       ],
@@ -251,9 +269,15 @@ export const SPLAT_LABS_RULES: HighlightRules = {
         ],
       ],
       [
-        ["\\btrigger", "who"],
+        ["\\bmessage", "who"],
         ["[ \\t]+"],
         ["\\d+(?:st|nd|rd|th)[ \\t]+value\\b", "number"],
+      ],
+      [["\\bmessage(?=[ \\t]+@)", "who"]],
+      [
+        ["\\bsender", "who"],
+        ["[ \\t]+"],
+        ["(?:name|id)(?![\\w'-])", "property"],
       ],
       [["(?<![\\w'-])(?:nothing|yes|no)(?![\\w'-])", "number"]],
       [["(?<![\\w'-])(?:me|my|i)(?![\\w'-])", "who"]],

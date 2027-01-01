@@ -265,10 +265,10 @@ test("a property that holds a word's choices is checked with them", () => {
 
 test("what a trigger brings is checked against its choices", () => {
   assert.equal(
-    (atom("trigger parcel size == big") as { value: unknown }).value,
+    (atom("message parcel size == big") as { value: unknown }).value,
     "big",
   );
-  assert.equal(code("trigger parcel size == huge"), "check.choices");
+  assert.equal(code("message parcel size == huge"), "check.choices");
 });
 
 test("a game's check is read from its patterns", () => {

@@ -24,11 +24,11 @@ import {
   type ScriptWritten,
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
-  scriptTriggerValues,
-  triggerOwnOf,
-  triggerOwnRead,
-  triggerOwnSource,
+  readMessageVariable,
+  scriptMessageValues,
+  messageOwnOf,
+  messageWrittenRead,
+  messageWrittenSource,
 } from "./lexer";
 import { groupLines, isEndLine, scriptVariableLineWords } from "./lines";
 import { readPathVariable } from "./paths";
@@ -167,8 +167,8 @@ type RoleTables = {
   /** The kind of word each step's, mode's or setting's first word starts. */
   firstWords: ReadonlyMap<string, ScriptPartRole>;
   /**
-   * Every setting's words ("dark", "lobbed", "shot"), and what a trigger
-   * brings ("speed boost" for `trigger power-up`): values.
+   * Every setting's words ("dark", "lobbed", "shot"), and what a message
+   * brings ("speed boost" for `message power-up`): values.
    */
   choiceWords: ReadonlySet<string>;
   /** Words only a check has: "near", "within 5 blocks of", "out of sight". */
@@ -197,8 +197,8 @@ type RoleTables = {
   looseSteps: ReadonlySet<string>;
   /** The words of a property read as a value. */
   propertyWords: ReadonlySet<string>;
-  /** "trigger @count" and the like inside math or words. */
-  triggerWritten: RegExp;
+  /** "message @count" and the like inside math or words. */
+  messageWritten: RegExp;
   /** Lines' colors read already (scriptLineRoles), by "end" kind and text. */
   lineRoles: Map<string, readonly ScriptPartRole[]>;
 };
@@ -288,7 +288,7 @@ function tablesOf(splat: SplatScript): RoleTables {
             ? (word.choices ?? []).flatMap((choice) => choice.split(" "))
             : [],
         ),
-        ...scriptTriggerValues(splat).flatMap((value) =>
+        ...scriptMessageValues(splat).flatMap((value) =>
           (value.choices ?? []).flatMap((choice) => choice.split(" ")),
         ),
       ]),
@@ -310,10 +310,7 @@ function tablesOf(splat: SplatScript): RoleTables {
       leadEntities,
       looseSteps,
       propertyWords,
-      triggerWritten: new RegExp(
-        String.raw`\btrigger\s+(?:@([a-z0-9_]+)|(\d+)(?:st|nd|rd|th)?\s+value\b|(${triggerOwnSource(splat)})\b)`,
-        "gi",
-      ),
+      messageWritten: new RegExp(messageWrittenSource(splat), "gi"),
       lineRoles: new Map(),
     };
   });
@@ -578,25 +575,18 @@ function readLineRoles(
   const indent = /^\s*/.exec(line)![0].length;
   const comment = commentStart(line);
   const named = NAMED_WITH.exec(comment < 0 ? line : line.slice(0, comment));
-  // "@spy = spy on when I start": what sets @spy, then a rule's first line, read
-  // as it is at the start of its rule.
-  const spy = SPY_LINE.exec(comment < 0 ? line : line.slice(0, comment));
   const roles = named
     ? namedValueRoles(splat, line, named.index, endOf)
-    : spy
-      ? [
-          ...lineRoles(splat, spy[0], endOf),
-          ...lineRoles(splat, line.slice(spy[0].length), endOf),
-        ]
-      : CHECK_ALONE.test(line) &&
-          !NOT_ALONE.test(line) &&
-          !/\bwhether\b/i.test(line)
+    : (startRoles(splat, line, endOf) ??
+      (CHECK_ALONE.test(line) &&
+      !NOT_ALONE.test(line) &&
+      !/\bwhether\b/i.test(line)
         ? lineRoles(
             splat,
             `${line.slice(0, indent)}if ${line.slice(indent)}`,
             endOf,
           ).slice(3)
-        : lineRoles(splat, line, endOf);
+        : lineRoles(splat, line, endOf)));
   // Operators retain one role across their complete source span, including
   // the normalized tokens used internally for a symbolic comparison.
   for (const token of lexScript(splat, line).tokens) {
@@ -626,11 +616,46 @@ function readLineRoles(
 const SPY_LINE =
   /^\s*(?:(?:log|debug|local)\s+)?@[a-z0-9_.@]+\s*=\s*spy\s+on\s+(?=\S)/i;
 
+/**
+ * "do" before a rule's first line or a spy, and "parent" before anything
+ * or nothing: the word, with "log" in front or not, up to what it starts.
+ */
+const START_LINE =
+  /^(\s*(?:(?:log|debug)\s+)?)(?:do\s+(?=(?:when|whenever|every|after|before)\b|@)|parent\b\s*)/i;
+
+/**
+ * The roles of a line in two parts, or undefined when it is in one:
+ * "@spy = spy on when I start" is what sets @spy and then a rule's first
+ * line, and "do when I start" and "parent cheer" are a step and then what
+ * it starts. Each part is read as it would be on a line of its own.
+ */
+function startRoles(
+  splat: SplatScript,
+  line: string,
+  endOf?: ScriptEndOf,
+): ScriptPartRole[] | undefined {
+  const comment = commentStart(line);
+  const code = comment < 0 ? line : line.slice(0, comment);
+  const spy = SPY_LINE.exec(code);
+  if (spy)
+    return [
+      ...lineRoles(splat, spy[0], endOf),
+      ...lineRoles(splat, line.slice(spy[0].length), endOf),
+    ];
+  const start = START_LINE.exec(code);
+  if (!start) return undefined;
+  const head = lineRoles(splat, start[0], endOf).map((role, at) =>
+    at >= start[1]!.length && /\S/.test(start[0][at]!) ? "step" : role,
+  );
+  const rest = line.slice(start[0].length);
+  return [...head, ...(rest ? lineRoles(splat, rest, endOf) : [])];
+}
+
 /** "… with @count is 5, @word is "hi"": values given by name. */
 const NAMED_WITH = /\bwith\s+@[a-z0-9_]+\s*=(?!=)/i;
 
 /**
- * A call or trigger with values given by name: the words before "with" as
+ * A call, a broadcast or a started rule with values given by name: the words before "with" as
  * the line would read on its own, then "with" (extra), each @value's name,
  * the "is" that sets it, and the value.
  */
@@ -641,7 +666,9 @@ function namedValueRoles(
   endOf?: ScriptEndOf,
 ): ScriptPartRole[] {
   const t = tablesOf(splat);
-  const head = lineRoles(splat, line.slice(0, withAt), endOf);
+  const before = line.slice(0, withAt);
+  const head =
+    startRoles(splat, before, endOf) ?? lineRoles(splat, before, endOf);
   const roles: (ScriptPartRole | undefined)[] = [
     ...head,
     ...Array.from({ length: line.length - withAt }, () => undefined),
@@ -856,7 +883,8 @@ function lineRoles(
   // "repeat 20 times": the loop, and how many times, one value.
   if (
     firstWord === "repeat" ||
-    (firstWord === "stop" && word(1) !== "triggering")
+    (firstWord === "stop" &&
+      !(word(1) === "message" || (word(1) === "the" && word(2) === "message")))
   ) {
     tokens.forEach((token, index) => {
       const own = value(token);
@@ -1348,34 +1376,35 @@ function variableParts(
     words(t, text, token.start, fill, "property");
     return;
   }
-  const fromTrigger = readTriggerVariable(token.value);
-  if (fromTrigger !== undefined) {
-    triggerParts(text, token.start, fromTrigger, fill);
+  const fromMessage = readMessageVariable(token.value);
+  if (fromMessage !== undefined) {
+    messageParts(text, token.start, fromMessage, fill);
     return;
   }
   fill(token.start, token.end, "variable");
 }
 
 /**
- * "trigger @count", "trigger 2nd value", "trigger name", "trigger
- * power-up": "trigger" stands for the trigger, like "my"; then its @value,
+ * "message @count", "message 2nd value", "sender name", "message
+ * power-up": "message" stands for the message, like "my"; then its @value,
  * its numbered value (a value, like "5 blocks"), or what it knows or
  * brings (like "my row").
  */
-function triggerParts(
+function messageParts(
   text: string,
   offset: number,
   name: string,
   fill: (start: number, end: number, role: ScriptPartRole) => void,
 ) {
-  const after = /^trigger\s+/i.exec(text)?.[0].length ?? 0;
-  fill(offset, offset + "trigger".length, "who");
+  const lead = /^(message|sender)\s+/i.exec(text);
+  const after = lead?.[0].length ?? 0;
+  fill(offset, offset + (lead?.[1].length ?? 0), "who");
   fill(
     offset + after,
     offset + text.length,
     name.startsWith("#")
       ? "number"
-      : triggerOwnOf(name) !== undefined
+      : messageOwnOf(name) !== undefined
         ? "property"
         : "variable",
   );
@@ -1392,12 +1421,11 @@ function mathParts(
 ) {
   const text = line.slice(start, end);
   words(t, text, start, fill, "function");
-  for (const match of text.matchAll(t.triggerWritten))
-    triggerParts(
+  for (const match of text.matchAll(t.messageWritten))
+    messageParts(
       match[0],
       start + match.index,
-      match[1] ??
-        (match[2] ? `#${match[2]}` : (triggerOwnRead(splat, match[3]!) ?? "")),
+      messageWrittenRead(splat, match),
       fill,
     );
 }
@@ -1577,7 +1605,7 @@ function checkWords(
   line: string,
   out: ScriptPartRole[],
 ): ScriptPartRole[] {
-  // After a check's "is": a setting's or a trigger's words, "is dark", "is
+  // After a check's "is": a setting's or a message's words, "is dark", "is
   // a speed boost", are values, like words in quotes.
   let afterIs = false;
   for (const match of line.matchAll(/[a-z]+|==|!=|<=|>=|[<>]/gi)) {

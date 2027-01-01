@@ -44,7 +44,7 @@ export function doStep(turn: Turn, word: string, written: ScriptArgs): void {
     return;
   }
   const numbered = turn.withNumbers(word, written);
-  // `hide {trigger id}`: the thing that sent the trigger.
+  // `hide {sender}`: the thing that sent the message.
   const args =
     numbered.id === undefined
       ? numbered

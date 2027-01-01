@@ -9,20 +9,24 @@ import type { SplatScript } from "../language";
 import {
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
+  readMessageVariable,
   type ScriptWho,
   SCRIPT_PLAIN_AT,
   SCRIPT_RESULT_MARK,
   scriptPropertyShown,
-  scriptTriggerValues,
+  scriptMessageValues,
   scriptVariableShown,
   scriptWords,
   SHARED_VARIABLE,
   THEIR_VARIABLE_IN_WORDS,
   theirVariable,
-  TRIGGER_ID_KEY,
-  triggerOwnOf,
-  triggerOwnRead,
+  SENDER_ID_KEY,
+  FAMILY_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  SIBLINGS_ID_KEY,
+  messageOwnOf,
+  messageWrittenRead,
+  messageWrittenSource,
 } from "../lexer";
 import { isScriptMath, scriptMathValue } from "../math";
 import { readPathVariable, type ScriptPath } from "../paths";
@@ -86,6 +90,7 @@ import type {
   ScriptEffect,
   ScriptFrame,
   ScriptRun,
+  ScriptSender,
   ScriptState,
   ScriptTrack,
   ScriptVariables,
@@ -124,6 +129,9 @@ export const SCRIPT_SPIED_RULE = -3;
 /** An ID that names nothing: a step given it finds nothing to act on. */
 export const SCRIPT_NO_THING = "\uE010";
 
+/** The name and id of who sends a rule, when the game doesn't say who. */
+const GAME_SENDER = "The game";
+
 /** A run for what is read outside any rule (`my @x is my health`). */
 const NO_RUN: ScriptRun = { rule: -1, step: -1, counts: [] };
 
@@ -149,12 +157,12 @@ export type PlayerParts = {
   readonly numberLimits: ScriptArgLimits;
   /** The most letters one @variable's value has, written as JSON. */
   readonly valueMost: number;
-  readonly triggerInWords: RegExp;
-  /** The things only the game's events bring: `trigger power-up`. */
+  readonly messageInWords: RegExp;
+  /** The things only the game's events bring: `message power-up`. */
   readonly brought: ReadonlySet<string>;
   /**
    * Shared by every script stepped together (ScriptPlayer.together): the
-   * steps they have left, and the triggers one of them stopped.
+   * steps they have left, and the messages one of them stopped.
    */
   together: { left: number; stopped: Set<string> } | undefined;
   /** The scripts on the stage having its tick now, for what the game's own
@@ -172,8 +180,7 @@ export type PlayerCast = {
 
 /** The parts of a player that come from its vocabulary. */
 export function vocabularyParts(splat: SplatScript) {
-  const triggers = scriptTriggerValues(splat);
-  const own = triggers.map((value) => value.words.join("[- ]")).join("|");
+  const brought = scriptMessageValues(splat);
   const each = (splat.vocabulary.entities ?? []).filter(
     (entity) => entity.each,
   );
@@ -188,14 +195,11 @@ export function vocabularyParts(splat: SplatScript) {
       "value",
     ),
     valueMost: splat.limits.value,
-    // "trigger @count", "trigger 2nd value", "trigger name", "trigger
+    // "message @count", "message 2nd value", "sender name", "message
     // power-up" in words in quotes.
-    triggerInWords: new RegExp(
-      String.raw`\btrigger\s+(?:@([a-z0-9_]+)|(\d+)(?:st|nd|rd|th)?\s+value\b|(${own})\b)`,
-      "gi",
-    ),
+    messageInWords: new RegExp(messageWrittenSource(splat), "gi"),
     brought: new Set(
-      triggers.filter((value) => value.choices).map((value) => value.key),
+      brought.filter((value) => value.choices).map((value) => value.key),
     ),
   };
 }
@@ -209,7 +213,7 @@ const RESULT_IN_WORDS = new RegExp(
 /** The slots read as seconds. */
 const SECONDS_SLOTS = new Set(["secondsTo", "overSeconds", "overSecondsTo"]);
 
-/** What a trigger holds that isn't a thing `trigger …` reads. */
+/** What a message holds that isn't a thing `message …` reads. */
 const EVENT_PARTS = new Set([
   "key",
   "token",
@@ -435,7 +439,7 @@ export class Turn {
   }
 
   /**
-   * Whose script it is, in a chance's or a trigger's mark: two with one
+   * Whose script it is, in a chance's or a message's mark: two with one
    * script, starting from one place, still roll their own.
    */
   mark(): string {
@@ -489,12 +493,12 @@ export class Turn {
     );
   }
 
-  /** What a trigger, a telling or a file being read is told apart by. */
+  /** What a message, a telling or a file being read is told apart by. */
   token(run: ScriptRun): string {
     return `${this.world.who ?? ""}|${this.state.programIdentity ?? this.program.key}|${this.mark()}|${this.tick}|${run.rule}|${run.fn ?? ""}|${run.step}`;
   }
 
-  /** This script, as "trigger is from me" tells it from another. */
+  /** This script, as "message is from me" tells it from another. */
   sentBy(): string {
     const { who, id } = this.world;
     return `${this.state.programIdentity ?? this.program.key}|${who ?? ""}|${id ?? ""}|${this.startedAt()}`;
@@ -534,8 +538,19 @@ export class Turn {
       return SCRIPT_NO_THING;
     }
     const key = scriptIdKey(id);
-    // `{trigger id}`: the thing that sent the trigger this `when "…"` heard.
-    if (key === TRIGGER_ID_KEY) return this.state.run?.event?.ref ?? id;
+    const { run } = this.state;
+    // `{sender}`: the thing that sent the rule running now, when a thing
+    // did.
+    if (key === SENDER_ID_KEY && run)
+      return this.sender().ref ?? SCRIPT_NO_THING;
+    // `{message target}`: the one thing the rule happened at.
+    if (key === MESSAGE_TARGET_KEY && run) {
+      if (run.at?.ref === undefined && this.logging)
+        this.report(
+          "A script started this rule, so it has no {message target}",
+        );
+      return run.at?.ref ?? SCRIPT_NO_THING;
+    }
     if (this.parts.eachKeys.has(key)) {
       const one = thisOneOf(this.state.locals);
       if (one === undefined) return id;
@@ -543,9 +558,42 @@ export class Turn {
     }
     const named = this.parts.things.named?.(this.own, id, key);
     if (named !== undefined) return named;
-    if (id === SCRIPT_ME_ID) return this.world.id ?? SCRIPT_NO_THING;
+    // "me" as a word, and `{me}` in braces.
+    if (id === SCRIPT_ME_ID || key === "me")
+      return this.world.id ?? SCRIPT_NO_THING;
     // On a stage, however a script writes an ID, the game gets its own.
     return this.parts.cast ? (this.found(id, id)?.ref ?? id) : id;
+  }
+
+  /**
+   * Who sent the rule running now: the script whose line started it, or
+   * for a rule the game started by itself, whoever the game says.
+   */
+  private sender(): ScriptSender {
+    return (
+      this.state.run?.event ??
+      this.parts.game.starter?.(this.own) ?? {
+        name: GAME_SENDER,
+        id: GAME_SENDER,
+      }
+    );
+  }
+
+  /**
+   * The ref of the thing whose script this is, as the game gives it for
+   * "me", which may be another than `world.id`.
+   */
+  private mine(): string | undefined {
+    const ref = this.thing(SCRIPT_ME_ID);
+    return ref === SCRIPT_NO_THING ? undefined : ref;
+  }
+
+  /** Whether an ID names the thing whose script this is. */
+  isMe(id: string): boolean {
+    const mine = this.mine();
+    return (
+      mine !== undefined && this.refKey(this.thing(id)) === this.refKey(mine)
+    );
   }
 
   /** The thing with a ref here: one the game knows, or one of the cast. */
@@ -571,8 +619,28 @@ export class Turn {
   private pointer(id: string): ScriptValue {
     const held = variableOfScriptId(id);
     if (held !== undefined) return this.variable(held);
-    if (this.parts.eachKeys.has(scriptIdKey(id)))
+    const key = scriptIdKey(id);
+    if (this.parts.eachKeys.has(key))
       return thisOneOf(this.state.locals) ?? NOTHING;
+    // `{Family}` is asked about, never held. `{Siblings}`: the others in
+    // the family of the script whose turn it is, as they are now.
+    if (key === FAMILY_ID_KEY) return NOTHING;
+    if (key === SIBLINGS_ID_KEY) {
+      const family = this.familyOf(SCRIPT_ME_ID);
+      const mine = this.mine();
+      if (family === undefined) return [];
+      const { things, cast } = this.parts;
+      const name = scriptIdKey(family);
+      const members = things.family?.(this.own, name) ?? cast?.family(name);
+      return (members ?? [])
+        .filter(
+          (one) =>
+            mine === undefined ||
+            !isScriptPointer(one) ||
+            this.refKey(one.ref) !== this.refKey(mine),
+        )
+        .slice(0, SCRIPT_LIST_MOST);
+    }
     const ref = this.thing(id);
     if (ref === SCRIPT_NO_THING) return NOTHING;
     const { things, cast } = this.parts;
@@ -704,13 +772,13 @@ export class Turn {
           property.to,
         ) ?? NOTHING
       );
-    const fromTrigger = readTriggerVariable(name);
-    if (fromTrigger !== undefined) return this.triggerValue(fromTrigger);
+    const fromMessage = readMessageVariable(name);
+    if (fromMessage !== undefined) return this.messageValue(fromMessage);
     if (name.startsWith(SHARED_VARIABLE))
       return this.sharedVariable(name.slice(SHARED_VARIABLE.length));
     const theirs = readTheirVariable(name);
     if (theirs) {
-      // "{trigger id} @count": the sender's own @count.
+      // "{sender} @count": the sender's own @count.
       const id = scriptIdKey(this.thing(theirs.id));
       const key = `${id}\n${theirs.name}`;
       if (this.theirWrites?.has(key)) return this.theirWrites.get(key)!;
@@ -735,18 +803,20 @@ export class Turn {
   }
 
   /**
-   * What the trigger this `when "alarm"` heard brought: a value by name
+   * What the message this `when "alarm"` heard brought: a value by name
    * ("count") or number ("#2"), or who set it off; or what the game's event
    * brought. Nothing when it didn't bring it.
    */
-  private triggerValue(name: string): ScriptValue {
+  private messageValue(name: string): ScriptValue {
     const { run } = this.state;
     const event = run?.event;
-    const own = triggerOwnOf(name);
+    const own = messageOwnOf(name);
     if (own !== undefined) {
+      // `sender name`, `sender id`, and what a game says of every sender.
       const known =
-        event && !EVENT_PARTS.has(own)
-          ? ((event as Record<string, unknown>)[own] as ScriptValue | undefined)
+        run && !EVENT_PARTS.has(own)
+          ? ((this.sender() as Record<string, unknown>)[own] as
+              ScriptValue | undefined)
           : undefined;
       return known ?? run?.brings?.[own] ?? NOTHING;
     }
@@ -851,7 +921,7 @@ export class Turn {
     // this script sees what it set.
     const theirs = readTheirVariable(name);
     if (theirs) {
-      // "{trigger id} @count is 2": who that is now, as reading it does.
+      // "{sender} @count is 2": who that is now, as reading it does.
       const id = this.thing(theirs.id);
       (this.theirWrites ??= new Map()).set(
         `${scriptIdKey(id)}\n${theirs.name}`,
@@ -1084,28 +1154,25 @@ export class Turn {
             )
           : text
         )
-          // In a `when "alarm"`: "trigger @count", "trigger 2nd value",
-          // "trigger name" are what the trigger brought; in a rule the game
-          // started, "trigger power-up" is.
-          .replace(
-            this.parts.triggerInWords,
-            (written: string, name?: string, number?: string, own?: string) => {
-              const read =
-                name !== undefined
-                  ? name.toLowerCase()
-                  : number !== undefined
-                    ? `#${number}`
-                    : triggerOwnRead(this.parts.splat, own!);
-              if (read === undefined) return written;
-              const thing = triggerOwnOf(read);
-              const { run } = this.state;
-              const there =
-                thing !== undefined && this.parts.brought.has(thing)
-                  ? run?.brings?.[thing] !== undefined
-                  : run?.event !== undefined;
-              return there ? scriptValueText(this.triggerValue(read)) : written;
-            },
-          )
+          // In a `when "alarm"`: "message @count", "message 2nd value",
+          // "sender name" are what the message brought; in a rule the game
+          // started, "message power-up" is.
+          .replace(this.parts.messageInWords, (written: string, ...found) => {
+            const read = messageWrittenRead(this.parts.splat, [
+              written,
+              ...(found.slice(0, 4) as (string | undefined)[]),
+            ] as RegExpMatchArray).toLowerCase();
+            if (read === "") return written;
+            // Every rule has a sender and a message. What only a game's
+            // own event brings is filled in where it brought it.
+            const thing = messageOwnOf(read);
+            const { run } = this.state;
+            const there =
+              thing !== undefined && this.parts.brought.has(thing)
+                ? run?.brings?.[thing] !== undefined
+                : run !== undefined;
+            return there ? scriptValueText(this.messageValue(read)) : written;
+          })
           .replace(
             // "shared @x" is the game's @x ("\shared" is a plain word: lexer.ts).
             /(?<!\uE001)(shared\s+)?@([a-z0-9_]+)/gi,
@@ -1156,7 +1223,7 @@ export class Turn {
       (state.waitUntilTick !== undefined && this.tick < state.waitUntilTick) ||
       state.modeFor !== undefined ||
       state.telling !== undefined ||
-      state.triggering !== undefined ||
+      state.broadcasting !== undefined ||
       state.spying !== undefined ||
       state.doing !== undefined ||
       state.asking !== undefined ||
@@ -1273,7 +1340,7 @@ export class Turn {
     const { state } = this;
     state.waitUntilTick = undefined;
     state.telling = undefined;
-    state.triggering = undefined;
+    state.broadcasting = undefined;
     // (Only a script that is tested has one: its state is as it was.)
     delete state.spying;
     state.locals = undefined;
@@ -1287,7 +1354,7 @@ export class Turn {
     for (const field of [
       "waitUntilTick",
       "telling",
-      "triggering",
+      "broadcasting",
       "spying",
       "locals",
       ...this.parts.waits,
@@ -1304,7 +1371,7 @@ export class Turn {
     state.run = held.run;
     state.waitUntilTick = held.waitUntilTick;
     state.telling = held.telling;
-    state.triggering = held.triggering;
+    state.broadcasting = held.broadcasting;
     if (held.spying) state.spying = held.spying;
     else delete state.spying;
     state.locals = held.locals;
@@ -1325,7 +1392,7 @@ export class Turn {
       track.run = state.run;
       track.waitUntilTick = state.waitUntilTick;
       track.telling = state.telling;
-      track.triggering = state.triggering;
+      track.broadcasting = state.broadcasting;
       if (state.spying) track.spying = state.spying;
       else delete track.spying;
       track.locals = state.locals;

@@ -196,14 +196,30 @@ test("each kind of line and value has its role", () => {
     ['spy on when "alarm"', "function"],
     ['on when "alarm"', "function"],
     ['when "alarm"', "event"],
-    ["trigger @rung", "step"],
+    ['broadcast "alarm" with', "step"],
+    ["with @loud = yes", "option"],
+    ["and go", "adverb"],
+    ["parent", "step"],
+    ["message @loud", "who"],
+    ["sender name", "who"],
+    ['name != "Bell"', "property"],
+    ["message 1st", "who"],
+    ["1st value", "number"],
+    ["stop the message", "step"],
+    ["do when I start", "step"],
+    ["parent when I am hurt", "step"],
+    ["when I am hurt", "event"],
+    ["with @by", "option"],
+    ["parent cheer", "step"],
+    ["cheer loudly", "function"],
+    ["do @rung", "step"],
     ["@rung.happy", "variable"],
     ["@sum = spy on sum up", "variable"],
     ["spy on sum up", "function"],
     ["on sum up", "function"],
     ["sum up", "function"],
     ["@sum.answers", "variable"],
-    ["trigger @sum with", "step"],
+    ["do @sum with", "step"],
     ["@sum with 1, 2", "variable"],
     ["with 1, 2", "option"],
     ["1, 2", "number"],
@@ -529,7 +545,7 @@ test("symbolic comparison and binding operators agree in both highlighters", () 
         Array(operator.length).fill("comparison"),
       );
     }
-    const source = 'trigger "alarm" with @count = 3, @name = "is under 5"';
+    const source = 'broadcast "alarm" with @count = 3, @name = "is under 5"';
     const roles = paint(source)[0]!;
     for (const match of source.matchAll(/=/g))
       assert.equal(roles[match.index], "set");

@@ -1,5 +1,5 @@
 /**
- * Starting rules: one for an event, one for a trigger heard, and what
+ * Starting rules: one for an event, one for a message heard, and what
  * another script told this one to do; and a paused rule going on.
  */
 import { valuesByName } from "../read/statement-helpers";
@@ -35,7 +35,7 @@ export function startRule(
     counts: [],
     ...marks,
     ...(start.brings ? { brings: start.brings } : {}),
-    ...(start.event ? { event: start.event } : {}),
+    ...(start.at ? { at: start.at } : {}),
   };
   if (program.tracks) {
     if (turn.logging)
@@ -50,7 +50,7 @@ export function startRule(
     // of its own.
     const same = (other: ScriptRun) =>
       other.rule === rule &&
-      other.event?.ref === start.event?.ref &&
+      other.at?.ref === start.at?.ref &&
       turn.parts.marks.every((mark) => (other as Fields)[mark] === marks[mark]);
     const track: ScriptTrack = { run };
     state.tracks = [
@@ -81,7 +81,7 @@ function takeOver(turn: Turn, run: ScriptRun): void {
     state.modeFor = undefined;
   }
   turn.clearWaits();
-  // The rules it paused for a trigger stop too.
+  // The rules it paused for a message stop too.
   state.paused = undefined;
   turn.parts.game.letGo?.(turn.own);
   state.run = run;
@@ -129,7 +129,7 @@ export function checkRun(rule: number): ScriptRun {
 }
 
 /**
- * Triggers it heard start their `when "alarm"` rules, in the order heard.
+ * Messages it heard start their `when "alarm"` rules, in the order heard.
  * Side by side each runs on its own track; otherwise the rule that was
  * running pauses and carries on after.
  */
@@ -139,7 +139,7 @@ export function startHeard(turn: Turn): void {
   if (!heard?.length) return;
   state.heard = undefined;
   for (const event of heard) {
-    // A script stepped before this one said "stop triggering".
+    // A script stepped before this one said "stop the message".
     if (parts.together?.stopped.has(event.token)) continue;
     for (const rule of program.heard.get(event.key) ?? []) {
       const run: ScriptRun = { rule, step: 0, counts: [], event };

@@ -5,6 +5,14 @@ While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- **The games' words follow Splat Script's new ones,** where "trigger" is gone: `broadcast "alarm"`, `parent`, `message @count`, `sender name`, `{sender}`, `stop the message`. It needs the release of the language that has them.
+- The check on who sent a message is `message is from a boss`, and `sender is making deals`. They were `trigger is from a boss` and `trigger is making deals`. Their codes are `splat-labs/check-message-not`, `splat-labs/check-message-from` and `splat-labs/message-from-outside-heard`.
+- What a rule brings is read as `message skill`, `message crop`, `message pest` and `message power-up`.
+- In a rule that happens at one block or object among those that share a script, that one is `{message target}`: 12 of the rules have `target`. It was `{trigger id}`.
+- `Sender`, `Message target`, `Family` and `Siblings` are reserved IDs. An ID may start with "trigger" again.
+- The word list's heading for rules is "Events". It was "Triggers".
+- The vocabulary has `was`, which tells Splat Script's converter what the checks above were.
+
 ## 0.13.0 (2026-12-31)
 
 - Read a spy on a function and a spy's values, which Splat Script now has: `@spy = spy on double`, and `trigger @spy with 4`. The help of the word says so, and it stays in no word list.

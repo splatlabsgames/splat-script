@@ -1,15 +1,14 @@
 /**
  * Small helpers for reading a script's statements: what kind of line a
  * step is, values written out on a line, lines with several settings, and
- * the keys rules and triggers are known by.
+ * the keys rules and messages are known by.
  */
 import type { ScriptLinePart, ScriptStatement } from "../ast";
 import type { SplatScript } from "../language";
 import {
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
-  TRIGGER_ID_KEY,
+  readMessageVariable,
 } from "../lexer";
 import { scriptIdKey } from "../ids";
 import {
@@ -37,8 +36,8 @@ export function scriptRuleKey(event: Pick<ScriptCall, "word" | "args">) {
   return `${event.word}\n${JSON.stringify(event.args)}`;
 }
 
-/** A trigger's name as it's matched: small letters, single spaces. */
-export function scriptTriggerKey(name: string): string {
+/** A message's name as it's matched: small letters, single spaces. */
+export function scriptMessageKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
@@ -71,15 +70,6 @@ export function givesBack(body: readonly ScriptStatement[]): boolean {
       (statement.type === "if" &&
         (statement.branches.some((branch) => givesBack(branch.body)) ||
           givesBack(statement.otherwise ?? []))),
-  );
-}
-
-/** "trigger my family", maybe with more after it (which is a mistake). */
-export function isFamilyRuleLine(line: ScriptLine): boolean {
-  return (
-    isWordToken(line.tokens[0], "trigger") &&
-    isWordToken(line.tokens[1], "my") &&
-    isWordToken(line.tokens[2], "family")
   );
 }
 
@@ -239,14 +229,13 @@ export function readLookLineCalls(
   return call ? [call] : [];
 }
 
-/** `{trigger id}`, or `{trigger id} @x`, among a line's tokens. */
-export function pointsAtTrigger(tokens: readonly PhraseToken[]): boolean {
+/** `{sender}`, or `{sender} @x`, among a line's tokens: an ID by its key. */
+export function pointsAt(tokens: readonly PhraseToken[], key: string): boolean {
   return tokens.some((token) =>
     token.type === "id"
-      ? scriptIdKey(token.value) === TRIGGER_ID_KEY
+      ? scriptIdKey(token.value) === key
       : token.type === "variable" &&
-        scriptIdKey(readTheirVariable(token.value)?.id ?? "") ===
-          TRIGGER_ID_KEY,
+        scriptIdKey(readTheirVariable(token.value)?.id ?? "") === key,
   );
 }
 
@@ -263,7 +252,7 @@ export function isVariableTell(splat: SplatScript, line: ScriptLine): boolean {
     who?.type === "variable" &&
     !readTheirVariable(who.value) &&
     !readPropertyVariable(who.value) &&
-    !readTriggerVariable(who.value) &&
+    !readMessageVariable(who.value) &&
     next?.type === "word" &&
     !scriptVariableLineWords(splat).has(next.value)
   );

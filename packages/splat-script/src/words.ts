@@ -253,9 +253,12 @@ export type WordDef<Id extends string = string> = {
    * hand it on.
    */
   readsValue?: true;
-  /** A rule the game starts: what its `trigger` brings, like `trigger power-up`. */
+  /** A rule the game starts: what its message brings, like `message power-up`. */
   brings?: readonly string[];
-  /** A rule the game starts at one thing among its owner's: its `{trigger id}` is that thing. */
+  /**
+   * A rule the game starts at one thing among those that share its
+   * owner's script: its `{message target}` is that thing.
+   */
   target?: true;
   /** It can change slowly: "over 2 seconds", "slowly" (see SCRIPT_GLIDES). */
   glides?: true;

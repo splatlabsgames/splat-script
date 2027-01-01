@@ -69,7 +69,7 @@ learn bake
 end`,
     Miller: `when I start
   wait 1 second
-  trigger "alarm"
+  broadcast "alarm"
   {Baker} bake
   @loaves = {Baker}'s @loaves
   {Baker}'s @loaves = 8

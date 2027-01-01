@@ -14,7 +14,8 @@ import {
   scriptVariableShown,
   scriptWordFits,
   scriptWordOf,
-  TRIGGER_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  SENDER_ID_KEY,
   type LineHooks,
   type LineReading,
   type PhraseToken,
@@ -57,7 +58,7 @@ export const VILLAGER_ASKS: ReadonlySet<string> = new Set([
 
 /**
  * A villager's rules that can run while the hero talks to them: talking,
- * Make offer, and a trigger, which a talk rule may send.
+ * Make offer, and a message, which a talk rule may broadcast.
  */
 export const VILLAGER_TALK_RULES: ReadonlySet<string> = new Set([
   "talked_to",
@@ -642,9 +643,9 @@ function memoryIsWhole(told: ScriptTold, reading: LineReading): null {
 }
 
 /**
- * In a block's script, one of its unit's blocks ({trigger id} in a rule
+ * In a block's script, one of its unit's blocks ({message target} in a rule
  * at a block, {this one}, {First Block}…, or all {Blocks}) takes a "my"
- * setting or a block's step: "{trigger id} pose is Used".
+ * setting or a block's step: "{message target} pose = Used".
  */
 function tellOwn(
   told: ScriptTold,
@@ -653,7 +654,8 @@ function tellOwn(
   const headKey = scriptIdKey(told.head);
   const ownBlock = told.all
     ? isBlocksKey(headKey)
-    : headKey === TRIGGER_ID_KEY ||
+    : headKey === MESSAGE_TARGET_KEY ||
+      headKey === SENDER_ID_KEY ||
       headKey === THIS_ONE_KEY ||
       isUnitBlockKey(headKey);
   if (characterOf(reading.owner) !== "block" || !ownBlock) return undefined;
@@ -673,8 +675,8 @@ function tellOwn(
       return call;
     }
   }
-  // In a when "alarm", {trigger id} can be a character: read on.
-  if (told.all || headKey !== TRIGGER_ID_KEY || !reading.inHeard) {
+  // Who sent a rule can be a character: read on.
+  if (told.all || headKey !== SENDER_ID_KEY) {
     reading.error(
       told.line,
       reading.say("splat-labs/block-tell-shape", { who: told.shown }),
@@ -771,16 +773,19 @@ export const SPLAT_LABS_LINE_HOOKS: LineHooks = {
     );
     return false;
   },
-  // "if trigger is from a boss": a check on who sent it.
+  // "if message is from a boss": a check on who sent it.
   fits(line, reading) {
+    // A sign's own words are "my message", which is no check.
     const checks = line.tokens.some(
       (token, index) =>
         index > 0 &&
-        isWordToken(token, "trigger") &&
+        (isWordToken(token, "message") || isWordToken(token, "sender")) &&
+        !isWordToken(line.tokens[index - 1], "my") &&
+        line.tokens[index - 1]?.type !== "id" &&
         isWordToken(line.tokens[index + 1], "is"),
     );
     if (!checks || (reading.inHeard && !reading.inFunction)) return true;
-    reading.error(line, reading.say("splat-labs/trigger-from-outside-heard"));
+    reading.error(line, reading.say("splat-labs/message-from-outside-heard"));
     return false;
   },
   // "all {Enemies} are beaten" is the game's own step, and so is

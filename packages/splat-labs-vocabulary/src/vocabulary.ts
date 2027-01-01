@@ -28,7 +28,7 @@ import {
 import { splatLabsPropertyProblem } from "./property-rules";
 import { SPLAT_LABS_RETIRED } from "./retired";
 import { SPLAT_LABS_REVIEW_HOOKS } from "./review-hooks";
-import { SPLAT_LABS_TRIGGER_VALUES } from "./trigger-values";
+import { SPLAT_LABS_MESSAGE_VALUES } from "./message-values";
 import { SCRIPT_READ_WORDS } from "./words";
 
 /**
@@ -141,7 +141,15 @@ export const SPLAT_LABS = defineVocabulary({
   entities: SPLAT_LABS_ENTITIES,
   properties: SPLAT_LABS_PROPERTIES,
   propertySteps: SPLAT_LABS_PROPERTY_STEPS,
-  triggerValues: SPLAT_LABS_TRIGGER_VALUES,
+  messageValues: SPLAT_LABS_MESSAGE_VALUES,
+  // What the checks on a message's sender were, for the converter.
+  was: {
+    phrases: [
+      { was: "trigger is making deals", now: "sender is making deals" },
+      { was: "trigger is from", now: "message is from" },
+    ],
+    ids: { trigger_from: "message_from", trigger_family: "parent" },
+  },
   parts: SPLAT_LABS_PARTS,
   ownerTraits: SPLAT_LABS_OWNER_TRAITS,
   words: SCRIPT_READ_WORDS,

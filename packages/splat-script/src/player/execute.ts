@@ -5,7 +5,8 @@
 import { SCRIPT_WORD_DEPTH, type ScriptCounter } from "../ast";
 import { scriptBuiltinValue } from "../builtins";
 import type { ScriptCondition } from "../conditions";
-import { variableOfScriptId } from "../ids";
+import { scriptIdKey, variableOfScriptId } from "../ids";
+import { SIBLINGS_ID_KEY } from "../lexer";
 import {
   isScriptList,
   isScriptPointer,
@@ -47,8 +48,8 @@ import type {
   ScriptSender,
 } from "./types";
 
-/** How many triggers deep one can be set off inside another's "when". */
-export const SCRIPT_TRIGGER_DEPTH = 8;
+/** How many messages deep one can be set off inside another's "when". */
+export const SCRIPT_MESSAGE_DEPTH = 8;
 
 /**
  * A "repeat all {Ghosts}" counts too, from 0, under a name no @variable can
@@ -157,10 +158,10 @@ function runInstruction(
     case "call":
       callFunction(turn, run, instruction);
       return;
-    case "trigger":
-      sendTrigger(turn, run, instruction);
+    case "broadcast":
+      broadcast(turn, run, instruction);
       return;
-    case "stopTriggering":
+    case "stopMessage":
       run.step += 1;
       if (run.event) turn.parts.together?.stopped.add(run.event.token);
       return;
@@ -192,6 +193,12 @@ function giveBack(turn: Turn, instruction: Does<"return"> | undefined): void {
     return;
   }
   run.calls = run.calls!.length > 1 ? run.calls!.slice(0, -1) : undefined;
+  // A started rule is over: the rule that started it has its own sender,
+  // message and target again.
+  if (back.rule) {
+    delete run.event;
+    Object.assign(run, back.rule);
+  }
   run.fn = back.fn;
   run.step = back.step;
   run.counts = back.counts;
@@ -546,17 +553,26 @@ function runBuiltin(
   run.step += 1;
 }
 
-function callFunction(
-  turn: Turn,
-  run: ScriptRun,
-  { fn, params, values, result, log }: Does<"call">,
-): void {
-  // Functions can call functions only so deep; past that, skipped.
+function callFunction(turn: Turn, run: ScriptRun, call: Does<"call">): void {
+  const { fn, params, values, result, log } = call;
+  // Functions can call functions only so deep; past that, skipped. A rule
+  // that a line starts counts as one, which stops a rule that starts itself.
   if ((run.calls?.length ?? 0) >= SCRIPT_WORD_DEPTH) {
     run.results = resultsWith(run.results, result, NOTHING);
     run.step += 1;
     return;
   }
+  // "do when I start with 3": the rule's message, read before it has one.
+  const message = call.rule
+    ? messageFrom(
+        turn,
+        run,
+        "",
+        `${turn.token(run)}|do`,
+        values.map((value) => turn.value(value)),
+        call.names,
+      )
+    : undefined;
   const frame: ScriptFrame = params.map((param, index) => [
     param,
     turn.value(values[index]),
@@ -580,12 +596,54 @@ function callFunction(
       counts: run.counts,
       ...(run.results ? { results: run.results } : {}),
       ...(result === undefined ? {} : { into: result }),
+      ...(message
+        ? {
+            rule: {
+              ...(run.event ? { event: run.event } : {}),
+              ...(run.brings ? { brings: run.brings } : {}),
+              ...(run.at ? { at: run.at } : {}),
+            },
+          }
+        : {}),
     },
   ];
   run.fn = fn;
   run.step = 0;
   run.counts = [];
   run.results = undefined;
+  if (!message) return;
+  // A started rule has a sender and a message of its own, nothing a game's
+  // event brings, and no thing it happened at.
+  run.event = message;
+  delete run.brings;
+  delete run.at;
+}
+
+/** The message a line of this script sends, with these values. */
+function messageFrom(
+  turn: Turn,
+  run: ScriptRun,
+  key: string,
+  token: string,
+  values: ScriptValue[],
+  names: readonly string[] | undefined,
+): ScriptEvent {
+  const { world } = turn;
+  const who = idOfWho(world.who);
+  const sender: ScriptSender = turn.parts.game.sender?.(turn.own) ?? {
+    name: who,
+    id: world.id ?? who,
+    ref: world.id ?? who,
+  };
+  return {
+    ...sender,
+    key,
+    token,
+    values,
+    ...(names ? { names: [...names] } : {}),
+    sentBy: turn.sentBy(),
+    depth: (run.event?.depth ?? 0) + 1,
+  };
 }
 
 /** Values a line gave another script, for the log: ", with 2, "Hi"". */
@@ -593,66 +651,43 @@ function withValues(values: readonly ScriptValue[]): string {
   return values.length ? `, with ${values.map(scriptLogValue).join(", ")}` : "";
 }
 
-/** `trigger "alarm"`: every script hears it, once the game hands it on. */
-function sendTrigger(
-  turn: Turn,
-  run: ScriptRun,
-  trigger: Does<"trigger">,
-): void {
+/** `broadcast "alarm"`: every script hears it, once the game hands it on. */
+function broadcast(turn: Turn, run: ScriptRun, step: Does<"broadcast">): void {
   run.step += 1;
-  const { state, world } = turn;
-  const { log } = trigger;
+  const { state } = turn;
+  const { log } = step;
   const depth = (run.event?.depth ?? 0) + 1;
-  /** What a trigger from this script brings, with these values. */
-  const brought = (
-    key: string,
-    token: string,
-    values: ScriptValue[],
-  ): ScriptEvent => {
-    const who = idOfWho(world.who);
-    const sender: ScriptSender = turn.parts.game.sender?.(turn.own) ?? {
-      name: who,
-      id: world.id ?? who,
-      ref: world.id ?? who,
-    };
-    return {
-      ...sender,
-      key,
-      token,
-      values,
-      ...(trigger.names ? { names: trigger.names } : {}),
-      sentBy: turn.sentBy(),
-      depth,
-    };
-  };
-  if (trigger.spy !== undefined) {
+  /** What a message from this script brings, with these values. */
+  const brought = (key: string, token: string, values: ScriptValue[]) =>
+    messageFrom(turn, run, key, token, values, step.names);
+  if (step.spy !== undefined) {
     startSpy(
       turn,
       run,
-      trigger.spy,
+      step.spy,
       {
-        values: trigger.values.map((value) => turn.value(value)),
-        ...(trigger.names ? { names: trigger.names } : {}),
+        values: step.values.map((value) => turn.value(value)),
+        ...(step.names ? { names: step.names } : {}),
         brought,
       },
       log,
     );
     return;
   }
-  if (depth > SCRIPT_TRIGGER_DEPTH) {
+  if (depth > SCRIPT_MESSAGE_DEPTH) {
     if (log !== undefined)
       turn.report(
-        `${log}: skipped, it was set off inside ${SCRIPT_TRIGGER_DEPTH} other triggers`,
+        `${log}: skipped, it was set off inside ${SCRIPT_MESSAGE_DEPTH} other messages`,
       );
     return;
   }
-  const values = trigger.values.map((value) => turn.value(value));
-  const token = `${turn.token(run)}|trigger`;
-  const event = brought(trigger.key, token, values);
-  turn.effect({ kind: "trigger", name: trigger.name, event });
+  const values = step.values.map((value) => turn.value(value));
+  const token = `${turn.token(run)}|broadcast`;
+  const event = brought(step.key, token, values);
+  turn.effect({ kind: "broadcast", name: step.name, event });
   const logged = log !== undefined && turn.logging;
-  if (!trigger.go)
-    state.triggering = {
+  if (!step.go)
+    state.broadcasting = {
       token,
       startTick: turn.tick,
       ...(logged ? { log } : {}),
@@ -671,13 +706,16 @@ function tell(turn: Turn, run: ScriptRun, told: Does<"tell">): void {
   const token = turn.token(run);
   // "all @ghosts attack": each thing the @variable holds, told on its own
   // and all waited on.
+  // "all {Siblings} cheer": the same, since the game doesn't know the name.
   const each =
-    told.all && variableOfScriptId(told.id) !== undefined
+    told.all &&
+    (variableOfScriptId(told.id) !== undefined ||
+      scriptIdKey(told.id) === SIBLINGS_ID_KEY)
       ? turn.things(told.id).map((thing) => thing.ref)
       : undefined;
   if (each?.length === 0)
     turn.report(`There are none to tell, so it was skipped`);
-  // "{trigger id} attack": the thing that sent the trigger.
+  // "{sender} attack": the thing that sent the message.
   const id = each ? (each[0] ?? SCRIPT_NO_THING) : turn.thing(told.id);
   const command = told.command && {
     word: told.command.word,

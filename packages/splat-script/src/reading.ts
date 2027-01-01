@@ -69,11 +69,11 @@ export type ScriptIdEntry = {
 export type ScriptIds = ReadonlyMap<string, ScriptIdEntry>;
 
 /**
- * The game's triggers: the names `when "…"` lines hear, and for each name
- * a `trigger "…"` sends, the @values it sends by name (null: some send
- * values in order, so their names aren't known). Keys: scriptTriggerKey.
+ * The game's messages: the names `when "…"` lines hear, and for each name
+ * a `broadcast "…"` sends, the @values it sends by name (null: some send
+ * values in order, so their names aren't known). Keys: scriptMessageKey.
  */
-export type ScriptTriggerIndex = {
+export type ScriptMessageIndex = {
   heard: ReadonlySet<string>;
   sent: ReadonlyMap<string, ReadonlySet<string> | null>;
 };
@@ -96,7 +96,7 @@ export type ScriptScopes = {
   /**
    * The family the script's owner is in: its functions come before the
    * shared ones, its @variables are the owner's too, and its rules are
-   * what "trigger my family" runs.
+   * what "parent" runs.
    */
   family?: {
     name?: string;
@@ -129,8 +129,8 @@ export type ScriptReadContext = {
   sources?: ScriptSources;
   /** The libraries read so far, by name. For the language's own files. */
   libraries?: Map<string, ParsedScript>;
-  /** Every trigger in the game's scripts, for the tips. */
-  triggers?: ScriptTriggerIndex;
+  /** Every message in the game's scripts, for the tips. */
+  messages?: ScriptMessageIndex;
   /**
    * Every script's lines that set the game's shared @variables (see
    * scriptVariableSets), for the notes types give: a line that sets
@@ -291,7 +291,7 @@ export type ScriptCheckName =
   | "ids"
   | "properties"
   | "their-variables"
-  | "triggers"
+  | "messages"
   | "lists"
   | "types";
 

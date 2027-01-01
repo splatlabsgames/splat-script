@@ -75,10 +75,14 @@ test("every rule of the grammar is used, and every one used is there", () => {
 });
 
 for (const [file, page] of pages)
-  for (const { at, owner, scripts, libraries, skipsGrammar } of specScripts(
-    file,
-    page,
-  )) {
+  for (const {
+    at,
+    owner,
+    scripts,
+    libraries,
+    families,
+    skipsGrammar,
+  } of specScripts(file, page)) {
     if (skipsGrammar) continue;
     test(`${at} fits the grammar if it reads`, () => {
       const sources = [
@@ -86,7 +90,10 @@ for (const [file, page] of pages)
           source,
           owner: specOwnerOf(who, owner),
         })),
-        ...[...libraries.values()].map((source) => ({ source, owner })),
+        ...[...libraries.values(), ...families.values()].map((source) => ({
+          source,
+          owner,
+        })),
       ];
       for (const { source, owner: whose } of sources) {
         const { problems } = village.parseStrict(source, {

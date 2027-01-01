@@ -90,15 +90,15 @@ export type ScriptPlayer<Game extends ScriptGame = ScriptGame> = {
    */
   together<Result>(work: () => Result): Result;
   /**
-   * A trigger reaching a script: it starts on the script's next turn, when
+   * A message reaching a script: it starts on the script's next turn, when
    * the script has a `when` for it.
    */
   hear(
     state: ScriptState<Game> | undefined,
     event: ScriptEvent<Game>,
   ): ScriptState<Game> | undefined;
-  /** Whether the program with this key has a rule for a trigger. */
-  hears(program: number, trigger: string): boolean;
+  /** Whether the program with this key has a rule for a message. */
+  hears(program: number, name: string): boolean;
 };
 
 export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
@@ -208,7 +208,7 @@ export function createScriptPlayer<Game extends ScriptGame = ScriptGame>(
       if (!state || !programs.hears(state.program, event.key)) return state;
       return { ...state, heard: [...(state.heard ?? []), event] };
     },
-    hears: (program, trigger) => programs.hears(program, trigger),
+    hears: (program, name) => programs.hears(program, name),
   };
   // aislop-ignore-next-line ai-slop/double-type-assertion -- handed back with the game's own types
   return player as unknown as ScriptPlayer<Game>;

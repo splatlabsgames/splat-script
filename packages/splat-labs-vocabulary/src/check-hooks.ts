@@ -2,7 +2,7 @@
  * Reads the Splat Labs games' own checks on an "if" line: how near things
  * are ("the {Hero} is near", "{Door} is within 5 blocks of me"), what the
  * hero carries, whether a door is locked or a switch on, who sent a
- * trigger, how many of a family are left, and what "I am" (underground,
+ * message, how many of a family are left, and what "I am" (underground,
  * tilting, spinning, below the map). Their grammar is too irregular for
  * patterns, and each slip has its own advice, so they are code. Splat
  * Script reads everything else: values, lists, chance, "and", "or", "not".
@@ -26,7 +26,7 @@ import {
 
 import {
   SCRIPT_HERO_NEAR_BLOCKS,
-  SCRIPT_TRIGGER_FROM,
+  SCRIPT_MESSAGE_FROM,
   SPLAT_LABS_CHECK_UNITS,
   type ScriptBurrowPhase,
   type ScriptHeroHas,
@@ -552,18 +552,21 @@ function readCheck(line: CheckHookLine): Read | undefined {
 
   if (rest[0]?.type === "id") return readThing(line, rest[0].value, place);
 
-  // "trigger is from a boss", "not trigger is from me", "trigger is making
-  // deals": who sent the trigger a `when "…"` heard.
-  if (first === "trigger" && wordAt(rest, 1) === "is") {
-    if (wordAt(rest, 2) === "not") return wrong("check-trigger-not");
+  // "message is from a boss", "not message is from me", "sender is making
+  // deals": who sent the message a `when "…"` heard.
+  if ((first === "message" || first === "sender") && wordAt(rest, 1) === "is") {
+    if (wordAt(rest, 2) === "not") return wrong("check-message-not");
     const said = rest
       .slice(2)
       .map((token) => (token.type === "word" ? token.value : "\u0000"))
       .filter((word) => word !== "a" && word !== "an" && word !== "the")
       .join(" ");
-    const from = SCRIPT_TRIGGER_FROM.get(said);
-    if (!from) return wrong("check-trigger-from");
-    return { atom: { kind: "trigger_from", from } };
+    const from = SCRIPT_MESSAGE_FROM.get(said);
+    // A message is from someone, and it is the sender who makes deals.
+    if (!from || (from === "deals") !== (first === "sender")) {
+      return wrong("check-message-from");
+    }
+    return { atom: { kind: "message_from", from } };
   }
 
   // "the game is online", "the game is offline".

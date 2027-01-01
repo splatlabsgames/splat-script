@@ -33,9 +33,11 @@ import {
   SCRIPT_WRITTEN_MARK,
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
+  readMessageVariable,
   SHARED_VARIABLE,
-  TRIGGER_ID_KEY,
+  SENDER_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  SIBLINGS_ID_KEY,
 } from "./lexer";
 import { isScriptMath, type ScriptMath, scriptMathVariables } from "./math";
 import { readPathVariable } from "./paths";
@@ -154,7 +156,9 @@ function idType(
   if (key === "me") return ownerType(splat, owner);
   const entity = scriptEntityOf(splat, id);
   if (entity?.type) return entity.type;
-  if (key === TRIGGER_ID_KEY) return { pointer: SCRIPT_THING };
+  if (key === SENDER_ID_KEY || key === MESSAGE_TARGET_KEY)
+    return { pointer: SCRIPT_THING };
+  if (key === SIBLINGS_ID_KEY) return { list: SCRIPT_THING };
   const entry = ids?.get(key);
   if (!entry) return undefined;
   return (
@@ -269,7 +273,7 @@ function valueType(
 /**
  * The shared @variable a name in a script is, or undefined for one of its
  * own: a function's @values, a "repeat for" counter, one of the script's
- * own, someone else's (`{Guard} @x`), a property or a trigger's.
+ * own, someone else's (`{Guard} @x`), a property or a message's.
  */
 function sharedName(
   name: string,
@@ -283,7 +287,7 @@ function sharedName(
     locals.has(name) ||
     readTheirVariable(name) ||
     readPropertyVariable(name) ||
-    readTriggerVariable(name) !== undefined
+    readMessageVariable(name) !== undefined
   )
     return undefined;
   return name;

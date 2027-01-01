@@ -122,7 +122,7 @@ It logs:
 <!-- /gives -->
 
 `1st`, `2nd`, `3rd`, `4th` and `5th` are read as the numbers 1 to 5 where they stand
-between `trigger` and `value`, and nowhere else.
+between `message` and `value`, and nowhere else.
 
 Between a letter or digit and a letter, a `-` is only a gap: `a 1-in-3 chance`
 is `a 1 in 3 chance`.
@@ -148,6 +148,10 @@ A backslash keeps the next letter as it is:
 | `\(`    | `(`, without starting [code](#code-in-quotes) |
 
 `\shared` is the word "shared" in front of a variable, shown as a word.
+`\message` and `\sender` do the same for those two words, where what follows
+would make them [what a message brought](07-messages.md#hearing):
+`"The secret \message @code"` shows the word "message" and the script's own
+`@code`.
 
 A quote that is not closed is a structural error. The strict reader reports
 `strict.open-quote` and returns no executable rules for that script.
@@ -219,8 +223,8 @@ Twice 2 is 4 (really)
 
 A variable can also stand in quotes with no brackets, as `@coins`,
 `shared @coins` or `{Baker}'s @loaves`, and so can what a
-[trigger](07-triggers.md) brought: `trigger @count`, `trigger 1st value`,
-`trigger name`. These are only filled in when a **step shows or writes** the
+[message](07-messages.md#hearing) brought: `message @count`,
+`message 1st value`, `sender name`. These are only filled in when a **step shows or writes** the
 words, like `log` or a game's `say`. Words that are kept, compared or changed hold them as written, so there they need
 the brackets.
 
@@ -327,9 +331,9 @@ and the last are left out.)
 Their lines count toward a script's [limits](12-reference.md#limits) as any
 lines do, and what they say toward the letters a value can hold.
 
-A [trigger's name](07-triggers.md), a [test's name](06-steps.md#log-and-test) and a
-[file's name](06-steps.md#a-files-name) are on one line. A line break in a trigger's
-name is the error `trigger.name-one-line`, one in a test's name is
+A [message's name](07-messages.md), a [test's name](06-steps.md#log-and-test) and a
+[file's name](06-steps.md#a-files-name) are on one line. A line break in a message's
+name is the error `broadcast.name-one-line`, one in a test's name is
 `test.name-one-line`, and one in a file's name is `file.bad-name`.
 
 Words that are never closed take the rest of the script with them. That is a
@@ -408,7 +412,7 @@ A reader gives this problem:
 <!-- /gives -->
 
 Commas separate a list's values, a record's names, function parameters, call
-arguments, trigger values, and answer choices. They are not decorative
+arguments, a message's values, and answer choices. They are not decorative
 punctuation.
 
 ## A line that carries on

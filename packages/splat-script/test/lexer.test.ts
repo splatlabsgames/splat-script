@@ -9,9 +9,10 @@ import {
   scriptVariableShown,
   scriptWhoOfId,
   theirVariable,
-  triggerOwnRead,
-  triggerOwnSource,
-  triggerValueOf,
+  messageOwnRead,
+  messageWrittenSource,
+  SCRIPT_PLAIN_WORD,
+  messageValueOf,
   type ScriptToken,
 } from "../src/index";
 import { lexStrictScript } from "../src/lexer";
@@ -56,20 +57,20 @@ test("the language reads words, numbers, quotes, @variables and IDs with no voca
 });
 
 test("another's @variable and what a trigger brought are one value each", () => {
-  assert.deepEqual(read(plain, "if {Guard}'s @coins is trigger @amount"), [
+  assert.deepEqual(read(plain, "if {Guard}'s @coins is message @amount"), [
     ["word", "if"],
     ["variable", theirVariable("Guard", "coins")],
     ["word", "is"],
-    ["variable", "trigger:amount"],
+    ["variable", "message:amount"],
   ]);
-  assert.deepEqual(read(plain, "log trigger 2nd value"), [
+  assert.deepEqual(read(plain, "log message 2nd value"), [
     ["word", "log"],
-    ["variable", "trigger:#2"],
+    ["variable", "message:#2"],
   ]);
   // Every game's triggers know their name and who sent them.
-  assert.deepEqual(read(plain, "log trigger name"), [
+  assert.deepEqual(read(plain, "log sender name"), [
     ["word", "log"],
-    ["variable", "trigger:.name"],
+    ["variable", "message:.name"],
   ]);
 });
 
@@ -182,24 +183,36 @@ test("a step that names a property keeps it as words", () => {
   ]);
 });
 
-test("a game's own trigger values, written with a space or a hyphen", () => {
-  for (const line of ["log trigger parcel size", "log trigger parcel-size"])
+test("a game's own message values, written with a space or a hyphen", () => {
+  for (const line of ["log message parcel size", "log message parcel-size"])
     assert.deepEqual(
       read(robots, line)[1],
-      ["variable", "trigger:.parcel-size"],
+      ["variable", "message:.parcel-size"],
       line,
     );
-  assert.equal(triggerOwnRead(robots, "Parcel Size"), ".parcel-size");
-  assert.equal(triggerOwnRead(plain, "parcel size"), undefined);
-  assert.equal(triggerOwnSource(robots), "name|id|aisle|parcel[- ]size");
-  assert.deepEqual(triggerValueOf(robots, "trigger:.parcel-size")?.choices, [
+  assert.equal(messageOwnRead(robots, "Parcel Size"), ".parcel-size");
+  assert.equal(messageOwnRead(plain, "parcel size"), undefined);
+  // What stands in words in quotes: the message's after "message", who
+  // sent it after "sender", and neither after the mark a backslash leaves.
+  const written = new RegExp(messageWrittenSource(robots), "gi");
+  assert.deepEqual(
+    `message aisle, message parcel-size, sender name, sender aisle, ${SCRIPT_PLAIN_WORD}message aisle`.match(
+      written,
+    ),
+    ["message aisle", "message parcel-size", "sender name"],
+  );
+  assert.deepEqual(read(robots, 'log "a \\message aisle"')[1], [
+    "text",
+    `a ${SCRIPT_PLAIN_WORD}message aisle`,
+  ]);
+  assert.deepEqual(messageValueOf(robots, "message:.parcel-size")?.choices, [
     "small",
     "big",
   ]);
   // In a game without it, the words stay words.
-  assert.deepEqual(read(plain, "log trigger parcel size"), [
+  assert.deepEqual(read(plain, "log message parcel size"), [
     ["word", "log"],
-    ["word", "trigger"],
+    ["word", "message"],
     ["word", "parcel"],
     ["word", "size"],
   ]);
@@ -262,8 +275,8 @@ test("values are shown as a kid would write them", () => {
   assert.equal(shown("count"), "@count");
   assert.equal(shown("shared:count"), "shared @count");
   assert.equal(shown(theirVariable("Bolt", "count")), "{Bolt} @count");
-  assert.equal(shown("trigger:#2"), "trigger 2nd value");
-  assert.equal(shown("trigger:.parcel-size"), "trigger parcel-size");
+  assert.equal(shown("message:#2"), "message 2nd value");
+  assert.equal(shown("message:.parcel-size"), "message parcel-size");
   assert.equal(
     shown(propertyVariable({ property: "battery", who: "me" })),
     "my battery",

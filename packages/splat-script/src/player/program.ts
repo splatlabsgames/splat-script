@@ -1,7 +1,7 @@
 /**
  * A read script made ready to run: each rule's and function's steps laid
  * out as a list of simple instructions (do, branch, jump, repeat, loop,
- * call, tell, trigger…), with jumps pointing at places in the list. A check
+ * call, tell, message…), with jumps pointing at places in the list. A check
  * joined with "and" or "or" whose parts use functions is tested a part at a
  * time, so a part that isn't needed isn't worked out. Programs are kept, by
  * the script and its owner, so each is made once.
@@ -32,7 +32,7 @@ import { scriptOwnVariables } from "../parse";
 import type { ScriptArgs, ScriptValueArg } from "../phrases";
 import type { ScriptProblem } from "../problems";
 import { scriptLearns } from "../read/names";
-import { scriptRuleKey, scriptTriggerKey } from "../read/statement-helpers";
+import { scriptRuleKey, scriptMessageKey } from "../read/statement-helpers";
 import type { ScriptScopes } from "../reading";
 import {
   scriptOwnerIs,
@@ -47,20 +47,20 @@ import {
  */
 export type ScriptInstruction =
   | { op: "do"; word: string; args: ScriptArgs; log?: string }
-  /** `trigger "alarm" with …`: set off every `when "alarm"` (ScriptTrigger). */
+  /** `broadcast "alarm" with …`: set off every `when "alarm"` (ScriptBroadcast). */
   | {
-      op: "trigger";
+      op: "broadcast";
       key: string;
       name: string;
       values: ScriptValueArg[];
       names?: string[];
       go?: true;
-      /** `trigger @spy`: the @variable whose spy's rule it starts. */
+      /** `do @spy`: the @variable whose spy's rule it starts. */
       spy?: string;
       log?: string;
     }
-  /** "stop triggering": the listeners after this one don't hear it. */
-  | { op: "stopTriggering" }
+  /** "stop the message": the listeners after this one don't hear it. */
+  | { op: "stopMessage" }
   /**
    * Starts a repeat; `end` is the index of its "loop". With a variable,
    * how many times is read now.
@@ -120,6 +120,13 @@ export type ScriptInstruction =
       log?: string;
       /** Run for its value: where in the run's `results` it goes. */
       result?: number;
+      /**
+       * `do when I start`, `parent when I start`: `fn` holds a rule's steps.
+       * It takes no @values: `values` are its message, with their `names`
+       * when they were given by name.
+       */
+      rule?: true;
+      names?: string[];
     }
   /**
    * A built-in function (builtins.ts), like "the date": worked out at once,
@@ -162,7 +169,7 @@ export type ScriptInstruction =
     };
 
 /** Increment when saved instruction positions or continuation formats change. */
-export const SCRIPT_COMPILER_VERSION = 2 as const;
+export const SCRIPT_COMPILER_VERSION = 3 as const;
 
 /** A script made ready to run (see ScriptPlayer.program). */
 export type ScriptProgram = {
@@ -193,9 +200,14 @@ export type ScriptProgram = {
    * the script's own.
    */
   functions: readonly (readonly ScriptInstruction[])[];
+  /**
+   * Where in `functions` the rules' own steps start, after every function:
+   * a rule that a line starts ("do when I start") runs as a function does.
+   */
+  rulesAt: number;
   /** The events it has rules for, so a game only works out those. */
   listens: ReadonlySet<string>;
-  /** Its `when "alarm"` rules, by the trigger's name (scriptTriggerKey). */
+  /** Its `when "alarm"` rules, by the message's name (scriptMessageKey). */
   heard: ReadonlyMap<string, number[]>;
   /**
    * The words its owner can use. A step it can't do (one in a function of
@@ -248,14 +260,14 @@ function filesOf(setup: readonly ScriptInstruction[]): ScriptFileRead[] {
   return files;
 }
 
-/** A program's `when "alarm"` rules, by the trigger's name. */
+/** A program's `when "alarm"` rules, by the message's name. */
 function heardRules(
   rules: readonly { event: string; args: ScriptArgs }[],
 ): Map<string, number[]> {
   const heard = new Map<string, number[]>();
   rules.forEach((rule, index) => {
     if (rule.event !== "heard" || rule.args.text === undefined) return;
-    const key = scriptTriggerKey(rule.args.text);
+    const key = scriptMessageKey(rule.args.text);
     heard.set(key, [...(heard.get(key) ?? []), index]);
   });
   return heard;
@@ -528,10 +540,12 @@ function compile(
   /** The functions this code can call: each one's number in `functions`. */
   functions: ReadonlyMap<string, { fn: number; params: string[] }> = new Map(),
   /**
-   * The family rule this rule takes the place of, for its `trigger my
-   * family` lines: the family's steps, and the functions they call.
+   * The family rule this rule takes the place of, for its `parent` lines:
+   * the family's steps, and the functions they call.
    */
   family?: FamilyRuleCode,
+  /** What a line can start by name: rules, and the family's functions. */
+  started?: StartedCode,
 ) {
   /** The functions the next "if"'s first check uses (compileCheck places them). */
   let checkCalls: ScriptOwnCall[] = [];
@@ -544,6 +558,7 @@ function compile(
         breaks,
         functions,
         family,
+        started,
       );
   };
   // The steps a statement compiles to are its line's; the steps inside it
@@ -602,7 +617,10 @@ function compile(
         });
         continue;
       }
-      const called = functions.get(statement.name);
+      // "parent cheer": the family's, whatever the script has of its own.
+      const called = statement.family
+        ? started?.familyFunctions.get(statement.name)
+        : functions.get(statement.name);
       if (called)
         code.push({
           op: "call",
@@ -636,10 +654,10 @@ function compile(
       });
       continue;
     }
-    if (statement.type === "trigger") {
+    if (statement.type === "broadcast") {
       code.push({
-        op: "trigger",
-        key: scriptTriggerKey(statement.name),
+        op: "broadcast",
+        key: scriptMessageKey(statement.name),
         name: statement.name,
         values: statement.values,
         ...(statement.names ? { names: statement.names } : {}),
@@ -649,14 +667,34 @@ function compile(
       });
       continue;
     }
-    if (statement.type === "stopTriggering") {
-      code.push({ op: "stopTriggering" });
+    if (statement.type === "stopMessage") {
+      code.push({ op: "stopMessage" });
       continue;
     }
-    if (statement.type === "familyRule") {
+    if (statement.type === "familyRule" && !statement.rule) {
       // The family's steps, read as the family's (its functions, its
       // "stop repeating"s), right here; none when it has no such rule.
-      if (family) compile(family.body, code, [], family.functions);
+      if (family)
+        compile(family.body, code, [], family.functions, undefined, started);
+      continue;
+    }
+    if (statement.type === "familyRule" || statement.type === "ownRule") {
+      // A rule named by its first line runs as a function with no @values
+      // does. None when there is no such rule.
+      const rule = statement.type === "ownRule" ? statement : statement.rule!;
+      const fn = (
+        statement.type === "ownRule" ? started?.rules : started?.familyRules
+      )?.get(rule.key);
+      if (fn !== undefined)
+        code.push({
+          op: "call",
+          fn,
+          params: [],
+          values: rule.values ?? [],
+          ...(rule.names ? { names: rule.names } : {}),
+          rule: true,
+          ...log,
+        });
       continue;
     }
     if (statement.type === "break") {
@@ -676,14 +714,14 @@ function compile(
           branch.log === undefined ? {} : { log: branch.log },
         );
         checkCalls = [];
-        compile(branch.body, code, breaks, functions, family);
+        compile(branch.body, code, breaks, functions, family, started);
         const jump = { op: "jump" as const, to: 0 };
         code.push(jump);
         jumps.push(jump);
         pointCheckExits(fails, code.length);
       }
       if (statement.otherwise)
-        compile(statement.otherwise, code, breaks, functions, family);
+        compile(statement.otherwise, code, breaks, functions, family, started);
       for (const jump of jumps) jump.to = code.length;
       continue;
     }
@@ -714,7 +752,7 @@ function compile(
           condition,
           until.calls,
           code,
-          (calls) => compile(calls, code, own, functions, family),
+          (calls) => compile(calls, code, own, functions, family, started),
           {},
         );
         const done = {
@@ -741,12 +779,12 @@ function compile(
             ? callsByPart(condition.atoms, until.calls)
             : undefined;
         if (!parted) {
-          compile(until.calls, code, own, functions, family);
+          compile(until.calls, code, own, functions, family, started);
           checks.push({ op: "until", condition, to: 0, ...log });
           code.push(checks[0]!);
         } else
           condition.atoms.forEach((atom, index) => {
-            compile(parted[index]!, code, own, functions, family);
+            compile(parted[index]!, code, own, functions, family, started);
             const part = { join: condition.join, atoms: [atom] };
             if (
               condition.join === "or" ||
@@ -778,7 +816,7 @@ function compile(
       }
     }
     pointCheckExits(toBody, code.length);
-    compile(statement.body, code, own, functions, family);
+    compile(statement.body, code, own, functions, family, started);
     repeat.end = code.length;
     code.push({ op: "loop", start });
     for (const out of own) {
@@ -792,10 +830,22 @@ function compile(
   return code;
 }
 
-/** A family's rule, for the `trigger my family` lines of the rule hiding it. */
+/** A family's rule, for the `parent` lines of the rule hiding it. */
 type FamilyRuleCode = {
   body: readonly ScriptStatement[];
   functions: ReadonlyMap<string, { fn: number; params: string[] }>;
+};
+
+/**
+ * What a line can start by name, each by its number in `functions`: the
+ * rule an event would start (`do when I start`), the family's own steps
+ * for one (`parent when I start`), both by scriptRuleKey, and the family's
+ * functions that aren't secret (`parent cheer`).
+ */
+type StartedCode = {
+  rules: ReadonlyMap<string, number>;
+  familyRules: ReadonlyMap<string, number>;
+  familyFunctions: ReadonlyMap<string, { fn: number; params: string[] }>;
 };
 
 type CompiledFunctions = {
@@ -912,7 +962,7 @@ export class ScriptPrograms {
   private readonly families = new Kept<ReturnType<ScriptPrograms["read"]>>(
     MOST_FAMILIES,
   );
-  /** The triggers each program listens for, by its key. */
+  /** The messages each program listens for, by its key. */
   private readonly heardByKey = new Map<number, ReadonlySet<string>>();
   /** The words that make a @variable of the script's own (`my @x is …`). */
   private readonly ownWords: ReadonlySet<string>;
@@ -931,9 +981,9 @@ export class ScriptPrograms {
     );
   }
 
-  /** Whether the program with this key has a rule for a trigger. */
-  hears(program: number, trigger: string): boolean {
-    return this.heardByKey.get(program)?.has(trigger) === true;
+  /** Whether the program with this key has a rule for a message. */
+  hears(program: number, name: string): boolean {
+    return this.heardByKey.get(program)?.has(name) === true;
   }
 
   private allowedWords(owner: ScriptOwner): ReadonlySet<string> {
@@ -1088,6 +1138,7 @@ export class ScriptPrograms {
       setup: [],
       rules: [],
       functions: [],
+      rulesAt: 0,
       tellable: new Map(),
       learned: new Map(),
       tracks: false,
@@ -1171,9 +1222,42 @@ export class ScriptPrograms {
       if (!familyWords.some((each) => each.secret && each.name === word.name))
         familyNames.set(word.name, { fn: ownAt(index), params: word.params });
     });
+    // Every rule has a place among the functions too, for the lines that
+    // start one by name: the places are worked out before anything is
+    // compiled, since a function may start a rule. A family's rule that the
+    // member's own hides has a second place, for the family's own steps.
+    const joined = joinRules(ofFamily?.rules ?? [], parsed.rules);
+    const rulesAt = before + familyWords.length + parsed.words.length;
+    const hidden = joined.filter((rule) => rule.family && rule.own);
+    const started = {
+      rules: new Map<string, number>(),
+      familyRules: new Map<string, number>(),
+      familyFunctions: new Map(
+        familyWords.flatMap((word, index) =>
+          word.secret
+            ? []
+            : [[word.name, { fn: familyAt(index), params: word.params }]],
+        ),
+      ),
+    };
+    joined.forEach((rule, index) => {
+      const key = ruleKey(rule.first);
+      if (!started.rules.has(key)) started.rules.set(key, rulesAt + index);
+      if (rule.family && !started.familyRules.has(key))
+        started.familyRules.set(
+          key,
+          rule.own
+            ? rulesAt + joined.length + hidden.indexOf(rule)
+            : rulesAt + index,
+        );
+    });
     functions.push(
-      ...familyWords.map((word) => compile(word.body, [], [], familyNames)),
-      ...parsed.words.map((word) => compile(word.body, [], [], names)),
+      ...familyWords.map((word) =>
+        compile(word.body, [], [], familyNames, undefined, started),
+      ),
+      ...parsed.words.map((word) =>
+        compile(word.body, [], [], names, undefined, started),
+      ),
     );
     const tellable = new Map<string, { fn: number; params: string[] }>();
     if (shared)
@@ -1191,34 +1275,41 @@ export class ScriptPrograms {
       if (word.secret || !known) tellable.delete(word.name);
       else tellable.set(word.name, known);
     }
-    const rules = joinRules(ofFamily?.rules ?? [], parsed.rules).map(
-      ({ family: fromFamily, own, first }) => {
-        const code: ScriptInstruction[] = [];
-        if (own)
-          compile(
-            own.body,
-            code,
-            [],
-            names,
-            fromFamily
-              ? { body: fromFamily.body, functions: familyNames }
-              : undefined,
-          );
-        else if (fromFamily) compile(fromFamily.body, code, [], familyNames);
-        return {
-          event: first.event.word,
-          args: first.event.args,
+    const rules = joined.map(({ family: fromFamily, own, first }) => {
+      const code: ScriptInstruction[] = [];
+      if (own)
+        compile(
+          own.body,
           code,
-          ...(first.event.args.id === undefined
-            ? {}
-            : {
-                idKey: scriptIdKey(first.event.args.id),
-                thingKey: scriptThingKey(first.event.args.id),
-              }),
-          written: (own ?? first).written,
-          ...(fromFamily?.log || own?.log ? { log: true as const } : {}),
-        };
-      },
+          [],
+          names,
+          fromFamily
+            ? { body: fromFamily.body, functions: familyNames }
+            : undefined,
+          started,
+        );
+      else if (fromFamily)
+        compile(fromFamily.body, code, [], familyNames, undefined, started);
+      return {
+        event: first.event.word,
+        args: first.event.args,
+        code,
+        ...(first.event.args.id === undefined
+          ? {}
+          : {
+              idKey: scriptIdKey(first.event.args.id),
+              thingKey: scriptThingKey(first.event.args.id),
+            }),
+        written: (own ?? first).written,
+        ...(fromFamily?.log || own?.log ? { log: true as const } : {}),
+      };
+    });
+    // (The same steps as the rules', so a started rule is its rule.)
+    functions.push(
+      ...rules.map((rule) => rule.code),
+      ...hidden.map((rule) =>
+        compile(rule.family!.body, [], [], familyNames, undefined, started),
+      ),
     );
     const setup = compile(
       ofFamily ? this.familySetup(ofFamily.setup, parsed.setup) : parsed.setup,
@@ -1232,6 +1323,7 @@ export class ScriptPrograms {
       ...(files.length ? { files } : {}),
       rules,
       functions,
+      rulesAt,
       tellable,
       learned: names,
       tracks: (this.splat.vocabulary.everyRule ?? []).some((test) =>
@@ -1257,7 +1349,7 @@ type JoinedRule = { family?: ScriptRule; own?: ScriptRule; first: ScriptRule };
 /**
  * A family's rules and its member's, as one script's. The member's rule for
  * the same event hides the family's, as a class's own method hides its
- * parent's; its `trigger my family` lines run the family's steps where they
+ * parent's; its `parent` lines run the family's steps where they
  * are.
  */
 function joinRules(

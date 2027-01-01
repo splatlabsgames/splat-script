@@ -253,13 +253,13 @@ export type PropertyDef = {
 };
 
 /**
- * Something a rule's trigger brings with it, read inside the rule as
- * "trigger name" or "trigger power-up".
+ * Something a rule's message brings with it, read inside the rule as
+ * "sender name" or "message power-up".
  */
-export type TriggerValueDef = {
+export type MessageValueDef = {
   /** Its name inside the value: "power-up". It never changes. */
   key: string;
-  /** How it is written after "trigger": ["power", "up"] reads "power up" and "power-up". */
+  /** How it is written after "message": ["power", "up"] reads "power up" and "power-up". */
   words: readonly string[];
   /** What it can be, when it is one of a few things: "shield", "extra life". */
   choices?: readonly string[];
@@ -328,6 +328,17 @@ export type ColorsDef = {
   properties?: readonly string[];
 };
 
+/** A game's own words as the syntax generation before this one had them. */
+export type VocabularyWas = {
+  /**
+   * Runs of words that lines had outside quotes, and what they are now:
+   * `{ was: "alarm is from", now: "message is from" }`.
+   */
+  phrases?: readonly { was: string; now: string }[];
+  /** The ids of words and checks that have a new name, old to new. */
+  ids?: Readonly<Record<string, string>>;
+};
+
 export type Vocabulary = {
   /** The game it is for, as a short name: "splat-labs". Its own message codes start with it. */
   name: string;
@@ -339,8 +350,13 @@ export type Vocabulary = {
   properties?: readonly PropertyDef[];
   /** Lines where a property's words are a step's. */
   propertySteps?: readonly PropertyStepDef[];
-  /** What a trigger can bring, besides its name and who sent it. */
-  triggerValues?: readonly TriggerValueDef[];
+  /** What a message can bring, besides its name and who sent it. */
+  messageValues?: readonly MessageValueDef[];
+  /**
+   * What the game's own words were in the syntax generation before this
+   * one. Only the converter reads it.
+   */
+  was?: VocabularyWas;
   /** Things made of named parts, if the game has them. */
   parts?: PartsDef;
   /** The ways the game tells script owners apart, in the order a word is checked against them. */
@@ -399,7 +415,7 @@ export type Vocabulary = {
    * note.
    */
   everyRule?: readonly OwnerTest[];
-  /** Who "trigger my family" is not for, and who gets no tip when they have no family yet. */
+  /** Who "parent" is not for, and who gets no tip when they have no family yet. */
   familyRules?: {
     notFor?: readonly OwnerTest[];
     noTip?: readonly OwnerTest[];
@@ -425,6 +441,22 @@ export type Vocabulary = {
 const WORD = /^[a-z][a-z']*(?:-[a-z][a-z']*)*$/;
 
 /** What is wrong with a vocabulary, one line each. Empty: nothing. */
+const KEPT_WORD = "Splat Script keeps that word for itself.";
+
+/**
+ * The word a pattern starts with, when every line that starts with it is
+ * the language's: "broadcast" or "parent". The line `parent` alone is the
+ * language's own, which a game may list as a word to give it help.
+ */
+function keptStart(pattern: string): string | undefined {
+  const parts = pattern
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((part) => part !== "" && !["the", "a", "an"].includes(part));
+  if (parts[0] === "broadcast") return "broadcast";
+  return parts[0] === "parent" && parts.length > 1 ? "parent" : undefined;
+}
+
 export function vocabularyProblems(vocabulary: Vocabulary): string[] {
   const problems: string[] = [];
   const say = (problem: string) => problems.push(problem);
@@ -499,13 +531,18 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
       step.words.flatMap((word) => (typeof word === "string" ? [word] : word)),
     );
 
-  const brought = vocabulary.triggerValues ?? [];
+  const brought = vocabulary.messageValues ?? [];
   once(
-    "The trigger value",
+    "The message value",
     brought.map((value) => value.key),
   );
-  for (const value of brought)
-    words(`The trigger value "${value.key}"`, value.words);
+  for (const value of brought) {
+    words(`The message value "${value.key}"`, value.words);
+    if (value.words.join(" ") === "target")
+      say(
+        `The message value "${value.key}" is written "message target", which Splat Script keeps for {message target}.`,
+      );
+  }
 
   if (vocabulary.parts)
     for (const [which, name] of Object.entries(vocabulary.parts))
@@ -581,6 +618,8 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
     for (const pattern of word.patterns) {
       if (!pattern.replace(/\{[^}]*\}\S*/g, "").trim())
         say(`${what} has the pattern "${pattern}", which has no words.`);
+      const kept = isScriptCoreWord(word.id) ? undefined : keptStart(pattern);
+      if (kept) say(`${what} starts with "${kept}". ${KEPT_WORD}`);
       for (const [, name] of pattern.matchAll(/\{([^}]*)\}/g))
         if (!slots.has(name) && !entityKeys.has(name.trim().toLowerCase()))
           say(
@@ -676,9 +715,12 @@ export function vocabularyProblems(vocabulary: Vocabulary): string[] {
     for (const pattern of [
       ...(check.patterns ?? []),
       ...(check.opposite ?? []),
-    ])
+    ]) {
       if (!pattern.replace(/\{[^}]*\}/g, "").trim())
         say(`${what} has the pattern "${pattern}", which has no words.`);
+      const kept = keptStart(pattern);
+      if (kept) say(`${what} starts with "${kept}". ${KEPT_WORD}`);
+    }
     if (check.opposite?.length && !check.patterns?.length)
       say(`${what} has an opposite, so it needs "patterns" too.`);
     message(what, check.message);

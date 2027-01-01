@@ -25,7 +25,6 @@ export const NOT_KNOWING: ReadonlySet<string> = new Set([
   "math.function-in-math",
   "text.needs-quotes",
   "repeat.needs-times",
-  "trigger.values-after-with",
   "broadcast.values-after-with",
   "splat-labs/check-my-unknown",
   "splat-labs/check-hero-is",

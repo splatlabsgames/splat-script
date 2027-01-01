@@ -174,6 +174,8 @@ not
 | `@months is empty`            | It is an empty list or record, nothing, or `""`  |
 | `all @people are in {Guards}` | Every thing the list holds is                    |
 | `any @people are in {Guards}` | At least one is                                  |
+| `{Baker} is in {Family}`      | The thing is in the family of the script's owner |
+| `{Baker} is in {Siblings}`    | The same, but never true of the owner itself     |
 
 - A value that isn't a list holds only itself, so `3 is in @x` is true when `@x`
   is 3. Nothing is never in anything.

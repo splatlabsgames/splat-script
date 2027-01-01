@@ -19,7 +19,7 @@ export function compactSettings(
 ): Map<number, string> {
   const result = new Map<number, string>();
   if (!context.reading) return result;
-  const legacy = legacyMigrationLanguage(context.vocabulary);
+  const legacy = legacyMigrationLanguage(context.vocabulary, context.previous);
   const parsed = legacy.parse(
     source,
     asLegacyReading(context.legacyReading ?? context.reading),

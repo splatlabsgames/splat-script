@@ -11,23 +11,43 @@ import {
 } from "../strict-validation";
 import {
   asLegacyReading,
+  asPreviousReading,
   explicitBlockEndings,
   legacyMigrationTree,
   legacyMigrationLanguage,
+  previousMigrationLanguage,
 } from "./structure";
+import { convertWords } from "./words";
 import { readPropertyVariable } from "../lexer";
 import { compactSettings } from "./settings";
 import { migrationExecutionMatches } from "./equivalence";
 import type { Vocabulary } from "../vocabulary";
-import { createSplatScript } from "../language";
 import type { ScriptOwner } from "../words";
 import type { ScriptReadContext } from "../reading";
 
 export type MigrationContext = {
   vocabulary?: Vocabulary;
+  /**
+   * The syntax generation the script is of: 1 (before 0.4) or 2 (from 0.4
+   * to 0.15). Absent: 2.
+   */
+  from?: 1 | 2;
+  /**
+   * The game's vocabulary as generation 2 had it: the one its last release
+   * of that generation gave. Absent: today's, which does for a game whose
+   * own words didn't change (see Vocabulary.was).
+   */
+  previous?: object;
+  /**
+   * The generation to stop at. 2, for a script of generation 1: only the
+   * first step is taken. Absent: today's.
+   */
+  stop?: 2;
   /** Supply the same owner, IDs and shared functions used by the host. */
   reading?: { owner: ScriptOwner } & ScriptReadContext;
-  /** Original related scripts, when their converted scopes differ. */
+  /** Related scripts as generation 2 had them, when their scopes differ. */
+  previousReading?: { owner: ScriptOwner } & ScriptReadContext;
+  /** Original related scripts of generation 1, when their converted scopes differ. */
   legacyReading?: { owner: ScriptOwner } & ScriptReadContext;
 };
 
@@ -37,6 +57,12 @@ export type MigrationEdit = {
   end: number;
   old: string;
   replacement: string;
+  /**
+   * The step that made it, for a script of generation 1: 1 is from 1 to
+   * 2, and its place is in the original. 2 is from 2 to 3, and its place
+   * is in what the first step wrote.
+   */
+  step?: 1 | 2;
   reason:
     | "comparison-operator"
     | "equality-operator"
@@ -48,7 +74,8 @@ export type MigrationEdit = {
     | "list-separator"
     | "split-settings"
     | "call-with"
-    | "test-label";
+    | "test-label"
+    | "message-words";
 };
 
 export type MigrationStatus =
@@ -108,17 +135,71 @@ function isAssignmentLine(code: string): boolean {
   return ASSIGNMENT.test(code);
 }
 
-/** Convert the unambiguous, span-preserving part of the legacy grammar. */
+/** The worse of two steps' statuses. */
+const STATUS_ORDER: readonly MigrationStatus[] = [
+  "current",
+  "converted",
+  "needs-review",
+  "invalid",
+];
+
+/**
+ * Converts a script of an older syntax generation to today's. One of
+ * generation 2 has its words changed (convertWords). One of generation 1
+ * is first made one of generation 2, and then goes the same way.
+ */
 export function convertScript(
   source: string,
   context: MigrationContext = {},
 ): MigrationResult {
+  if (context.from !== 1) return convertWords(source, context);
+  const first = convertGrammar(source, context);
+  if (context.stop === 2) return first;
+  const second = convertWords(first.converted, context);
+  return {
+    status:
+      STATUS_ORDER[
+        Math.max(
+          STATUS_ORDER.indexOf(first.status),
+          STATUS_ORDER.indexOf(second.status),
+        )
+      ]!,
+    verified: first.verified && second.verified,
+    source,
+    converted: second.converted,
+    edits: [
+      ...first.edits.map((edit) => ({ ...edit, step: 1 as const })),
+      ...second.edits.map((edit) => ({ ...edit, step: 2 as const })),
+    ],
+    notes: [
+      ...first.notes,
+      // (The second step's "source" is what the first step wrote.)
+      ...second.notes.map((note) => ({
+        ...note,
+        target: "converted" as const,
+      })),
+    ],
+    strictProblems: second.strictProblems,
+  };
+}
+
+/**
+ * The first step: the unambiguous, span-preserving part of generation 1's
+ * grammar made generation 2's, and checked with the reader of generation 2.
+ */
+function convertGrammar(
+  source: string,
+  context: MigrationContext,
+): MigrationResult {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const current = context.reading
-    ? createSplatScript(context.vocabulary ?? { name: "migration" })
+    ? previousMigrationLanguage(context.vocabulary, context.previous)
     : undefined;
-  if (current && context.reading) {
-    const parsed = current.parseStrict(source, context.reading);
+  const reading = context.reading
+    ? asPreviousReading(context.previousReading ?? context.reading)
+    : undefined;
+  if (current && reading) {
+    const parsed = current.parseStrict(source, reading);
     if (!parsed.problems.some((problem) => problem.severity === "error")) {
       return {
         verified: true,
@@ -138,8 +219,12 @@ export function convertScript(
       };
     }
   }
-  const legacy = legacyMigrationLanguage(context.vocabulary);
-  const tree = legacyMigrationTree(source, context.vocabulary);
+  const legacy = legacyMigrationLanguage(context.vocabulary, context.previous);
+  const tree = legacyMigrationTree(
+    source,
+    context.vocabulary,
+    context.previous,
+  );
   const before = context.reading
     ? legacy.parse(
         source,
@@ -566,8 +651,8 @@ export function convertScript(
         message: `Original script: ${problem.message}`,
       });
     }
-    if (!strictProblems.length) {
-      const after = current.parseStrict(converted, context.reading);
+    if (!strictProblems.length && reading) {
+      const after = current.parseStrict(converted, reading);
       for (const problem of after.problems) {
         if (problem.severity !== "tip")
           notes.push({

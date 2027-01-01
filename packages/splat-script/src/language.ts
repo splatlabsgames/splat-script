@@ -36,7 +36,7 @@ import { withScriptWindow } from "./window";
 import { scriptWordsFor, type ScriptOwner, type WordDef } from "./words";
 
 /** Grammar generation carried by saved script containers and cache keys. */
-export const SCRIPT_SYNTAX_VERSION = 2 as const;
+export const SCRIPT_SYNTAX_VERSION = 3 as const;
 
 export type SplatScript<V extends Vocabulary = Vocabulary> = {
   /**

@@ -7,6 +7,9 @@ import {
   createSplatScript,
   SCRIPT_FEATURES,
   SCRIPT_MESSAGES,
+  scriptOwnVariables,
+  scriptRuleKey,
+  type ScriptScopes,
 } from "../src/index";
 import {
   SPEC_GAME,
@@ -31,11 +34,29 @@ const pages = specPages(SPEC);
 const splat = createSplatScript(SPEC_GAME, { features: SCRIPT_FEATURES });
 const scripts = [...pages].flatMap(([file, page]) => specScripts(file, page));
 
+/** What a member's script is read with: what its family's script has. */
+function shared(name: string, source: string): ScriptScopes {
+  const read = splat.parseStrict(source, {
+    owner: SPEC_OWNERS.person,
+    ids: SPEC_IDS,
+    scopes: { isFamily: true },
+  });
+  return {
+    family: {
+      name,
+      words: read.words,
+      rules: new Set(read.rules.map((each) => scriptRuleKey(each.event))),
+      variables: scriptOwnVariables(splat, source),
+    },
+  };
+}
+
 /** The notes on a script, as a page writes them. */
 function notes(
   source: string,
   owner: SpecOwner,
   libraries: ReadonlyMap<string, string> = new Map(),
+  scopes?: ScriptScopes,
 ): string[] {
   return splat
     .parseStrict(source, {
@@ -43,6 +64,7 @@ function notes(
       ids: SPEC_IDS,
       variableTypes: [],
       sources: (name) => libraries.get(name),
+      ...(scopes ? { scopes } : {}),
     })
     .problems.map(
       ({ severity, code, line }) => `${severity} ${code} on ${line}`,
@@ -54,13 +76,33 @@ test("the specification has its pages, and scripts on them", () => {
   assert.ok(scripts.length > 40);
 });
 
-for (const { at, owner, scripts: cast, libraries, problems } of scripts)
+for (const {
+  at,
+  owner,
+  scripts: cast,
+  libraries,
+  families,
+  problems,
+} of scripts)
   test(`${at} reads as the page says`, () => {
     assert.ok(Object.hasOwn(SPEC_OWNERS, owner), `${owner} owns scripts`);
     assert.deepEqual(
-      cast.flatMap(({ who, source }) =>
-        notes(source, specOwnerOf(who, owner) as SpecOwner, libraries),
-      ),
+      [
+        // A family's script first, then each member's with what it shares.
+        ...[...families.values()].flatMap((source) =>
+          notes(source, "person", libraries, { isFamily: true }),
+        ),
+        ...cast.flatMap(({ who, source, family }) =>
+          notes(
+            source,
+            specOwnerOf(who, owner) as SpecOwner,
+            libraries,
+            family === undefined
+              ? undefined
+              : shared(family, families.get(family) ?? ""),
+          ),
+        ),
+      ],
       problems,
     );
   });

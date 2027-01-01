@@ -57,7 +57,7 @@ end
 
 ### A guard with an alarm
 
-For a Platformer enemy. `trigger` sends a signal that every script in the
+For a Platformer enemy. `broadcast` sends a message that every script in the
 level can hear.
 
 <!-- owner: PLATFORMER_ENEMY -->
@@ -65,7 +65,7 @@ level can hear.
 ```splatscript
 when I see the {Hero}
   say "Intruder!"
-  trigger "alarm"
+  broadcast "alarm"
   say "All clear."
 end
 

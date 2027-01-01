@@ -53,7 +53,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
           "end",
         ].join("\n"),
       ),
-      person("Miller", 'after 0.95 seconds\n  trigger "bell" and go\nend'),
+      person("Miller", 'after 0.95 seconds\n  broadcast "bell" and go\nend'),
     ],
     seconds: 1.5,
     logs: at([1], "Baker: after")
@@ -119,12 +119,12 @@ export const RUNNING_RULES: readonly RunningRule[] = [
     ],
   },
   {
-    name: "side by side, two of one trigger make two runs",
+    name: "side by side, two of one message make two runs",
     scripts: [
       village(
         [
           'when "ring"',
-          "  @here = trigger 1st value",
+          "  @here = message 1st value",
           '  log "ring @here"',
           "  wait 0.5 seconds",
           '  log "rung"',
@@ -133,7 +133,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
       ),
       person(
         "Baker",
-        'when I start\n  trigger "ring" with 1 and go\n  wait 0.2 seconds\n  trigger "ring" with 2 and go\nend',
+        'when I start\n  broadcast "ring" with 1 and go\n  wait 0.2 seconds\n  broadcast "ring" with 2 and go\nend',
       ),
     ],
     seconds: 1.5,
@@ -145,13 +145,13 @@ export const RUNNING_RULES: readonly RunningRule[] = [
     ],
   },
   {
-    name: "one at a time, a second trigger pauses the first one's rule",
+    name: "one at a time, a second message pauses the first one's rule",
     scripts: [
       person(
         "Baker",
         [
           'when "ring"',
-          "  if trigger 1st value == 1",
+          "  if message 1st value == 1",
           '    log "one"',
           "    wait 0.5 seconds",
           '    log "one done"',
@@ -165,7 +165,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
       ),
       person(
         "Miller",
-        'when I start\n  trigger "ring" with 1 and go\n  wait 0.2 seconds\n  trigger "ring" with 2 and go\nend',
+        'when I start\n  broadcast "ring" with 1 and go\n  wait 0.2 seconds\n  broadcast "ring" with 2 and go\nend',
       ),
     ],
     seconds: 1.5,
@@ -192,13 +192,13 @@ export const RUNNING_RULES: readonly RunningRule[] = [
           "end",
         ].join("\n"),
       ),
-      person("Miller", 'when I start\n  trigger "ring" and go\nend'),
+      person("Miller", 'when I start\n  broadcast "ring" and go\nend'),
     ],
     seconds: 1.5,
     logs: ["1.05s Baker: rung", "1.05s Baker: waited"],
   },
   {
-    name: "a new rule drops the one a trigger had paused",
+    name: "a new rule drops the one a message had paused",
     scripts: [
       person(
         "Baker",
@@ -216,22 +216,22 @@ export const RUNNING_RULES: readonly RunningRule[] = [
           "end",
         ].join("\n"),
       ),
-      person("Miller", 'when I start\n  trigger "ring" and go\nend'),
+      person("Miller", 'when I start\n  broadcast "ring" and go\nend'),
     ],
     seconds: 1.5,
     logs: ["0.6s Baker: mine"],
   },
   {
-    name: "a trigger's name: capitals and extra spaces don't matter",
+    name: "a message's name: capitals and extra spaces don't matter",
     scripts: [
       person("Baker", 'when "Bread  Ready"\n  log "heard"\nend'),
-      person("Miller", 'when I start\n  trigger " bread ready " and go\nend'),
+      person("Miller", 'when I start\n  broadcast " bread ready " and go\nend'),
     ],
     seconds: 0.5,
     logs: ["0.05s Baker: heard"],
   },
   {
-    name: "a function is given what a trigger brought as any other value",
+    name: "a function is given what a message brought as any other value",
     scripts: [
       person(
         "Baker",
@@ -240,11 +240,14 @@ export const RUNNING_RULES: readonly RunningRule[] = [
           '  log "baking @many"',
           "end",
           'when "bread"',
-          "  bake with trigger @count",
+          "  bake with message @count",
           "end",
         ].join("\n"),
       ),
-      person("Miller", 'when I start\n  trigger "bread" with @count = 4\nend'),
+      person(
+        "Miller",
+        'when I start\n  broadcast "bread" with @count = 4\nend',
+      ),
     ],
     seconds: 0.5,
     logs: ["0.05s Baker: baking 4"],
@@ -267,7 +270,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
       ),
       person(
         "Miller",
-        'when I start\n  trigger "bell" and go\nend\nafter 1 second\n  trigger "bell" and go\nend',
+        'when I start\n  broadcast "bell" and go\nend\nafter 1 second\n  broadcast "bell" and go\nend',
       ),
       person("Guard", "after 1 second\n  {Baker} bake\nend"),
     ],
@@ -280,7 +283,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
     ],
   },
   {
-    name: "a rule goes on with its own values after a trigger paused it",
+    name: "a rule goes on with its own values after a message paused it",
     scripts: [
       person(
         "Baker",
@@ -299,7 +302,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
           "end",
         ].join("\n"),
       ),
-      person("Miller", 'after 0.5 seconds\n  trigger "bell" and go\nend'),
+      person("Miller", 'after 0.5 seconds\n  broadcast "bell" and go\nend'),
     ],
     seconds: 3,
     logs: [
@@ -314,7 +317,7 @@ export const RUNNING_RULES: readonly RunningRule[] = [
     scripts: [
       person(
         "Miller",
-        'when I start\n  trigger "work"\n  log "all done"\n  trigger "nobody"\n  log "went on"\nend',
+        'when I start\n  broadcast "work"\n  log "all done"\n  broadcast "nobody"\n  log "went on"\nend',
       ),
       person("Baker", 'when "work"\n  wait 0.3 seconds\n  log "quick"\nend'),
       person("Guard", 'when "work"\n  wait 0.8 seconds\n  log "slow"\nend'),
@@ -357,7 +360,10 @@ export const RUNNING_RULES: readonly RunningRule[] = [
   {
     name: "a sender and a teller give up after 60 seconds",
     scripts: [
-      person("Miller", 'when I start\n  trigger "work"\n  log "gave up"\nend'),
+      person(
+        "Miller",
+        'when I start\n  broadcast "work"\n  log "gave up"\nend',
+      ),
       person("Guard", 'when I start\n  {Baker} nap\n  log "gave up too"\nend'),
       person(
         "Baker",
@@ -372,17 +378,17 @@ export const RUNNING_RULES: readonly RunningRule[] = [
     logs: ["60.05s Miller: gave up", "60.05s Guard: gave up too"],
   },
   {
-    name: "triggers go at least 8 deep",
+    name: "messages go at least 8 deep",
     scripts: [
       village(
         [
           "when the game starts",
-          '  trigger "deeper" with 1 and go',
+          '  broadcast "deeper" with 1 and go',
           "end",
           'when "deeper"',
-          "  @here = trigger 1st value",
+          "  @here = message 1st value",
           '  log "@here deep"',
-          '  trigger "deeper" with @here + 1 and go',
+          '  broadcast "deeper" with @here + 1 and go',
           "end",
         ].join("\n"),
       ),

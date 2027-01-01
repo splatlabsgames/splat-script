@@ -16,7 +16,7 @@ import {
   defineVocabulary,
   scriptIdKey,
   scriptPointer,
-  scriptTriggerIndex,
+  scriptMessageIndex,
   type ScriptIds,
 } from "@splatlabsgames/splat-script";
 import {
@@ -298,10 +298,10 @@ export function castleProblems(cast = castleCast()): string[] {
       (id) => [scriptIdKey(id), { id, where: ["the castle"] }] as const,
     ),
   ]);
-  const triggers = scriptTriggerIndex(cast.map(({ source }) => source));
+  const messages = scriptMessageIndex(cast.map(({ source }) => source));
   return cast.flatMap(({ id, owner, source }) =>
     castleScript
-      .parseStrict(source, { owner, self: id, ids, triggers })
+      .parseStrict(source, { owner, self: id, ids, messages })
       .problems.map(({ line, message }) => `${id}, line ${line}: ${message}`),
   );
 }

@@ -18,8 +18,8 @@ this, and they do the same thing in each. Only [`exit`](#exit) and
 | `after_test`       | `after test`                                                                                                                                       | starts a rule | `after test`                                 |
 | `after_testing`    | `after testing`                                                                                                                                    | starts a rule | `after testing`                              |
 | `wait`             | `wait {seconds}`, `wait for {seconds}`                                                                                                             | step          | `wait 1 second`                              |
-| `trigger`          | `trigger {text}`                                                                                                                                   | step          | `trigger "alarm"`                            |
-| `stop_triggering`  | `stop triggering`                                                                                                                                  | step          | `stop triggering`                            |
+| `broadcast`        | `broadcast {text}`                                                                                                                                 | step          | `broadcast "alarm"`                          |
+| `stop_message`     | `stop the message`                                                                                                                                 | step          | `stop the message`                           |
 | `log`              | `log {text}`, `debug {text}`                                                                                                                       | step          | `log "I got here"`                           |
 | `log_value`        | `log value`                                                                                                                                        | step          | `log @count`                                 |
 | `dump`             | `dump {value}`                                                                                                                                     | step          | `dump @count`                                |
@@ -51,13 +51,15 @@ own-step = "wait" [ "for" ] duration
          | "remove" variable
          | "set" "item" value "of" variable "to" value
          | ( "give" | "gives" ) "back" value
-         | "stop" ( "repeating" | "triggering" )
+         | "stop" ( "repeating" | "message" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "dump" value
          | "test" [ TEXT ] "if" check
          | "write" "json" "of" value "to" TEXT
          | exit
-         | send
+         | broadcast
+         | do
+         | parent
 exit     = "exit" [ TEXT | [ ( TEXT | variable ) "," ] sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
@@ -77,8 +79,8 @@ The two ends of a range may be written either way round.
 
 `@count = 3` gives a variable a [value](04-math-and-functions.md#a-value).
 `{Baker}'s @loaves = 3` sets another script's. A property can only be set where
-the game has a step for it, and what a trigger brought can never be:
-`trigger.read-only`.
+the game has a step for it, and what a message brought can never be:
+`message.read-only`.
 
 - `@count = @count + 1` adds one; `@count = @count - 1` subtracts one.
   The right side is evaluated before assignment. In math, nothing counts as
@@ -390,7 +392,7 @@ What gets wetter the more it dries?
 **A setting at the top of a script** can read a file, as here. The name must be written
 out, with no variable in it, and nothing can come after it: `file.needs-written-name`. The
 script starts when the game has read all the files that its settings need. Until then none
-of its rules start, but triggers sent to it are heard when it does.
+of its rules start, but messages broadcast to it are heard when it does.
 
 ### Writing
 
@@ -668,7 +670,7 @@ end
   the same rule [written twice](02-shape.md#rules), and so are two of any of
   the other four.
 - **Each of the five is a rule like any other** once it has started. It can
-  wait, set off a trigger and run functions, and its steps do what they always
+  wait, broadcast a message and run functions, and its steps do what they always
   do. A `test if` line in any of them is a check.
 - **Any script may have them,** whoever it belongs to, and so may a
   [library](04-math-and-functions.md#libraries), to test its functions.
@@ -695,7 +697,7 @@ end
 
 when testing "the start greets"
   @spy = spy on when I start
-  trigger @spy
+  do @spy
 
   # Did the rule come to its end?
   test if @spy.happy
@@ -717,24 +719,24 @@ end
 - **The rule is one the script has:** its own, or one its
   [family](#families) gives it. Otherwise it is `spy.no-rule`. It can't be one
   of the [five rules](#tests) for testing: `spy.test-rule`.
-- **`trigger @spy` starts it and waits for it.** When it is over the spy is
+- **`do @spy` starts it and waits for it.** When it is over the spy is
   filled in, and the test goes on with its next line.
 - **What it is given comes after `with`,** written as
-  [a trigger's values](07-triggers.md#sending) are: in order,
-  `trigger @spy with 3`, or each with a name, `trigger @spy with @price = 3`.
+  [a broadcast's values](07-messages.md#broadcasting) are: in order,
+  `do @spy with 3`, or each with a name, `do @spy with @price = 3`.
   A name given twice is `call.value-twice`. A spy is always waited for, so
   there is no `and go`. That, and anything else after the variable, is
-  `spy.trigger-alone`.
+  `spy.do-alone`.
 - **Both lines go only in the five rules for testing,** and not in a function,
   also one that a test calls. Anywhere else the first is `spy.outside-test`,
-  and the second is a trigger with no name: `trigger.needs-name`.
+  and the second is `do.needs-rule`.
 - **The line that makes a spy sets a variable,** so it can have
   [`local`](03-values.md#a-rules-own) in front. A spy that `before test` makes
   `local` is a new one for each test.
 
 ### What a spy holds
 
-| Name      | Holds                                                         | Before it is triggered                |
+| Name      | Holds                                                         | Before it is started                  |
 | --------- | ------------------------------------------------------------- | ------------------------------------- |
 | `rule`    | A spy on a rule: its first line, as the rule itself has it    | The same                              |
 | `learned` | A spy on a function: the function's name                      | The same                              |
@@ -778,10 +780,10 @@ Each record in `tests` holds:
 - **`tests` has the checks of that one run,** in the order it came to them: the
   ones in the rule's own steps and in the functions it ran. A `test if` line
   that it didn't come to is not there. Nor is one in another rule that it set
-  off with a trigger.
-- **Each `trigger @spy` is a new run.** It sets `happy`, `error`, `gave`,
+  off with a broadcast.
+- **Each `do @spy` is a new run.** It sets `happy`, `error`, `gave`,
   `asked` and `tests` again, and takes the answers it used out of `answers`.
-  It leaves the other names as they are. So a spy can be triggered more than
+  It leaves the other names as they are. So a spy can be started more than
   once.
 
 ### How the rule runs
@@ -789,26 +791,26 @@ Each record in `tests` holds:
 - **It runs for real.** Its steps do what they do in a game and take the time
   they take, and its `test if` lines are checks like any other, written down
   for whoever tests the script.
-- **It starts as if the game had started it,** and nothing comes with it but
-  what the test gives it. With `trigger @spy with 3`, a `when "alarm"` gets
-  the values as [what a trigger brought](07-triggers.md#hearing), sent by the
-  script itself: `trigger 1st value`, or `trigger @price` for one given by
-  name. Without values, what a trigger would have brought reads as `nothing`.
-- **Only a rule that a trigger starts takes values.** Given to any other rule
-  they start nothing, and the spy's `error` is `"Wrong values"`.
+- **It starts as the game starts it,** but its
+  [sender](07-messages.md#every-rule-has-a-sender) is the script's own thing,
+  and nothing comes with it but what the test gives it. With
+  `do @spy with 3`, the rule gets the values as
+  [its message](07-messages.md#hearing): `message 1st value`, or
+  `message @price` for one given by name. Any rule takes them. Without values,
+  what a message would have brought reads as `nothing`.
 - **It is not one of the five rules.** It doesn't see what they made `local`,
   and so it reads and sets the script's own and the shared variables, as it
   does in a game.
 - **[One at a time](09-running.md#when-a-rule-starts-while-another-runs):** the
-  rule that said `trigger @spy` is paused, as it is for a
-  [trigger](09-running.md#triggers), and the rule that is spied on starts in the same
+  rule that said `do @spy` is paused, as it is for a
+  [broadcast](09-running.md#messages), and the rule that is spied on starts in the same
   tick. When it is over, the paused rule goes on in that tick too. Another rule
   that starts meanwhile takes over from both.
 - **Side by side:** the rule that is spied on runs beside the others, and an earlier run
   of the same rule stops, as when the game starts it again. The rule that
   waits goes on in the tick after the rule that is spied on is over, or in a later one.
 - **`timeout` is in seconds of the game's time,** counted in
-  [ticks](09-running.md#ticks) from the `trigger @spy` line. The rule may take
+  [ticks](09-running.md#ticks) from the `do @spy` line. The rule may take
   all of it: it is stopped in the first tick after that. A `timeout` that
   isn't a number counts as 10, and one under 0 as 0.
 - **A rule that timed out doesn't fail anything by itself.** The test asks, as
@@ -830,13 +832,13 @@ before test
 end
 
 when testing "the patrol goes on for good"
-  trigger @patrol
+  do @patrol
   test if @patrol.happy == no
   test if @patrol.error == "Timed out"
 end
 ```
 
-- **A variable that holds no spy starts nothing.** `trigger @spy` is skipped
+- **A variable that holds no spy starts nothing.** `do @spy` is skipped
   when `@spy` isn't a record. When it is one whose `rule` names no rule of the
   script, or names one of the five, nothing starts and its `error` is
   `"No such rule"`.
@@ -853,7 +855,7 @@ end
 
 when testing "double doubles"
   @spy = spy on double
-  trigger @spy with 4
+  do @spy with 4
   test if @spy.happy
   test if @spy.gave == 8
   test if @spy.tests.1.happy
@@ -868,11 +870,11 @@ end
   one gets. It may come later in the script than the spy does.
 - **Its values are given when it is started,** and not where the spy is made:
   `@spy = spy on double with 4` is `spy.function-values`.
-- **`trigger @spy with 4` runs the function** with those values, as a call
+- **`do @spy with 4` runs the function** with those values, as a call
   gives them: each of the function's values in order, or each by its name.
   Too few, too many, or a name the function doesn't have start nothing, and
   the spy's `error` is `"Wrong values"`. A function that takes none is
-  started with `trigger @spy`.
+  started with `do @spy`.
 - **`gave` is what its `give back` gave,** and `nothing` when it came to its
   end without one, or didn't come to its end.
 - **It is a run of its own, like a rule that is spied on.** Everything under
@@ -898,7 +900,7 @@ end
 when testing "the start asks whether the hero is ready"
   @spy = spy on when I start
   @spy.answers = ["yes"]
-  trigger @spy
+  do @spy
 
   test if @spy.happy
   test if @spy.asked.1 == "Ready?"
@@ -912,7 +914,7 @@ end
   leaves the list. The step is over at once, as if the player had answered
   in that tick, and nobody is asked.
 - **What is left is still in `answers` after the run,** and the next
-  `trigger @spy` goes on with it. The test sets the list again when it wants
+  `do @spy` goes on with it. The test sets the list again when it wants
   other answers.
 - **`asked` has the words of each question,** in the order they were asked,
   also the one that got no answer or a wrong one.
@@ -928,7 +930,7 @@ end
   is.
 - **Whose questions they are:** those of the run the spy started, so of the
   rule or function itself and of the functions it calls. Where rules run
-  [one at a time](09-running.md#triggers) they are also those of a
+  [one at a time](09-running.md#messages) they are also those of a
   `when "alarm"` that runs while the spied one is paused for it. Side by side,
   a rule it sets off is another run, and the game asks for it.
 - **A question outside a spy's run is the game's to ask,** as it is in a game.
@@ -990,15 +992,192 @@ A reader gives these problems:
 ## Families
 
 A game may have **families**: things that share a script, besides each having its
-own. In a game that has them:
+own. The family's script is the **parent** of each member's. In a game that has
+them:
 
 - A member has every rule, function and setting of its family's script, run as if
   they were in its own.
 - Where both have a rule with the same event line, the member's own is used, and
   the family's isn't. The same goes for functions with the same name.
-- `trigger my family`, in such a rule, runs the steps of the family's rule there,
-  and waits for them. It is a whole line, and only goes in a rule. With no family,
-  or no such rule in it, it does nothing, with the tip `family.none-yet` or
-  `family.no-rule`.
 - A family's secret functions and variables can't be used by its members' own
   scripts.
+
+Three words reach the family. Each is read for the thing whose script is
+running, as `{me}` is, so they mean the same in the family's script and in a
+member's own.
+
+| Written      | Is                                                               |
+| ------------ | ---------------------------------------------------------------- |
+| `parent`     | The script my family shares, to run its steps. A word, not an ID |
+| `{Family}`   | My family, to ask whether a thing is in it                       |
+| `{Siblings}` | The other things in my family, as they are when the line runs    |
+
+<!-- script
+logs:
+  Captain here
+  On duty, says The village
+  To the gate on floor 2, says Captain
+  Hooray for the guards
+  On duty, says The village
+  Hooray for the guards
+-->
+
+```splatscript
+# The {Guards} family's script
+when I start
+  log "On duty, says sender name"
+end
+
+when "alarm"
+  log "To the gate on floor message @floor, says sender name"
+end
+
+learn to cheer
+  log "Hooray for the guards"
+end
+
+# {Captain}'s script, in the {Guards} family
+when I start
+  log "Captain here"
+  parent
+  parent when "alarm" with @floor = 2
+  parent cheer
+  all {Siblings} cheer
+end
+
+learn to cheer
+  log "I never cheer"
+end
+
+# {Sentry}'s script, in the {Guards} family
+when the {Hero} talks to me
+  log "Halt"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+Captain here
+On duty, says The village
+To the gate on floor 2, says Captain
+Hooray for the guards
+On duty, says The village
+Hooray for the guards
+```
+
+<!-- /gives -->
+
+### `parent`
+
+```ebnf
+parent = "parent" [ event [ "with" given ] | call ]
+```
+
+| Written               | Runs                                                              |
+| --------------------- | ----------------------------------------------------------------- |
+| `parent`              | The family's rule for the event this line is in                   |
+| `parent when I start` | The family's rule with that first line, even when I have my own   |
+| `parent cheer`        | The family's function `cheer`, even when I have a `cheer` of mine |
+
+- **`parent` on its own** puts the steps of the family's rule in the rule right
+  there, and waits for them. They have the rule's own sender and message. It
+  only goes in a rule: in a function it is `family.only-in-when`.
+- **With a rule's first line,** it starts that rule of the family's as
+  [`do`](07-messages.md#starting-a-rule-with-do) starts one of the script's
+  own: the line names the rule, the rule is waited for, its sender is the
+  member, and the values after `with` are its message. A rule for testing can't
+  be started: `do.rule-test`.
+- **With a function's name,** it is a call of the family's function, with values
+  as [any call](04-math-and-functions.md#functions-of-your-own) has them. A
+  name that is no function of the family's is `parent.not-a-function`, and a
+  secret one is `call.family-secret`.
+- It always waits: `and go` after it is `family.and-go`. Anything else after
+  the word is `family.whole-line`.
+- Where the family has no such rule, it does nothing, with the tip
+  `family.no-rule`.
+- In the family's own script there is no parent: `family.is-family`.
+
+### `{Family}` and `{Siblings}`
+
+- **`{Siblings}` is a list of things:** the others in the family, never the one
+  whose script is running. It goes wherever a family's own ID goes:
+  `all {Siblings} cheer`, `repeat all {Siblings}`,
+  `repeat for @one in {Siblings}`, `@one = a random one of {Siblings}`,
+  `@others = {Siblings}` and `if {Baker} is in {Siblings}`.
+- **`{Family}` is the family itself, and only goes after `is in`:**
+  `if {Baker} is in {Family}`. That is true for `{me}` too.
+- `{Family}` is not a list (`family.not-a-list`), can't be kept, compared or
+  told (`family.not-a-value`), and doesn't run the family's steps
+  (`family.use-parent`).
+- No thing can have `Family` or `Siblings` as its ID: `id.family-taken`.
+
+### With no family
+
+| Where the line is                     | What happens                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A thing with no family                | `parent` does nothing, `{Siblings}` is an empty list and `is in {Family}` is false. Each line gets the tip `family.none-yet` |
+| A script that can never have a family | The error `family.not-for-owner`, on `parent` and on either ID                                                               |
+
+<!-- script
+problems: tip family.none-yet on 2, tip family.none-yet on 3, tip family.none-yet on 4
+-->
+
+```splatscript
+when I start
+  parent
+  all {Siblings} wave
+  if {me} is in {Family}
+    wave
+  end
+end
+```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- tip `family.none-yet` on line 2
+- tip `family.none-yet` on line 3
+- tip `family.none-yet` on line 4
+
+<!-- /gives -->
+
+<!-- script
+problems: error family.and-go on 2, error family.use-parent on 3, error family.not-a-list on 4, error family.not-a-value on 5, tip family.no-rule-named on 6, error family.only-in-when on 10
+-->
+
+```splatscript
+# The {Guards} family's script
+when I start
+  wave
+end
+
+# {Captain}'s script, in the {Guards} family
+when I start
+  parent and go
+  {Family} wave
+  all {Family} wave
+  @mine = {Family}
+  parent when the {Hero} talks to me
+end
+
+learn to rest
+  parent
+end
+```
+
+<!-- gives -->
+
+A reader gives these problems:
+
+- error `family.and-go` on line 2
+- error `family.use-parent` on line 3
+- error `family.not-a-list` on line 4
+- error `family.not-a-value` on line 5
+- tip `family.no-rule-named` on line 6
+- error `family.only-in-when` on line 10
+
+<!-- /gives -->

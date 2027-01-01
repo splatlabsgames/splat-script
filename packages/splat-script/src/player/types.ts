@@ -37,9 +37,9 @@ export type ScriptGame = {
   marks?: object;
   /** What a rule running beside others keeps, besides the language's own. */
   track?: object;
-  /** What a trigger says about its sender, besides its name and ID. */
+  /** What a message says about its sender, besides its name and ID. */
   sender?: object;
-  /** What scripts do to the game, besides triggers and telling. */
+  /** What scripts do to the game, besides messages and telling. */
   effect?: { kind: string };
   /** What one turn writes down for the game to read after it. */
   notes?: object;
@@ -94,31 +94,31 @@ export type ScriptFrame<Game extends ScriptGame = ScriptGame> = [
   ScriptValueOf<Game>,
 ][];
 
-/** What a trigger brought, read in its "when" as `trigger @count` and the like. */
+/** What a message brought, read in its "when" as `message @count` and the like. */
 export type ScriptEvent<Game extends ScriptGame = ScriptGame> = {
-  /** Its name as it's matched (scriptTriggerKey). */
+  /** Its name as it's matched (scriptMessageKey). */
   key: string;
-  /** This trigger's own mark, so its sender can tell when all are done. */
+  /** This message's own mark, so its sender can tell when all are done. */
   token: string;
   values: ScriptValueOf<Game>[];
   /** The values' names, when given by name, in the order of `values`. */
   names?: string[];
-  /** `trigger name`: the name of who sent it. */
+  /** `sender name`: the name of who sent it. */
   name: string;
-  /** `trigger id`: the sender's ID as words, "Guard", or one the game made up. */
+  /** `sender id`: the sender's ID as words, "Guard", or one the game made up. */
   id: string;
   /**
-   * `{trigger id}`: the sender itself, as the game finds it. Absent: there
+   * `{sender}`: the sender itself, as the game finds it. Absent: there
    * is nothing to point at.
    */
   ref?: string;
   /** The script that sent it (ScriptTurn.sentBy). */
   sentBy: string;
-  /** How many triggers deep it is: one set off inside another's "when" is 2. */
+  /** How many messages deep it is: one set off inside another's "when" is 2. */
   depth: number;
 } & Part<Game, "sender", None>;
 
-/** Who a script is, for the triggers it sends. */
+/** Who a script is, for the messages it sends. */
 export type ScriptSender<Game extends ScriptGame = ScriptGame> = {
   name: string;
   id: string;
@@ -156,6 +156,15 @@ export type ScriptRun<Game extends ScriptGame = ScriptGame> = {
     counts: number[];
     results?: ScriptValueOf<Game>[];
     into?: number;
+    /**
+     * A rule was started, by `do` or `parent`: what the rule that started
+     * it got, to have back when the started one ends.
+     */
+    rule?: {
+      event?: ScriptEvent<Game>;
+      brings?: Readonly<Record<string, ScriptValueOf<Game>>>;
+      at?: ScriptSender<Game>;
+    };
   }[];
   /**
    * What the functions the line being run uses gave back, by their place
@@ -164,11 +173,19 @@ export type ScriptRun<Game extends ScriptGame = ScriptGame> = {
   results?: ScriptValueOf<Game>[];
   /** A logged step that takes time. Only while the script log is on. */
   pending?: ScriptLogPending;
-  /** What the trigger brought, for a `when "alarm"`. */
+  /**
+   * The message a script gave the rule: a broadcast, a `do` or `parent`
+   * line, or a spy. Absent: the game started it by itself.
+   */
   event?: ScriptEvent<Game>;
-  /** What the game's event brought: `trigger power-up` ("power-up"). */
+  /**
+   * The one thing the rule happened at, among those that share the script:
+   * `{message target}`. Absent: it happened at none, or a script started it.
+   */
+  at?: ScriptSender<Game>;
+  /** What the game's event brought: `message power-up` ("power-up"). */
   brings?: Readonly<Record<string, ScriptValueOf<Game>>>;
-  /** `trigger @spy` started it: the mark of the spy it runs for. */
+  /** `do @spy` started it: the mark of the spy it runs for. */
   spy?: string;
   /** For a spy: each `test if` it has come to, for the spy's `tests`. */
   tested?: readonly ScriptRecord[];
@@ -191,17 +208,17 @@ export type ScriptTelling = {
 };
 
 /**
- * Waiting on a trigger: until every script that heard it is done with its
+ * Waiting on a message: until every script that heard it is done with its
  * "when" (or a minute has passed).
  */
-export type ScriptTriggering = {
+export type ScriptBroadcasting = {
   token: string;
   startTick: number;
   log?: string;
 };
 
 /**
- * `trigger @spy`, waited on: until the rule or the function the spy started
+ * `do @spy`, waited on: until the rule or the function the spy started
  * is over, or has run for longer than the spy's `timeout`.
  */
 export type ScriptSpying = {
@@ -269,7 +286,7 @@ type ScriptKept<Game extends ScriptGame> = {
   run: ScriptRun<Game>;
   waitUntilTick?: number;
   telling?: ScriptTelling;
-  triggering?: ScriptTriggering;
+  broadcasting?: ScriptBroadcasting;
   spying?: ScriptSpying;
   doing?: ScriptDoing<Game>;
   asking?: ScriptAsking<Game>;
@@ -307,9 +324,9 @@ export type ScriptTellEffect<Game extends ScriptGame = ScriptGame> = {
   all?: true;
 } & Partial<Part<Game, "marks", None>>;
 
-/** `trigger "alarm"`: every script with a `when "alarm"` hears `event`. */
-export type ScriptTriggerEffect<Game extends ScriptGame = ScriptGame> = {
-  kind: "trigger";
+/** `broadcast "alarm"`: every script with a `when "alarm"` hears `event`. */
+export type ScriptBroadcastEffect<Game extends ScriptGame = ScriptGame> = {
+  kind: "broadcast";
   /** Its name as written, for the log. */
   name: string;
   event: ScriptEvent<Game>;
@@ -329,7 +346,7 @@ export type ScriptTheirVariableEffect<Game extends ScriptGame = ScriptGame> = {
 /** The effects every game has: scripts reaching other scripts. */
 export type ScriptCoreEffect<Game extends ScriptGame = ScriptGame> =
   | ScriptTellEffect<Game>
-  | ScriptTriggerEffect<Game>
+  | ScriptBroadcastEffect<Game>
   | ScriptTheirVariableEffect<Game>;
 
 /** The game's own effects: what its steps do with `turn.effect`. */
@@ -376,7 +393,7 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   program: number;
   /** Missing in older saves. Only an explicit migration may upgrade it. */
   compilerVersion?: number;
-  /** Original identity retained by explicit migration for rolls and trigger senders. */
+  /** Original identity retained by explicit migration for rolls and message senders. */
   programIdentity?: number;
   startTick: number;
   /** The mode it's in, for the game to act on. Absent: none yet. */
@@ -388,8 +405,8 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   waitUntilTick?: number;
   /** Who it told to do something, and is waiting on. */
   telling?: ScriptTelling;
-  /** Waiting until a trigger's listeners are done. */
-  triggering?: ScriptTriggering;
+  /** Waiting until a message's listeners are done. */
+  broadcasting?: ScriptBroadcasting;
   /** Waiting until the rule a spy started is over. */
   spying?: ScriptSpying;
   /**
@@ -447,7 +464,7 @@ export type ScriptState<Game extends ScriptGame = ScriptGame> = {
   told?: ScriptTold<Game>;
   /** The last thing it was told to do, now over: cut short by `cut`, if so. */
   toldLast?: { token: string; cut?: string };
-  /** Triggers it heard, still to start. */
+  /** Messages it heard, still to start. */
   heard?: ScriptEvent<Game>[];
   /** It ended the game, with `exit`: no script runs from here on. */
   ended?: ScriptEnding;
@@ -480,8 +497,8 @@ export type ScriptWorld<Game extends ScriptGame = ScriptGame> = {
    * (scriptToldStatus); undefined when nobody here has it.
    */
   told?: (id: string, token?: string) => ScriptToldStatus | undefined;
-  /** Whether any script still has this trigger to start or is in its "when". */
-  triggerGoing?: (token: string) => boolean;
+  /** Whether any script still has this message to start or is in its "when". */
+  messageGoing?: (token: string) => boolean;
   /**
    * Another's own @variable, `{Baker}'s @loaves` (scriptVariableForOthers),
    * by its ID (scriptIdKey). `marks`: those of the run that asks.

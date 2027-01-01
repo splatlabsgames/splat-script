@@ -26,7 +26,9 @@
  *   spec-grammar.test.ts).
  *
  * A line of the block that says `# {Baker}'s script` starts another
- * script: the block is then several, by whose they are. The `{Window}`'s
+ * script: the block is then several, by whose they are. One that says
+ * `# The {Guards} family's script` starts the script a family shares, and
+ * `# {Captain}'s script, in the {Guards} family` that of one of its members. The `{Window}`'s
  * script is always the window's own, whatever `owner` says of the others. One that says
  * `# The library "treasure"` starts a script the others can import.
  *
@@ -40,8 +42,13 @@ export type SpecScript = {
   /** Where it is, for a test's name: "09-running.md:42". */
   at: string;
   owner: string;
-  /** Its scripts, by whose they are. One that doesn't say is "Me". */
-  scripts: readonly { who: string; source: string }[];
+  /**
+   * Its scripts, by whose they are. One that doesn't say is "Me". `family`
+   * is the name of the family it is in, when it is in one.
+   */
+  scripts: readonly { who: string; source: string; family?: string }[];
+  /** The scripts that families share, by the family's name. */
+  families: ReadonlyMap<string, string>;
   /** The scripts they can import, by name. */
   libraries: ReadonlyMap<string, string>;
   /** The files they can read, by name. */
@@ -56,7 +63,8 @@ export type SpecScript = {
 const BLOCK =
   /(?:<!-- script([\s\S]*?)-->\s*)?```splatscript\n([\s\S]*?)^```$/gm;
 const FILE = /<!-- file (\S+) -->\s*```\w*\n([\s\S]*?)^```$/gm;
-const WHOSE = /^# \{([^}]+)\}'s script$/;
+const WHOSE = /^# \{([^}]+)\}'s script(?:, in the \{([^}]+)\} family)?$/;
+const FAMILY = /^# The \{([^}]+)\} family's script$/;
 const LIBRARY = /^# The library "([^"]+)"$/;
 const KEYS = new Set(["owner", "problems", "logs", "seconds", "skips"]);
 
@@ -131,12 +139,27 @@ function logOf(line: string): { seconds?: number; text: string } {
     : { text: line };
 }
 
-function scriptsOf(block: string): Pick<SpecScript, "scripts" | "libraries"> {
-  const scripts: { who: string; library?: true; lines: string[] }[] = [];
+function scriptsOf(
+  block: string,
+): Pick<SpecScript, "scripts" | "libraries" | "families"> {
+  const scripts: {
+    who: string;
+    library?: true;
+    shared?: true;
+    family?: string;
+    lines: string[];
+  }[] = [];
   for (const line of block.replace(/\n$/, "").split("\n")) {
     const whose = WHOSE.exec(line);
     const library = LIBRARY.exec(line);
-    if (whose) scripts.push({ who: whose[1]!, lines: [] });
+    const family = FAMILY.exec(line);
+    if (whose)
+      scripts.push({
+        who: whose[1]!,
+        ...(whose[2] ? { family: whose[2] } : {}),
+        lines: [],
+      });
+    else if (family) scripts.push({ who: family[1]!, shared: true, lines: [] });
     else if (library)
       scripts.push({ who: library[1]!, library: true, lines: [] });
     else {
@@ -144,17 +167,23 @@ function scriptsOf(block: string): Pick<SpecScript, "scripts" | "libraries"> {
       scripts.at(-1)!.lines.push(line);
     }
   }
-  const read = scripts.map(({ who, library, lines }) => ({
-    who,
-    library,
+  const read = scripts.map(({ lines, ...rest }) => ({
+    ...rest,
     source: lines.join("\n"),
   }));
+  const named = (which: "library" | "shared") =>
+    new Map(
+      read.filter((one) => one[which]).map((one) => [one.who, one.source]),
+    );
   return {
     scripts: read
-      .filter(({ library }) => !library)
-      .map(({ who, source }) => ({ who, source })),
-    libraries: new Map(
-      read.filter(({ library }) => library).map((one) => [one.who, one.source]),
-    ),
+      .filter(({ library, shared }) => !library && !shared)
+      .map(({ who, source, family }) => ({
+        who,
+        source,
+        ...(family ? { family } : {}),
+      })),
+    libraries: named("library"),
+    families: named("shared"),
   };
 }

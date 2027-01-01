@@ -36,6 +36,7 @@ export type Village = {
     | { kind: "say"; text: string }
     | { kind: "walk"; steps: number }
     | { kind: "wave" }
+    | { kind: "visit"; id: string }
     | { kind: "open"; id: string };
 };
 
@@ -48,6 +49,28 @@ const DOOR: ScriptPointer = {
 
 export const village = createSplatScript(SPEC_GAME);
 
+/** Where the people with an ID are: the {Twins} are two, with one ID. */
+const PLACES: Readonly<Record<string, readonly string[]>> = {
+  baker: ["the bakery"],
+  miller: ["the mill"],
+  twins: ["the bakery", "the mill"],
+};
+const placesOf = (id: string): readonly string[] =>
+  PLACES[scriptIdKey(id)] ?? [];
+
+/**
+ * Who was visited and hasn't heard of it yet, by ID: where each one is.
+ * A visit goes to the nearest person with the ID, which is the one in
+ * the visitor's own place when there is one.
+ */
+const visited = new Map<string, string[]>();
+
+/** One of the people with an ID, as a script holds it: "Twin at the mill". */
+function personAt(id: string, place: string): ScriptPointer {
+  const name = scriptIdKey(id) === "twins" ? `Twin at ${place}` : id;
+  return { pointer: "person", ref: `${id} at ${place}`, name };
+}
+
 const VILLAGE: ScriptPlayerOptions<Village> = {
   starts(turn) {
     if (!turn.fresh) return;
@@ -56,6 +79,14 @@ const VILLAGE: ScriptPlayerOptions<Village> = {
   },
   events(turn) {
     if (turn.world.heroTalks) turn.fire("when_talks");
+    for (const place of visited
+      .get(scriptIdKey(turn.world.id ?? ""))
+      ?.splice(0) ?? []) {
+      const { ref, name } = personAt(turn.world.id ?? "", place);
+      turn.fire("when_visited", () => ({
+        at: { name, id: turn.world.id ?? "", ref },
+      }));
+    }
   },
   steps: {
     say(turn, { text }) {
@@ -67,6 +98,15 @@ const VILLAGE: ScriptPlayerOptions<Village> = {
       turn.wait(steps * SECONDS_A_STEP);
     },
     wave: (turn) => turn.effect({ kind: "wave" }),
+    visit(turn, { id = "" }) {
+      const key = scriptIdKey(turn.thing(id));
+      const [here] = placesOf(turn.world.id ?? "");
+      const places = placesOf(key);
+      const place = places.find((each) => each === here) ?? places[0];
+      if (place === undefined) return;
+      visited.set(key, [...(visited.get(key) ?? []), place]);
+      turn.effect({ kind: "visit", id: key });
+    },
     open_door: (turn, { id }) => turn.effect({ kind: "open", id: id ?? "" }),
     my_color(turn, { choice }) {
       turn.state.color = choice;
@@ -89,9 +129,17 @@ const VILLAGE: ScriptPlayerOptions<Village> = {
     },
   },
   things: {
-    find: (_turn, ref) =>
-      scriptIdKey(ref) === scriptIdKey(DOOR.ref) ? DOOR : undefined,
+    find(_turn, ref) {
+      if (scriptIdKey(ref) === scriptIdKey(DOOR.ref)) return DOOR;
+      const [id, place] = ref.split(" at ");
+      return place && placesOf(id!).includes(place)
+        ? personAt(id!, place)
+        : undefined;
+    },
   },
+  // A rule the village starts by itself is sent by the village, which is
+  // no thing a script can point at.
+  starter: () => ({ name: "The village", id: "The village" }),
 };
 
 export const villagePlayer = createScriptPlayer<Village>(village, VILLAGE);
@@ -186,14 +234,32 @@ export const QUIET: VillageWorld = {
   open: new Set(),
 };
 
-export type VillageScript = { who: string; owner: SpecOwner; source: string };
+export type VillageScript = {
+  who: string;
+  owner: SpecOwner;
+  source: string;
+  /** The family it is in, by name. */
+  family?: string;
+};
 
-/** The village's scripts as its stage has them. */
-export function villageCast(scripts: readonly VillageScript[]) {
-  return scripts.map(({ who, owner, source }) => ({
+/**
+ * The village's scripts as its stage has them. `families` are the scripts
+ * that families share, by name.
+ */
+export function villageCast(
+  scripts: readonly VillageScript[],
+  families: ReadonlyMap<string, string> = new Map(),
+) {
+  return scripts.map(({ who, owner, source, family }) => ({
     id: who,
     source,
     owner: SPEC_OWNERS[owner],
+    ...(family === undefined
+      ? {}
+      : {
+          families: [family],
+          given: { family: families.get(family) ?? "" },
+        }),
   }));
 }
 
@@ -205,6 +271,8 @@ export function playVillage(
   libraries?: ReadonlyMap<string, string>,
   /** The files they can read, by name. */
   files: ReadonlyMap<string, string> = new Map(),
+  /** The scripts that families share, by name. */
+  families: ReadonlyMap<string, string> = new Map(),
 ): { seconds: number; who: string; text: string }[] {
   const player = libraries
     ? wholePlayer(
@@ -218,7 +286,8 @@ export function playVillage(
     lines.push({ who: who.replace(/[{}]/g, ""), text, seconds }),
   );
   try {
-    const stage = player.stage(villageCast(scripts), {
+    visited.clear();
+    const stage = player.stage(villageCast(scripts, families), {
       random: () => 0.5,
     });
     while (stage.tick < seconds * 20) stage.step(() => QUIET);

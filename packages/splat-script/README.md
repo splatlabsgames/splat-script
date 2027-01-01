@@ -18,7 +18,7 @@ says exactly how a script is read and what it does when it runs.
 
 The language knows how a script is written: rules that start with `when`,
 steps, `if` and `repeat`, `@variables`, lists, records, math, functions and
-triggers. Your game tells it the rest in a **vocabulary**: who can have a
+messages. Your game tells it the rest in a **vocabulary**: who can have a
 script, the words they can say, and what they can ask about. From that you get
 a reader that checks scripts and explains every problem in plain words, a
 formatter, colors for an editor, and blocks.
@@ -389,7 +389,7 @@ screenLog; // ["my width is 640"]
 
 The player is a second entry of this package. It does all that is the
 language's: the order rules start in, `wait`, `repeat`, `if`, functions,
-`@variables`, triggers, and one script telling another what to do. You say what
+`@variables`, messages, and one script telling another what to do. You say what
 your own words do.
 
 ```ts
@@ -455,7 +455,7 @@ const cast = [
     owner: roller,
     source: `when I power on
   roll forward 3 metres
-  trigger "delivery" with @height = 2
+  broadcast "delivery" with @height = 2
   roll back 3 metres
 end`,
   },
@@ -463,7 +463,7 @@ end`,
     id: "Lou",
     owner: lifter,
     source: `when "delivery"
-  lift trigger @height metres
+  lift message @height metres
   if my battery < 20
     log "Going to charge"
     roll to the {Dock}
@@ -502,7 +502,7 @@ happened;
 //  "{Lou} says: Charging", "4.5s Rosie roll -3"]
 ```
 
-`trigger` waited for Lou to be done before Rosie rolled back. That is the
+`broadcast` waited for Lou to be done before Rosie rolled back. That is the
 language's doing, as [the specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/09-running.md)
 says it.
 
@@ -637,8 +637,14 @@ A step gets a **turn**, which is one script's go in one tick:
   `turn.state.color = choice`. Name them in your type's `state`.
 - `turn.nextTick()` makes the next step wait for the next tick.
 - `turn.fire(event)` starts the script's rules for an event of yours. It takes the
-  place of the rule that is running, which doesn't come back. A trigger only pauses
-  it. For owners whose rules should all run side by side, like a level, name them in
+  place of the rule that is running, which doesn't come back. A broadcast only pauses
+  it. For a rule that happens at one of several things with one script, give
+  what it starts with: `turn.fire("when_knocked", () => ({ at: door }))`, where
+  `door` is `{ name, id, ref }`. That thing is the rule's `{message target}`.
+- `starter` in the player's options says who sends a rule that the game starts
+  by itself: `starter: () => ({ name: "The depot", id: "The depot" })`. With a
+  `ref` it is a thing, and `{sender}` points at it. Without `starter` it is
+  "The game". For owners whose rules should all run side by side, like a level, name them in
   your vocabulary's `everyRule`.
 - `turn.roll(part)` is a chance from 0 to 1, the same for everyone who plays the same
   game together. Use it and not `Math.random`.
@@ -704,7 +710,8 @@ pattern with no words. It throws with every problem it found, in one go.
 | `properties`    | What a script can read: `my battery`, `the {Dock}'s row`.           |
 | `checks`        | What an `if` can ask in the game's words: `if I am docked`.         |
 | `thingKinds`    | The kinds of thing an ID can name.                                  |
-| `triggerValues` | What a rule's trigger brings with it.                               |
+| `messageValues` | What a rule's message brings with it.                               |
+| `was`           | What the game's words were before, for the converter.               |
 | `limits`        | How long a script can be, and how big one variable's value.         |
 | `messages`      | The game's own messages, and other words for the language's.        |
 | `colors`        | Words the colors can't work out from the rest.                      |
@@ -830,13 +837,13 @@ const same = tools.format(script, roller) === tidy; // true
 
 `parse` takes what is known of the owner's game, all of it optional: the
 game's IDs (`ids`), the owner's own ID (`self`), the scripts it shares
-functions and variables with (`scopes`), every trigger in the game
-(`triggers`), and the types of its shared `@variables` (`variableTypes`).
+functions and variables with (`scopes`), every broadcast in the game
+(`messages`), and the types of its shared `@variables` (`variableTypes`).
 With them, a script that names `{Old well}` is told when no such thing
-exists, and a trigger nobody hears gets a tip.
+exists, and a broadcast nobody hears gets a tip.
 
 ```ts
-import { scriptTriggerIndex } from "@splatlabsgames/splat-script";
+import { scriptMessageIndex } from "@splatlabsgames/splat-script";
 
 // Every ID by its scriptIdKey, and where it is: messages say that.
 const ids = new Map(
@@ -845,13 +852,13 @@ const ids = new Map(
     { id, owner, where: ["the warehouse"] },
   ]),
 );
-const triggers = scriptTriggerIndex(cast.map(({ source }) => source));
+const messages = scriptMessageIndex(cast.map(({ source }) => source));
 
 const lost = robots.parse("when I power on\n  {Lu} lift 2 metres\nend", {
   owner: roller,
   self: "Rosie",
   ids,
-  triggers,
+  messages,
 }).problems[0]?.message;
 // "Nothing in this game is called {Lu}. Did you mean {Lou}?"
 ```
@@ -871,9 +878,29 @@ and `scriptTimingValue` says how far along a move is at a given time.
 
 ## Convert an older script
 
-The explicit migration entry reads the previous grammar and proposes current
-source. Normal parsing and playing do not invoke it. Keep the original until
-you have reviewed the result in its game.
+The explicit migration entry reads a script as an earlier syntax had it and
+proposes current source. Normal parsing and playing do not invoke it. Keep the
+original until you have reviewed the result in its game.
+
+There have been three syntaxes, and `SCRIPT_SYNTAX_VERSION` is 3:
+
+| From | What changes                                                                             |
+| ---- | ---------------------------------------------------------------------------------------- |
+| 1    | The grammar: `@count is 1` becomes `@count = 1`, blocks get their `end`, and more        |
+| 2    | The words about messages: `trigger "alarm"` becomes `broadcast "alarm"`, and those below |
+
+| Written in syntax 2                   | Now                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| `trigger "alarm"`                     | `broadcast "alarm"`                                                   |
+| `trigger my family`                   | `parent`                                                              |
+| `trigger @spy`                        | `do @spy`                                                             |
+| `trigger @floor`, `trigger 1st value` | `message @floor`, `message 1st value`                                 |
+| `trigger name`, `trigger id`          | `sender name`, `sender id`                                            |
+| `{trigger id}`                        | `{sender}`, or `{message target}` in a rule that happens at one thing |
+| `stop triggering`                     | `stop the message`                                                    |
+
+`convertScript` takes a script of syntax 2 unless `from: 1` says it is older,
+and then does both steps. A script with none of the old words is left as it is.
 
 ```ts
 import { convertScript } from "@splatlabsgames/splat-script/migration";
@@ -885,7 +912,13 @@ const result = convertScript(oldSource, {
 });
 ```
 
-Supply the same owner, IDs and shared functions as the host. `current` and
+Supply the same owner, IDs and shared functions as the host. Where the game's
+own words changed with the syntax, give its vocabulary as it was in `previous`
+(an older release of it, installed under another name), so that the old script
+is read as it was written. `was` in today's vocabulary says which runs of words
+are now which: `was: { phrases: [{ was: "alarm is from", now: "message is from" }] }`.
+A function whose name the new words took, like one that starts with `parent`,
+is not renamed: the result needs review. `current` and
 `converted`, when a context is supplied, mean the candidate passed that context's parser without errors or warnings. `verified` also confirms that a changed script has the same execution
 tree as its original, apart from source locations and explicit increments.
 Without an owner context, `verified` is false and the output is only a candidate. `needs-review` and `invalid` require attention; inspect `notes` and
@@ -906,7 +939,9 @@ Saved execution state needs a separate migration. The player exports
 instruction indexes. `migrateScriptState(state, oldProgram, newProgram)` from
 the migration entry preserves variables, waits and frames only when the
 captured old program matches and the instruction layouts are equivalent.
-It retains the original identity for random choices and trigger tokens. Active
+A game whose own words have new ids gives its vocabulary's `was` as a fourth
+value, so a run that uses one of them still moves over.
+It retains the original identity for random choices and message tokens. Active
 told functions and commands must match their captured instruction; changed
 layouts and unverified embedded instructions require review. The normal player
 reports an incompatible save and preserves it without replaying
@@ -920,7 +955,8 @@ splat-script-migrate old.splat --context ./migration-context.mjs --out converted
 splat-script-migrate old.splat --context ./migration-context.mjs --json
 ```
 
-The context file exports `{ vocabulary, reading }` as its default export. It is
+`--from 1` says the script is of the first syntax. The context file exports
+`{ vocabulary, reading }` as its default export, and may have `previous` too. It is
 a local JavaScript module, so use one you trust. Without a context, only core
 language words are known. Input defaults to stdin; output defaults to stdout.
 `--out` refuses to overwrite a file and writes nothing when review is needed.

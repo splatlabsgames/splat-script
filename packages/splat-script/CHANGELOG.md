@@ -5,6 +5,50 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- **The word "trigger" is gone from the language.** The syntax number, `SCRIPT_SYNTAX_VERSION`, is 3, and a script written in the old words no longer reads. The converter changes one: see below. What each old word is now:
+
+  | Was                                                            | Now                                                                |
+  | -------------------------------------------------------------- | ------------------------------------------------------------------ |
+  | `trigger "alarm"`                                              | `broadcast "alarm"`, with `with …` and `and go` as before          |
+  | `trigger my family`                                            | `parent`                                                           |
+  | `trigger @spy`                                                 | `do @spy`                                                          |
+  | `trigger @floor`, `trigger 1st value`, a game's `trigger crop` | `message @floor`, `message 1st value`, `message crop`              |
+  | `trigger name`, `trigger id`                                   | `sender name`, `sender id`                                         |
+  | `{trigger id}`                                                 | `{sender}`, or `{message target}` for the thing a rule happened at |
+  | `stop triggering`                                              | `stop the message`                                                 |
+
+- **Every rule has a sender and a message,** not only a `when` with a name. `sender name`, `sender id` and `{sender}` read in any rule. A rule the game starts by itself is sent by the game: the player's new option `starter(turn)` says who that is, and without it the name and id are "The game". Where it has no `ref`, `{sender}` is nothing.
+
+- **`do` starts one of a script's own rules, by its first line:** `do when I start`, `do every 3 seconds`, `do when @coins >= 3`. The line names the rule and nothing in it is worked out. The rule runs there and then, as a function does, and the line waits for it. Values after `with` are its message, and its sender is the script's own thing. New errors: `do.no-rule`, `do.and-go`, `do.rule-test` and `do.needs-rule`. Any other line that starts with `do` is read as before, so `do a flip` calls a function of that name.
+
+- **`parent` reaches a family's script.** Alone, it runs the family's rule for the event its line is in, as `trigger my family` did. `parent when I start` starts another of the family's rules, and `parent cheer` calls the family's function, also when the member has its own. New errors: `family.whole-line` and `parent.not-a-function`.
+
+- **`{Family}` and `{Siblings}`,** read for the thing whose script is running, as `{me}` is. `{Siblings}` is the list of the others in its family, and goes wherever a family's ID goes. `{Family}` only goes after `is in`. New errors: `family.use-parent`, `family.not-a-list` and `family.not-a-value`.
+
+- **`{message target}`** is the one thing a rule happened at, where several things share a script. A word of a vocabulary says so with `target: true`, and the game gives the thing when it starts the rule: `turn.fire("when_knocked", () => ({ at }))`. New errors: `message.target-outside` and `message.target-needs-braces`.
+
+- No thing can have the ID `sender`, `message target`, `family` or `siblings` (`id.family-taken`), no function's name can start with `broadcast` or `parent`, or be `do` alone or `do` and a word a rule starts with, and `defineVocabulary` refuses a game's word that starts with `broadcast` or `parent`. `SCRIPT_TAKEN_IDS` has the four IDs.
+
+- In quotes, `\message` and `\sender` keep those words plain in front of what would make them a message's value, as `\shared` does: `"The secret \message @code"`.
+
+- **The problem codes that said "trigger" have new names:** `trigger.needs-name`, `.name-one-line`, `.values-named`, `.values-after-with`, `.no-when` and `.no-when-meant` start with `broadcast.`; `when.no-trigger` is `when.no-broadcast`; `trigger.read-only`, `.brought-only`, `.brought-only-like`, `.value-not-sent` and `-meant` are `message.read-only`, `.brought-only`, `.brought-only-like`, `.not-sent` and `.not-sent-meant`; `trigger.value-outside-heard` is `message.in-function`; `trigger.id-outside-heard` is `sender.in-function`; `stop-triggering.outside-heard` is `stop-message.outside-heard`; and `spy.trigger-alone` is `spy.do-alone`.
+
+- **The names in the code changed with the words.** A vocabulary's `triggerValues` is `messageValues`, the core words `trigger` and `stop_triggering` are `broadcast` and `stop_message`, what a script is read against has `messages` where it had `triggers`, and every exported name with "trigger" in it has "message", "broadcast" or "sender" there. `SCRIPT_COMPILER_VERSION` is 3. With it, the same seed gives a script other chances than it had.
+
+- **The converter has a second step,** for the words above: `convertScript` takes a script of syntax 2, and `from: 1` says a script is of the first syntax, which then gets both steps. A script with none of the old words is left alone. `previous` in its context is the game's vocabulary as syntax 2 had it, and a vocabulary's new `was` says which runs of the game's own words are now which. `migrateScriptState` takes a state saved by compiler version 2. `splat-script-migrate` has `--from`.
+- `{Siblings}` and `is in {Siblings}` find the script's own thing by the ref its game gives for "me" (`things.named`), so a game with refs of its own leaves the right one out.
+- `migrationExecutionMatches` comes from `@splatlabsgames/splat-script/migration`: it says whether two trees run alike, with lines and the like left out.
+- `migrateScriptState` takes a fourth value, the game's `was`, so a saved run moves over a word whose id the game renamed. Without it such a run was refused. Words in quotes that said `trigger id` now line up with `sender id`.
+- The converter keeps a capital letter when it checks a line's words that are said with no quotes, so `say trigger @words` is confirmed and not left for review.
+
+- A spy's rule takes values whatever starts it, as `do` gives them, and its sender is the script's own thing. Only a function can now have the `error` `"Wrong values"`.
+
+- `{me}` in braces is the script's own thing when it runs, as the reader has it: `if {me} is in {Guards}` was never true.
+
+- A message's value in math beside another variable no longer stops the reader: `@n = @n + message 1st value` gave `script.unreadable`.
+
+- The specification's examples can have a family: `# The {Guards} family's script`, and `# {Captain}'s script, in the {Guards} family`. `specScripts` gives the families' scripts in `families`, and each member's `family`. A game that plays the examples gives each member its family's script.
+
 ## 0.15.0 (2026-12-31)
 
 - A spy answers the questions that its run asks the player. The test sets the spy's `answers`, a list, and each question takes the first one, which leaves the list: `@spy.answers = ["Sean"]`. The spy's `asked` has the words of each question. With no answer left the run is stopped and the spy's `error` is `"No answer"`, and an answer the game won't take stops it with `"Wrong answer"`. A question outside a spy's run is the game's to ask, as before.

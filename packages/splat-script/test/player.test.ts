@@ -454,7 +454,7 @@ test("a trigger puts a step that lasts by, and another rule ends it", () => {
     lines(
       SPIN,
       "every 1 second and @go == yes",
-      '  trigger "other"',
+      '  broadcast "other"',
       "end",
       'when "bell"',
       "  wait 0.5 seconds",
@@ -464,7 +464,7 @@ test("a trigger puts a step that lasts by, and another rule ends it", () => {
   );
   steps(paused, 15);
   // (Heard from outside, as a script elsewhere would send it.)
-  const other = 'after 0.5 seconds\n  trigger "bell"\nend';
+  const other = 'after 0.5 seconds\n  broadcast "bell"\nend';
   paused.add({ id: "Ringer", owner: TOY_OWNER, source: other });
   steps(paused, 15);
   assert.equal(paused.state("Top")?.doing, undefined);

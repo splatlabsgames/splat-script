@@ -2536,7 +2536,7 @@ function unquotedWords(
     if (!kinds.includes(pattern.word.kind)) continue;
     if (!scriptWordFits(splat, pattern.word, owner)) continue;
     // `when "alarm"`: words after "when" are far more often a misspelt
-    // event than a trigger's name without its quotes.
+    // event than a message's name without its quotes.
     if (pattern.word.id === "heard") continue;
     const last = pattern.tokens.at(-1);
     if (last?.type !== "slot" || last.kind !== "text") continue;

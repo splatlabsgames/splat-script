@@ -13,7 +13,7 @@ import type { ScriptType } from "../types";
  * or a path and what is in front of it.
  */
 const IN_WORDS =
-  /\\.|\((?=[@{])|((?:shared|trigger)\s+)?((?:\{[^}]*\}(?:'s)?\s*)?@([a-z0-9_]+))((?:\.@?[a-z0-9_]+)+)/gi;
+  /\\.|\((?=[@{])|((?:shared|message)\s+)?((?:\{[^}]*\}(?:'s)?\s*)?@([a-z0-9_]+))((?:\.@?[a-z0-9_]+)+)/gi;
 
 /** Where the bracket that opens at `open` closes, or the end. */
 function closing(text: string, open: number): number {
@@ -44,7 +44,7 @@ export function quotedPathTips(
     if (!line.includes("@") || !line.includes('"')) return [];
     const comment = commentStart(line);
     const written = comment < 0 ? line : line.slice(0, comment);
-    // The name of a trigger or a library isn't filled in.
+    // The name of a message or a library isn't filled in.
     if (/^\s*(when|import)\b/i.test(written)) return [];
     const tips: ScriptProblem[] = [];
     let from = 0;
@@ -56,7 +56,7 @@ export function quotedPathTips(
       for (let found; (found = IN_WORDS.exec(text));) {
         const [all, lead, variable, name, steps] = found;
         if (all === "(") IN_WORDS.lastIndex = closing(text, found.index);
-        // A shared one, and what a trigger brought, can't go in brackets.
+        // A shared one, and what a message brought, can't go in brackets.
         if (variable === undefined || lead !== undefined) continue;
         // "bob@splatlabs.games".
         if (/\w/.test(text[found.index - 1] ?? "")) continue;

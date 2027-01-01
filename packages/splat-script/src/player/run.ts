@@ -27,7 +27,7 @@ import type {
   ScriptWorld,
 } from "./types";
 
-/** The longest a script waits on another it told, or on a trigger. */
+/** The longest a script waits on another it told, or on a message. */
 const TELL_WAIT_SECONDS = 60;
 
 /** The "rule" its settings' files are asked for by. */
@@ -190,7 +190,7 @@ export function scriptIsBusy(state: ScriptState): boolean {
     state.telling ||
     state.heard ||
     state.paused ||
-    state.triggering ||
+    state.broadcasting ||
     state.spying ||
     state.asking ||
     state.loading,
@@ -264,7 +264,7 @@ function settle(turn: Turn): void {
 
 function settleWaits(turn: Turn): void {
   settleTelling(turn);
-  settleTriggering(turn);
+  settleBroadcasting(turn);
   settleSpying(turn);
   settleAsking(turn);
   const { state } = turn;
@@ -308,18 +308,18 @@ function settleTelling(turn: Turn): void {
   );
 }
 
-/** Waiting on a trigger: over when no script is still on it. */
-function settleTriggering(turn: Turn): void {
+/** Waiting on a message: over when no script is still on it. */
+function settleBroadcasting(turn: Turn): void {
   const { state, world, tick } = turn;
-  const { triggering } = state;
-  if (!triggering || tick <= triggering.startTick) return;
-  const going = world.triggerGoing?.(triggering.token) ?? false;
-  const stuck = tick - triggering.startTick > turn.ticks(TELL_WAIT_SECONDS);
+  const { broadcasting } = state;
+  if (!broadcasting || tick <= broadcasting.startTick) return;
+  const going = world.messageGoing?.(broadcasting.token) ?? false;
+  const stuck = tick - broadcasting.startTick > turn.ticks(TELL_WAIT_SECONDS);
   if (going && !stuck) return;
-  state.triggering = undefined;
-  if (triggering.log !== undefined)
+  state.broadcasting = undefined;
+  if (broadcasting.log !== undefined)
     turn.report(
-      `${triggering.log}: ${going ? "stopped waiting" : "all done"} after ${turn.since(triggering.startTick)}`,
+      `${broadcasting.log}: ${going ? "stopped waiting" : "all done"} after ${turn.since(broadcasting.startTick)}`,
     );
 }
 

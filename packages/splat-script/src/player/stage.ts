@@ -1,7 +1,7 @@
 /**
  * A stage: a whole cast of scripts run together. It keeps each one's state
  * and the shared @variables, gives every script its turn in order, and hands
- * on what they do to each other (triggers, tellings, `{Baker}'s @loaves`).
+ * on what they do to each other (messages, tellings, `{Baker}'s @loaves`).
  * What they do to the game comes back from each step.
  *
  * A game that keeps its scripts' states itself steps them one by one with
@@ -143,7 +143,7 @@ export type ScriptStage<Game extends ScriptGame = ScriptGame> = {
   /**
    * Stops a script where it is, for a part of the game the player has left.
    * It gets no turns, its waits and timers stand still, and it hears no
-   * triggers and nothing it is told. Its state and its place in the order
+   * messages and nothing it is told. Its state and its place in the order
    * are kept, and other scripts can still read and set its @variables.
    */
   rest(id: string): void;
@@ -293,12 +293,12 @@ export function createScriptStage(
   };
   const theirs = (id: string, name: string) =>
     scriptVariableForOthers(on.get(id)?.state, name);
-  const triggerGoing = (token: string) =>
+  const messageGoing = (token: string) =>
     awake().some(({ state }) => scriptHearing(state, token));
 
   /** What one script did to others, handed on. */
   const handOn = (effect: ScriptCoreEffect) => {
-    if (effect.kind === "trigger") {
+    if (effect.kind === "broadcast") {
       for (const one of awake())
         if (one.state && one.program.heard.has(effect.event.key))
           one.state = {
@@ -371,7 +371,7 @@ export function createScriptStage(
               variables,
               told,
               theirs,
-              triggerGoing,
+              messageGoing,
             });
             const written = takeScriptWrites(state, variables);
             variables = written.variables;
@@ -461,5 +461,5 @@ function restSave(
 /** Whether something a script did is to other scripts, not to the game. */
 function isForOthers(effect: ScriptEffect): effect is ScriptCoreEffect {
   const { kind } = effect;
-  return kind === "trigger" || kind === "tell" || kind === "their_variable";
+  return kind === "broadcast" || kind === "tell" || kind === "their_variable";
 }

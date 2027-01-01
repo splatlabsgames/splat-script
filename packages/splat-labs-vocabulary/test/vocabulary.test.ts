@@ -298,3 +298,23 @@ test("a block's numbers and names are told apart by the slots' data", () => {
     { type: "catalog", kind: "item", text: '"Health egg"', start: 12, end: 24 },
   );
 });
+
+test("a sign's own message is no check on who sent one", () => {
+  const sign = splatLabsOwner({
+    game: "adventure",
+    character: "object",
+    objectKind: "sign",
+  });
+  const read = (source: string) =>
+    splat.parseStrict(source, { owner: sign }).problems.map((p) => p.code);
+  assert.deepEqual(read('when I start\n  my message = "Go north"\nend'), []);
+  assert.deepEqual(
+    read(
+      'when "alarm"\n  if message is from the game\n    my message = sender name\n  end\nend',
+    ),
+    [],
+  );
+  assert.deepEqual(read("when I start\n  if message is from me\n  end\nend"), [
+    "splat-labs/message-from-outside-heard",
+  ]);
+});

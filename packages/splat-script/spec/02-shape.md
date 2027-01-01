@@ -100,7 +100,7 @@ passed   = "pass" | "passes" | "have" "passed" | "elapse" | "elapses"
 
 `before` starts only `before test` and `before testing`, two of the rules for
 [tests](06-steps.md#tests). `every` and `after` keep time. `when 3 seconds pass` is another way to write
-`after 3 seconds`. `when "alarm"` hears a [trigger](07-triggers.md), and
+`after 3 seconds`. `when "alarm"` hears a [broadcast](07-messages.md), and
 `when @coins >= 3` starts when a [check](05-checks.md) comes true. Every
 other event is the game's.
 
@@ -360,10 +360,12 @@ game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
-own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "dump" | "exit"
+own-start  = "wait" | "test" | "log" | "debug" | "dump" | "exit"
+           | "broadcast" | "parent"
+           | "do" ( "when" | "every" | "after" | "before" | VARIABLE )
            | "write" "json" "of"
            | ( "give" | "gives" ) "back"
-           | "stop" ( "repeating" | "triggering" )
+           | "stop" ( "repeating" | "message" )
            | VARIABLE "=" ( "whether" | "random" "number" | "spy" "on" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
@@ -371,7 +373,7 @@ game-words = piece { piece }
 piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
 reserved   = "when" | "every" | "after" | "before" | "if" | "else" | "end"
            | "repeat" | "stop" | "learn" | "secret" | "my" | "not" | "and"
-           | "or"
+           | "or" | "broadcast" | "parent"
 ```
 
 The language's own steps (`own-step`) are in [chapter 6](06-steps.md), and what
@@ -379,8 +381,10 @@ one script can `tell` another to do is in
 [the same chapter](06-steps.md#telling-others). A `game-step` is a word of the
 game's, or a function of the script's own.
 [Chapter 10](10-vocabulary.md#matching-a-line) says how a line is matched to one.
-It can't start as one of the language's own does (`own-start`), though `exit` and
-`write the json of` are only among those in a game that
+It can't start as one of the language's own does (`own-start`): `do` is the
+language's only in front of [a rule's first word or a
+variable](07-messages.md#starting-a-rule-with-do). `exit` and
+`write the json of` are only among them in a game that
 [has them](09-running.md#features). A `local` line is
 one that sets a variable, for a [function's own](03-values.md#a-functions-own)
 or a [rule's own](03-values.md#a-rules-own).

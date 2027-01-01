@@ -21,7 +21,11 @@ A percent, `10%`, isn't a value. It only goes where a line asks for one, like
 A **thing** points at something in the game. It is not the thing's name: two
 things are the same when they are one and the same thing. A family's ID, like
 `{Guards}`, is a list of the things in it, as they are when the line runs.
-`{me}` is the script's own owner.
+`{me}` is the script's own owner, and [`{Siblings}`](06-steps.md#families) is
+the list of the others in its family. `{Family}` is the family itself, which
+is no value: it only goes after `is in`. [`{sender}`](07-messages.md#hearing)
+and [`{message target}`](07-messages.md#the-thing-a-rule-happened-at) are
+things a rule's message knows.
 
 ### What each counts as in math
 
@@ -611,7 +615,7 @@ logs:
 ```splatscript
 when I start
   @foo = 1
-  trigger "alarm"
+  broadcast "alarm"
   log "\@foo is still @foo"
 end
 
@@ -636,8 +640,8 @@ bee
 - Each time the rule starts makes a new one. It is gone when the rule ends, and
   when another rule takes over from it.
 - **Only that rule has it.** A function it calls neither sees nor changes it. Nor
-  does another rule of the script, also one that runs beside it or that it sets
-  off with a trigger.
+  does another rule of the script, also one that runs beside it, or that it
+  starts with a `broadcast`, a `do` or a `parent`.
 - It goes in front of the same lines as in a function, and the errors are the
   same. The variable of a `repeat for` is the rule's already: `local.taken`.
 
@@ -680,7 +684,7 @@ end
 - A line with `local` for one that is there already only sets it.
 - **Only the lines of the five rules have it.** A function that one of them calls
   doesn't see it. Nor does any other rule, also one that a test sets off with a
-  trigger or starts with a [spy](06-steps.md#spies): it reads and sets the script's own and the shared variables, as it
+  broadcast or starts with a `do` or a [spy](06-steps.md#spies): it reads and sets the script's own and the shared variables, as it
   does in a game. In the example, `shared @coins` is 3 all along.
 - A tool that tests a script starts with none of them.
 

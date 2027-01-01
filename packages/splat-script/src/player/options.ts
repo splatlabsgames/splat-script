@@ -17,7 +17,6 @@ import type { ScriptOwnerMarks, ScriptProgram } from "./program";
 import type {
   ScriptArgsOf,
   ScriptEffect,
-  ScriptEvent,
   ScriptGame,
   ScriptListItemOf,
   ScriptMarksOf,
@@ -33,12 +32,15 @@ import type {
 
 /** What a rule starts with, when the game has more to say than "now". */
 export type ScriptStart<Game extends ScriptGame = ScriptGame> = {
-  /** What the event brings: `trigger power-up` ("power-up"). */
+  /** What the event brings: `message power-up` ("power-up"). */
   brings?: Readonly<Record<string, ScriptValueOf<Game>>>;
   /** Its marks, like which player set it off (ScriptPlayerOptions.marks). */
   marks?: Partial<ScriptMarksOf<Game>>;
-  /** The thing it happened at, as a trigger from it: `{trigger id}`. */
-  event?: ScriptEvent<Game>;
+  /**
+   * The one thing it happened at, among those that share the script:
+   * `{message target}`.
+   */
+  at?: ScriptSender<Game>;
 };
 
 /** One script's turn in one tick. */
@@ -72,7 +74,7 @@ export type ScriptTurn<Game extends ScriptGame = ScriptGame> = {
   holds(condition: ScriptCondition): boolean;
 
   /**
-   * The thing an ID names, as the game knows it: `{trigger id}` is the
+   * The thing an ID names, as the game knows it: `{sender}` is the
    * sender, `@door` what the @variable points at. On a stage, `{mill DOOR}`
    * is "Mill door" when the cast or `things.find` has it so. A step's own
    * `id` has been through this already.
@@ -121,7 +123,7 @@ export type ScriptTurn<Game extends ScriptGame = ScriptGame> = {
   apply(word: string, args: ScriptArgsOf<Game>): void;
   /**
    * Stops the rule running, what it waits for, the rules put by for it and
-   * the triggers it still has to hear. In a script whose rules go side by
+   * the messages it still has to hear. In a script whose rules go side by
    * side, the others go on. What the game's own steps keep in the state is
    * the game's to clear.
    */
@@ -133,7 +135,7 @@ export type ScriptTurn<Game extends ScriptGame = ScriptGame> = {
   report(text: string): void;
   /** How long since a tick, for the log: "2.4 seconds". */
   since(startTick: number): string;
-  /** This script as its triggers name it (ScriptEvent.sentBy). */
+  /** This script as its messages name it (ScriptEvent.sentBy). */
   sentBy(): string;
 };
 
@@ -151,7 +153,7 @@ export type ScriptStepHandler<Game extends ScriptGame = ScriptGame> = (
  * A step that is over when the game says so, not after a time: walking to a
  * door, a question that waits for its answer. While it goes on, its word
  * and slots are in the script's state (`state.doing`), so it is saved with
- * the rest, and put by while a trigger has its go.
+ * the rest, and put by while a message has its go.
  */
 export type ScriptLastingStep<Game extends ScriptGame = ScriptGame> = {
   /** As the step starts. */
@@ -164,7 +166,7 @@ export type ScriptLastingStep<Game extends ScriptGame = ScriptGame> = {
   going(turn: ScriptTurn<Game>, args: ScriptArgsOf<Game>): boolean;
   /**
    * For a step that asks the player something and waits for the answer. In
-   * a run that a spy started (`trigger @spy`, in a test) nobody is asked:
+   * a run that a spy started (`do @spy`, in a test) nobody is asked:
    * the spy's next answer is given to `answer`, and the step is over at
    * once, without `start` or `going`.
    */
@@ -328,8 +330,13 @@ export type ScriptPlayerOptions<Game extends ScriptGame = ScriptGame> = {
   ): Partial<ScriptState<Game>>;
   /** What each turn has to write things down in. Absent: `{}`. */
   notes?(world: ScriptWorld<Game>): ScriptNotesOf<Game>;
-  /** Who a script is, for the triggers it sends. Absent: `world.who`. */
+  /** Who a script is, for the messages it sends. Absent: `world.who`. */
   sender?(turn: ScriptTurn<Game>): ScriptSender<Game>;
+  /**
+   * Who sends a rule that the game starts by itself. Absent: the name and
+   * id "The game", and no thing to point at.
+   */
+  starter?(turn: ScriptTurn<Game>): ScriptSender<Game>;
   /**
    * The scripts others can import, by name. Needed when the game's Splat
    * Script has the "import" feature on.
@@ -401,7 +408,7 @@ export type ScriptPlayerOptions<Game extends ScriptGame = ScriptGame> = {
   notYet?(turn: ScriptTurn<Game>, word: string): boolean;
   /**
    * For a script whose owner is gone (beaten, broken): the one event whose
-   * rules can still start. It hears no triggers and does nothing it's told.
+   * rules can still start. It hears no messages and does nothing it's told.
    */
   only?(turn: ScriptTurn<Game>): string | undefined;
   /** After everything else in a turn. */

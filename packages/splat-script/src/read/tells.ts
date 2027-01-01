@@ -1,9 +1,9 @@
 /**
- * Reading lines that reach other scripts: `trigger "alarm"`, what a
- * trigger brings, and telling another script's owner what to do
+ * Reading lines that reach other scripts: `broadcast "alarm"`, what a
+ * message brings, and telling another script's owner what to do
  * ("{Baker} wave").
  */
-import type { ScriptLearned, ScriptTell, ScriptTrigger } from "../ast";
+import type { ScriptLearned, ScriptTell, ScriptBroadcast } from "../ast";
 import {
   idParts,
   scriptIdKey,
@@ -13,12 +13,18 @@ import {
 import {
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
-  scriptTriggerValues,
+  readMessageVariable,
+  scriptMessageValues,
   scriptVariableShown,
-  triggerOwnOf,
-  triggerOwnRead,
-  triggerVariableShown,
+  messageOwnOf,
+  messageOwnRead,
+  messageVariableShown,
+  messageWrittenSource,
+  FAMILY_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  SENDER_ID_KEY,
+  SENDER_OWN,
+  SIBLINGS_ID_KEY,
 } from "../lexer";
 import { isWordToken, type ScriptLine } from "../lines";
 import { scriptMathVariables } from "../math";
@@ -26,21 +32,118 @@ import { variablesRead } from "../paths";
 import {
   editDistance,
   readScriptPhrase,
+  type PhraseToken,
   type ScriptCall,
   type ScriptValueArg,
 } from "../phrases";
-import { isScriptLostProblem, type ScriptProblem } from "../problems";
-import type { ScriptTold, ScriptToldRead } from "../reading";
+import {
+  isScriptLostProblem,
+  type ScriptProblem,
+  type ScriptSaid,
+} from "../problems";
+import type { ScriptIdEntry, ScriptTold, ScriptToldRead } from "../reading";
 import type { EntityDef } from "../vocabulary";
-import type { ScriptOwner } from "../words";
+import { scriptListedWords, scriptWordFits, type ScriptOwner } from "../words";
 import { CallReader } from "./calls";
-import { byLength, callValues, pointsAtTrigger } from "./statement-helpers";
+import { byLength, callValues, pointsAt } from "./statement-helpers";
 
 /** An owner nothing is known about: every word is one it may have. */
 const ANY_OWNER: ScriptOwner = { traits: {} };
 
 export abstract class TellReader extends CallReader {
-  protected readTrigger(line: ScriptLine): ScriptTrigger | null {
+  /**
+   * "message @count = 3", "message power-up = super flight", "sender name =
+   * …": what a message brought can't be changed. True when the line is one
+   * (reported).
+   */
+  protected setsMessage(line: ScriptLine): boolean {
+    const lead = line.tokens[0];
+    if (!isWordToken(lead, "message") && !isWordToken(lead, "sender"))
+      return false;
+    const tokens = line.tokens.slice(1);
+    const setAt = tokens.findIndex(
+      (token) => isWordToken(token, "is") || isWordToken(token, "goes"),
+    );
+    if (setAt < 1) return false;
+    const before = tokens.slice(0, setAt);
+    const own = before.every((token) => token.type === "word")
+      ? messageOwnRead(
+          this.splat,
+          before.map((token) => (token as { value: string }).value).join(" "),
+        )
+      : undefined;
+    const shown =
+      own !== undefined
+        ? messageVariableShown(own)
+        : setAt === 1 && before[0]!.type === "variable"
+          ? `message ${scriptVariableShown(this.splat, (before[0] as { value: string }).value)}`
+          : undefined;
+    if (
+      shown === undefined ||
+      shown.split(" ")[0] !== (lead as { value: string }).value
+    )
+      return false;
+    this.error(line, this.say("message.read-only", { shown }));
+    return true;
+  }
+
+  /**
+   * "do @spy", in a rule for testing: the spy in @spy starts its rule or its
+   * function. Null when it can't be read (the problem is reported).
+   */
+  protected readSpyStart(line: ScriptLine): ScriptBroadcast | null {
+    let tokens = line.tokens.slice(1);
+    const go =
+      tokens.length >= 2 &&
+      isWordToken(tokens.at(-2), "and") &&
+      isWordToken(tokens.at(-1), "go");
+    if (go) tokens = tokens.slice(0, -2);
+    const name = tokens[0] as { type: "variable"; value: string };
+    if (
+      !this.inTesting() ||
+      readMessageVariable(name.value) !== undefined ||
+      readTheirVariable(name.value) ||
+      readPropertyVariable(name.value)
+    ) {
+      this.error(line, this.say("do.needs-rule", { rule: this.examples.rule }));
+      return null;
+    }
+    const variable = scriptVariableShown(this.splat, name.value);
+    // What it is given comes after "with", as a broadcast's values do.
+    const given = isWordToken(tokens[1], "with") ? tokens.slice(2) : null;
+    const read =
+      tokens.length === 1
+        ? { values: [] }
+        : given && given.length > 0
+          ? callValues(given)
+          : null;
+    if (go || !read) {
+      this.error(line, this.say("spy.do-alone", { variable }));
+      return null;
+    }
+    const twice = read.names?.find(
+      (each, index) => read.names!.indexOf(each) !== index,
+    );
+    if (twice) {
+      this.error(line, this.say("call.value-twice", { name: twice }));
+      return null;
+    }
+    return {
+      type: "broadcast",
+      name: "",
+      values: read.values,
+      ...(read.names ? { names: read.names } : {}),
+      spy: name.value,
+      line: line.number,
+      ...(line.logged ? { log: line.text.text } : {}),
+    };
+  }
+
+  /**
+   * `broadcast "alarm"`: a message with a name, for every script. Null when
+   * it can't be read (the problem is reported).
+   */
+  protected readBroadcast(line: ScriptLine): ScriptBroadcast | null {
     let tokens = line.tokens.slice(1);
     const go =
       tokens.length >= 2 &&
@@ -48,73 +151,12 @@ export abstract class TellReader extends CallReader {
       isWordToken(tokens.at(-1), "go");
     if (go) tokens = tokens.slice(0, -2);
     const name = tokens[0];
-    // "trigger @count is 3", "trigger power-up is super flight": what a trigger
-    // brought can't be changed.
-    const setAt = tokens.findIndex(
-      (token) => isWordToken(token, "is") || isWordToken(token, "goes"),
-    );
-    const before = setAt > 0 ? tokens.slice(0, setAt) : [];
-    const own = before.every((token) => token.type === "word")
-      ? triggerOwnRead(
-          this.splat,
-          before.map((token) => (token as { value: string }).value).join(" "),
-        )
-      : undefined;
-    if (
-      own !== undefined ||
-      (this.inHeard && name?.type === "variable" && setAt === 1)
-    ) {
-      const shown =
-        own !== undefined
-          ? triggerVariableShown(own)
-          : `trigger ${scriptVariableShown(this.splat, (name as { value: string }).value)}`;
-      this.error(line, this.say("trigger.read-only", { shown }));
-      return null;
-    }
-    // "trigger @spy", in a rule for testing: the spy in @spy starts its rule.
-    if (
-      name?.type === "variable" &&
-      this.inTesting() &&
-      readTriggerVariable(name.value) === undefined &&
-      !readTheirVariable(name.value) &&
-      !readPropertyVariable(name.value)
-    ) {
-      const variable = scriptVariableShown(this.splat, name.value);
-      // What it is given comes after "with", as a trigger's values do.
-      const given = isWordToken(tokens[1], "with") ? tokens.slice(2) : null;
-      const read =
-        tokens.length === 1
-          ? { values: [] }
-          : given && given.length > 0
-            ? callValues(given)
-            : null;
-      if (go || !read) {
-        this.error(line, this.say("spy.trigger-alone", { variable }));
-        return null;
-      }
-      const twice = read.names?.find(
-        (each, index) => read.names!.indexOf(each) !== index,
-      );
-      if (twice) {
-        this.error(line, this.say("call.value-twice", { name: twice }));
-        return null;
-      }
-      return {
-        type: "trigger",
-        name: "",
-        values: read.values,
-        ...(read.names ? { names: read.names } : {}),
-        spy: name.value,
-        line: line.number,
-        ...(line.logged ? { log: line.text.text } : {}),
-      };
-    }
     if (name?.type !== "text" || !name.value.trim()) {
-      this.error(line, this.say("trigger.needs-name"));
+      this.error(line, this.say("broadcast.needs-name"));
       return null;
     }
     if (name.value.includes("\n")) {
-      this.error(line, this.say("trigger.name-one-line"));
+      this.error(line, this.say("broadcast.name-one-line"));
       return null;
     }
     const rest = tokens.slice(1);
@@ -126,8 +168,8 @@ export abstract class TellReader extends CallReader {
         this.error(
           line,
           given?.some((token) => isWordToken(token, "is"))
-            ? this.say("trigger.values-named")
-            : this.say("trigger.values-after-with", { name: name.value }),
+            ? this.say("broadcast.values-named")
+            : this.say("broadcast.values-after-with", { name: name.value }),
         );
         return null;
       }
@@ -139,7 +181,7 @@ export abstract class TellReader extends CallReader {
       }
     }
     return {
-      type: "trigger",
+      type: "broadcast",
       name: name.value,
       values: read.values,
       ...(read.names ? { names: read.names } : {}),
@@ -150,19 +192,26 @@ export abstract class TellReader extends CallReader {
   }
 
   /**
-   * `trigger @count` and the like are read only in a `when "alarm"` rule,
+   * `message @count` and the like are read in a rule, not in a function,
    * and never set: false when the line uses one where it can't (reported).
    */
-  protected triggerValuesFit(line: ScriptLine): boolean {
-    const used = line.tokens.flatMap(function each(token): string[] {
-      if (token.type === "variable")
-        return variablesRead(token.value).filter(
-          (name) => readTriggerVariable(name) !== undefined,
-        );
-      if (token.type === "math")
-        return scriptMathVariables(token.value).flatMap(variablesRead);
-      return [];
-    });
+  protected messageValuesFit(line: ScriptLine): boolean {
+    const used = line.tokens
+      .flatMap((token) =>
+        token.type === "variable"
+          ? variablesRead(token.value)
+          : token.type === "math"
+            ? scriptMathVariables(token.value).flatMap(variablesRead)
+            : [],
+      )
+      .filter((name) => readMessageVariable(name) !== undefined);
+    // In words in quotes they are filled in, so they are read there too.
+    if (!this.inLearn)
+      for (const token of line.tokens)
+        if (token.type === "text")
+          for (const match of token.value.matchAll(this.messageWritten))
+            if (match[1] !== undefined)
+              this.noteMessageRead(match[1].toLowerCase(), line);
     const each = this.eachDepth === 0 ? this.entityOn(line, "each") : undefined;
     if (each) {
       this.error(
@@ -185,54 +234,70 @@ export abstract class TellReader extends CallReader {
       );
       return false;
     }
-    if (
-      pointsAtTrigger(line.tokens) &&
-      (this.inLearn || (!this.inHeard && !this.inTarget))
-    ) {
-      this.error(line, this.say("trigger.id-outside-heard"));
+    // Who sent a rule, and what it happened at, are the rule's to know.
+    if (this.inLearn && pointsAt(line.tokens, SENDER_ID_KEY)) {
+      this.error(line, this.say("sender.in-function"));
       return false;
     }
+    if (
+      pointsAt(line.tokens, MESSAGE_TARGET_KEY) &&
+      (this.inLearn || !this.inTarget)
+    ) {
+      this.error(line, this.targetOutside());
+      return false;
+    }
+    const bare = line.tokens.findIndex(
+      (token, index) =>
+        isWordToken(token, "message") &&
+        isWordToken(line.tokens[index + 1], "target"),
+    );
+    if (bare >= 0) {
+      const from = line.tokens[bare]!.start - line.text.start;
+      const to = line.tokens[bare + 1]!.end - line.text.start;
+      const { text } = line.text;
+      this.error(
+        line,
+        this.say("message.target-needs-braces"),
+        `${text.slice(0, from)}{message target}${text.slice(to)}`,
+      );
+      return false;
+    }
+    if (!this.familyIdsFit(line)) return false;
     // Whatever else the game's own words can't have here.
     if (this.hooks.fits && !this.hooks.fits(line, this.reading)) return false;
-    const first = used.find((name) => readTriggerVariable(name) !== undefined);
+    const first = used.find((name) => readMessageVariable(name) !== undefined);
     if (first === undefined) return true;
-    const shown = triggerVariableShown(readTriggerVariable(first)!);
+    const shown = messageVariableShown(readMessageVariable(first)!);
     for (const name of used) {
-      const read = readTriggerVariable(name)!;
-      const own = triggerOwnOf(read);
-      // "trigger power-up": only in a rule the game starts that brings it.
+      const read = readMessageVariable(name)!;
+      const own = messageOwnOf(read);
+      // "message power-up": only in a rule the game starts that brings it.
       if (own !== undefined && this.brought.has(own)) {
         if (!this.inLearn && this.brings?.includes(own)) continue;
         this.error(line, this.broughtOnly(own));
         return false;
       }
-      if (this.inHeard && !this.inLearn) continue;
-      const written = triggerVariableShown(read);
-      const brings = this.inLearn ? undefined : this.brings;
+      // Every rule has a sender and a message. A function has neither.
+      if (!this.inLearn) continue;
       this.error(
         line,
-        brings?.length
-          ? this.say("trigger.value-outside-heard-brings", {
-              brings: brings.map((thing) => `trigger ${thing}`).join(" and "),
-              written,
-            })
-          : this.say("trigger.value-outside-heard", { written }),
+        own !== undefined && SENDER_OWN.has(own)
+          ? this.say("sender.in-function")
+          : this.say("message.in-function", {
+              written: messageVariableShown(read),
+            }),
       );
       return false;
     }
-    if (this.inHeard)
-      for (const name of used) {
-        const read = readTriggerVariable(name)!;
-        if (!read.startsWith("#") && triggerOwnOf(read) === undefined)
-          this.triggerReads.push({ key: this.heardKey, name: read, line });
-      }
+    for (const name of used)
+      this.noteMessageRead(readMessageVariable(name)!, line);
     const lead = line.tokens[0];
     if (
       lead?.type === "variable" &&
-      readTriggerVariable(lead.value) !== undefined &&
+      readMessageVariable(lead.value) !== undefined &&
       (isWordToken(line.tokens[1], "is") || isWordToken(line.tokens[1], "goes"))
     ) {
-      this.error(line, this.say("trigger.read-only", { shown }));
+      this.error(line, this.say("message.read-only", { shown }));
       return false;
     }
     return true;
@@ -376,9 +441,15 @@ export abstract class TellReader extends CallReader {
       return made({ ...named, ...(command ? { command } : {}) });
     }
 
-    const target = ids.get(
-      scriptIdKey(ownWhole && this.context.self ? this.context.self : head),
-    );
+    // The others in the family are told as one of them is: they have what
+    // this script's own thing has.
+    const siblings =
+      part === undefined && scriptIdKey(head) === SIBLINGS_ID_KEY;
+    const target: ScriptIdEntry | undefined = siblings
+      ? { id: head.trim(), where: [], family: true, owner: this.owner }
+      : ids.get(
+          scriptIdKey(ownWhole && this.context.self ? this.context.self : head),
+        );
     // An ID the game doesn't have is reported with the other IDs.
     if (!target) return null;
     const partTarget =
@@ -416,7 +487,7 @@ export abstract class TellReader extends CallReader {
     const self =
       this.context.self !== undefined &&
       scriptIdKey(this.context.self) === scriptIdKey(head);
-    if (self)
+    if (self && !siblings)
       this.problems.push({
         line: line.number,
         start: line.text.start,
@@ -430,16 +501,17 @@ export abstract class TellReader extends CallReader {
     // now (the game's list of its functions is from when it was last saved),
     // but a library's: only a script that imports one can use it, and a
     // telling can come from any.
-    const functions: readonly (ScriptLearned & { parts: string[] })[] = self
-      ? this.knownByLength.filter(
-          (word) => !this.context.imported?.has(word.name),
-        )
-      : byLength([
-          ...own,
-          ...(this.context.sharedWords ?? []).filter(
-            (word) => !own.some((each) => each.name === word.name),
-          ),
-        ]);
+    const functions: readonly (ScriptLearned & { parts: string[] })[] =
+      self || siblings
+        ? this.knownByLength.filter(
+            (word) => !this.context.imported?.has(word.name),
+          )
+        : byLength([
+            ...own,
+            ...(this.context.sharedWords ?? []).filter(
+              (word) => !own.some((each) => each.name === word.name),
+            ),
+          ]);
     const secret = functions.find(
       (word) =>
         !self &&
@@ -538,13 +610,94 @@ export abstract class TellReader extends CallReader {
     return { call, problems };
   }
 
-  /** What a trigger can bring only in a rule the game starts: the things with choices. */
+  /** `message @count`, read in a rule: kept for the tip when nothing brings it. */
+  private noteMessageRead(read: string, line: ScriptLine) {
+    if (
+      this.inLearn ||
+      read.startsWith("#") ||
+      messageOwnOf(read) !== undefined
+    )
+      return;
+    if (this.inHeard)
+      this.messageReads.push({ key: this.heardKey, name: read, line });
+    else if (this.rule)
+      this.ruleReads.push({ key: this.rule.key, name: read, line });
+  }
+
+  /** `message @count` and the like, as words in quotes hold them. */
+  private get messageWritten(): RegExp {
+    return this.splat.kept(
+      "reader.message-written",
+      () => new RegExp(messageWrittenSource(this.splat), "gi"),
+    );
+  }
+
+  /** Why `{message target}` can't go here, with a rule where it can. */
+  private targetOutside(): ScriptSaid {
+    const rule = scriptListedWords(this.splat).find(
+      (word) =>
+        word.target === true && scriptWordFits(this.splat, word, this.owner),
+    );
+    return rule
+      ? this.say("message.target-outside-like", { example: rule.example })
+      : this.say("message.target-outside");
+  }
+
+  /**
+   * `{Family}` and `{Siblings}` on a line: false when one can't go where it
+   * is (reported). `{Family}` only goes after "is in".
+   */
+  private familyIdsFit(line: ScriptLine): boolean {
+    const { tokens } = line;
+    const keyOf = (token: PhraseToken | undefined) =>
+      token?.type === "id"
+        ? scriptIdKey(token.value)
+        : token?.type === "variable"
+          ? scriptIdKey(readTheirVariable(token.value)?.id ?? "")
+          : "";
+    const at = tokens.findIndex((token) =>
+      [FAMILY_ID_KEY, SIBLINGS_ID_KEY].includes(keyOf(token)),
+    );
+    if (at < 0) return true;
+    const token = tokens[at]!;
+    const written = `{${token.type === "id" ? token.value.trim() : readTheirVariable((token as { value: string }).value)!.id.trim()}}`;
+    if (!this.familyWordFits(line, written)) return false;
+    const family = tokens.find((each) => keyOf(each) === FAMILY_ID_KEY);
+    if (!family) return true;
+    const place = tokens.indexOf(family);
+    const before = tokens[place - 1];
+    if (
+      family.type === "id" &&
+      isWordToken(before, "in") &&
+      !isWordToken(tokens[0], "repeat")
+    )
+      return true;
+    const { text } = line.text;
+    const swap = (to: string) =>
+      text.slice(0, family.start - line.text.start) +
+      to +
+      text.slice(family.end - line.text.start);
+    if (family.type === "id" && place === 0) {
+      const now = swap("parent");
+      this.error(line, this.say("family.use-parent", { now }), now);
+    } else if (
+      family.type === "id" &&
+      (isWordToken(before, "all") ||
+        isWordToken(before, "in") ||
+        isWordToken(before, "of"))
+    )
+      this.error(line, this.say("family.not-a-list"), swap("{Siblings}"));
+    else this.error(line, this.say("family.not-a-value"));
+    return false;
+  }
+
+  /** What a message can bring only in a rule the game starts: the things with choices. */
   protected get brought(): ReadonlySet<string> {
     return this.splat.kept(
       "reader.brought",
       () =>
         new Set(
-          scriptTriggerValues(this.splat)
+          scriptMessageValues(this.splat)
             .filter((value) => value.choices)
             .map((value) => value.key),
         ),

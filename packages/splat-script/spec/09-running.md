@@ -22,7 +22,7 @@ In its turn, a script does these things, in this order:
    it has to wait before the next one starts, so a check sees what the rules before it
    set.
 4. What another script told it to do starts.
-5. Rules start for the triggers it has heard, in the order they were sent.
+5. Rules start for the broadcasts it has heard, in the order they were sent.
 6. Rules that were already going go on from where they were.
 
 Rules with the same event start in the order they are written.
@@ -45,7 +45,7 @@ When that happens is left to the game.
 | `every 3 seconds`                                              | Again and again, the first time after 3 seconds                 |
 | `every 3 seconds and @x == 1`                                  | The same, but only when the check is true then                  |
 | `when @coins >= 3`                                             | When the check comes true                                       |
-| `when "alarm"`                                                 | When the script hears a [trigger](07-triggers.md)               |
+| `when "alarm"`                                                 | When the script hears a [broadcast](07-messages.md)             |
 | `when testing`                                                 | Never in a game: when the script is [tested](06-steps.md#tests) |
 | `before test`, `after test`, `before testing`, `after testing` | The same, around its tests                                      |
 | The game's own events                                          | When they happen, once for each time                            |
@@ -108,8 +108,10 @@ on, and when that step is done, so does this rule.
 - `wait` takes the time it says. `wait 0 seconds` takes none.
 - Setting variables, math, checks, functions, `log` and `test` take none. A
   function takes as long as the steps in it do.
-- `trigger` and telling another take until all that they started is done, and with
+- `broadcast` and telling another take until all that they started is done, and with
   `and go` until the next tick.
+- `do`, and `parent` with a rule's line or a function's name, take as long as
+  the steps they run do, as a function does. `parent` on its own does too.
 - Which of the game's steps take time is left to the game. One that does something
   to the world, like opening a door, may take until the next tick, so that the line
   after it can see it done.
@@ -128,7 +130,8 @@ This depends on the script's [owner](10-vocabulary.md#owners).
 **One at a time.** The new rule takes over. The one that was running stops where it
 was and doesn't go on later, and what it was waiting for is forgotten. This is
 also so when it is the same rule: it starts again from its first step. Nothing is
-kept waiting for a turn. Only a [trigger](#triggers) is different.
+kept waiting for a turn. Only a [broadcast](#messages) is different, and a
+rule that a step of the script's own [starts](#a-rule-a-script-starts).
 
 <!-- script
 seconds: 2
@@ -276,21 +279,21 @@ What a script sets of another's own, `{Baker}'s @loaves = 5`, it sees at once
 itself, and the Baker in the next tick at the latest. If the Baker has no
 `@loaves` of its own, or it is secret, nothing is set.
 
-## Triggers
+## Messages
 
-- A trigger is handed out in the tick it was sent in, once its sender's turn is over.
+- A broadcast is handed out in the tick it was sent in, once its sender's turn is over.
   Every script that is running then hears it, and starts its rules for it in its next
   turn. For a script later in the order, whether that is still in this tick or in the
   next one is left to the game. In the examples it is always the next one. A script
   that hasn't started yet doesn't hear it, and doesn't get it later.
 - For an owner that does things **one at a time**, the rule that was running is
-  **paused**, not stopped. When the trigger's rule ends, it goes on where it was. A
+  **paused**, not stopped. When the broadcast's rule ends, it goes on where it was. A
   wait that ended meanwhile is over.
-- Where rules run **side by side**, a trigger's rule runs beside the others, and
-  also beside its own earlier runs: two triggers make two runs.
-- A sender that waits goes on once no script is still in a rule that the trigger
+- Where rules run **side by side**, a broadcast's rule runs beside the others, and
+  also beside its own earlier runs: two broadcasts make two runs.
+- A sender that waits goes on once no script is still in a rule that the broadcast
   started. It waits at least 60 seconds before it gives up and goes on.
-- A trigger sent in a rule that a trigger started is one deeper. At least 8 deep is
+- A broadcast sent in a rule that a broadcast started is one deeper. At least 8 deep is
   allowed, and one past what the player allows isn't sent.
 
 <!-- script
@@ -305,7 +308,7 @@ logs:
 ```splatscript
 when I start
   log "working"
-  trigger "bell"
+  broadcast "bell"
   log "back to work"
 end
 when "bell"
@@ -324,6 +327,54 @@ working
 0.05s ding
 0.35s dong
 0.4s back to work
+```
+
+<!-- /gives -->
+
+### A rule a script starts
+
+`do when I start`, `parent when I start` and `parent cheer` are not handed out.
+The rule or the function runs inside the rule that says the line, as a
+[function](04-math-and-functions.md#functions-of-your-own) does:
+
+- It starts in the same turn, and the line is over when it comes to its end. A
+  wait in it is the line's wait.
+- Nothing is paused or taken over, and no other script hears of it.
+- It counts as one function deeper, toward the [limit](#limits) on functions
+  inside each other. One past the limit is skipped.
+- When the rule that says the line is stopped, what it started stops with it.
+
+<!-- script
+seconds: 2
+logs:
+  working
+  ding
+  0.30s dong
+  0.30s back to work
+-->
+
+```splatscript
+when I start
+  log "working"
+  do when "bell"
+  log "back to work"
+end
+when "bell"
+  log "ding"
+  wait 0.3 seconds
+  log "dong"
+end
+```
+
+<!-- gives -->
+
+It logs:
+
+```text
+working
+ding
+0.3s dong
+0.3s back to work
 ```
 
 <!-- /gives -->
@@ -413,7 +464,7 @@ lost. It must allow at least these:
 | Things done to the world by one script in a tick        | 20       |
 | Shared variables                                        | 100      |
 | Functions inside each other                             | 16       |
-| Triggers inside each other                              | 8        |
+| Broadcasts inside each other                            | 8        |
 
 The others are in [chapter 12](12-reference.md#limits).
 
@@ -445,7 +496,7 @@ start rules do not run again as a side effect of that error.
 The explicit migration tool can update a saved state's identity when the old and
 new compiled instruction layouts match. It preserves variables, local values,
 waits, timers, queued effects and host state. It retains the original identity used
-for future random choices and trigger senders, separately from the new compiled
+for future random choices and message senders, separately from the new compiled
 program key. An active told function or command must match its captured instruction
 and the new program before it can resume. A changed layout or unverified embedded
 instruction list requires a reviewed continuation translation before play resumes.

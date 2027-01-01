@@ -113,7 +113,7 @@ test("every slip in a vocabulary is named at once", () => {
       { key: "charge", words: [] },
       { key: "fuel", words: ["fuel"], of: { entity: "Tanker" } },
     ],
-    triggerValues: [{ key: "cargo", words: ["cargo bay"] }],
+    messageValues: [{ key: "cargo", words: ["cargo bay"] }],
     messages: { "no.such.code": "Oops", "other-game/hello": "Hello" },
   };
   const problems = vocabularyProblems(broken);

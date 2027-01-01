@@ -262,7 +262,12 @@ test("no other rule sees what the rules for testing made local, and it changes n
       [
         rule("when I start", "@m = 1"),
         rule("before test", "local @m = 5"),
-        rule("when testing", "@m = @m + 1", 'trigger "alarm"', 'log "test @m"'),
+        rule(
+          "when testing",
+          "@m = @m + 1",
+          'broadcast "alarm"',
+          'log "test @m"',
+        ),
         rule('when "alarm"', 'log "alarm @m"', "@m = @m + 10"),
         rule("after test", 'log "after test @m, and shared @m"'),
       ].join(""),

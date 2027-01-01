@@ -65,6 +65,7 @@
     "prepack": "pnpm build"
   },
   "devDependencies": {
+    "@splatlabsgames/splat-script-2": "npm:@splatlabsgames/splat-script@0.15.0",
     "@splatlabsgames/splat-script-legacy": "npm:@splatlabsgames/splat-script@0.3.0",
     "@types/node": "^20",
     "eslint": "^9",

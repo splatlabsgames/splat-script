@@ -11,10 +11,11 @@ sum      = product { ( "+" | "-" ) product }
 product  = number { ( "*" | "/" ) number }
 number   = NUMBER | "-" number | variable | property | brought
          | "(" value ")"
-brought  = "trigger" ( VARIABLE | NUMBER "value" | WORD { WORD } )
+brought  = "message" ( VARIABLE | NUMBER "value" | WORD { WORD } )
+         | "sender" ( "name" | "id" )
 ```
 
-`brought` is what a [trigger](07-triggers.md) brought with it. A `list` is
+`brought` is what a rule's [message](07-messages.md#hearing) brought with it. A `list` is
 [written in square brackets](03-values.md#lists), and a `record`
 [in two curly brackets](03-values.md#writing-a-record).
 

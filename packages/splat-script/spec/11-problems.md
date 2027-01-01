@@ -35,12 +35,12 @@ have an error.
 Some problems can only be found by a reader that knows more than the script, and one
 that isn't told gives no problem about them:
 
-| To give                                                        | It has to know                                          |
-| -------------------------------------------------------------- | ------------------------------------------------------- |
-| `id.`, `tell.`, `their.` and some `property.` codes            | Which things the game has, and what is in their scripts |
-| `trigger.no-when`, `trigger.value-not-sent`, `when.no-trigger` | Which triggers other scripts send and hear              |
-| `type.` codes about shared variables                           | What other scripts keep in them                         |
-| `family.` codes                                                | The family's script                                     |
+| To give                                                      | It has to know                                          |
+| ------------------------------------------------------------ | ------------------------------------------------------- |
+| `id.`, `tell.`, `their.` and some `property.` codes          | Which things the game has, and what is in their scripts |
+| `broadcast.no-when`, `message.not-sent`, `when.no-broadcast` | Which messages other scripts broadcast and hear         |
+| `type.` codes about shared variables                         | What other scripts keep in them                         |
+| `family.` and `parent.` codes                                | The family's script                                     |
 
 ## What a problem does
 
@@ -339,15 +339,15 @@ the same name.
 
 ### Spies
 
-| Code                  | Kind  | What it says                                                                                                                                                 |
-| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `spy.outside-test`    | error | A spy is only for a script's tests. It goes in "when testing", or in one of the rules around the tests, like "before test".                                  |
-| `spy.needs-rule`      | error | After "spy on" comes the first line of the rule to spy on, like "‹variable› = spy on ‹rule›", or the name of one of your functions.                          |
-| `spy.test-rule`       | error | "‹rule›" is one of the rules for testing. A spy is on one of the script's other rules.                                                                       |
-| `spy.no-rule`         | error | This script has no rule that starts with "‹rule›", so there is nothing to spy on.                                                                            |
-| `spy.no-function`     | error | This script has no function called "‹name›". After "spy on" comes a function's name, or the first line of a rule, like "‹rule›".                             |
-| `spy.function-values` | error | A spy is on the function, not on one use of it. Leave the values out here, and give them when you start it: "trigger ‹variable› with ‹values›".              |
-| `spy.trigger-alone`   | error | To start a spy, write "trigger ‹variable›", or "trigger ‹variable› with" and the values for it. A spy is always waited for, so "and go" can't come after it. |
+| Code                  | Kind  | What it says                                                                                                                               |
+| --------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `spy.outside-test`    | error | A spy is only for a script's tests. It goes in "when testing", or in one of the rules around the tests, like "before test".                |
+| `spy.needs-rule`      | error | After "spy on" comes the first line of the rule to spy on, like "‹variable› = spy on ‹rule›", or the name of one of your functions.        |
+| `spy.test-rule`       | error | "‹rule›" is one of the rules for testing. A spy is on one of the script's other rules.                                                     |
+| `spy.no-rule`         | error | This script has no rule that starts with "‹rule›", so there is nothing to spy on.                                                          |
+| `spy.no-function`     | error | This script has no function called "‹name›". After "spy on" comes a function's name, or the first line of a rule, like "‹rule›".           |
+| `spy.function-values` | error | A spy is on the function, not on one use of it. Leave the values out here, and give them when you start it: "do ‹variable› with ‹values›". |
+| `spy.do-alone`        | error | To start a spy, write "do ‹variable›", and what it is given after "with". A spy is always waited for.                                      |
 
 ### Lists
 
@@ -500,13 +500,13 @@ the same name.
 
 ### `when`
 
-| Code                       | Kind  | What it says                                                                                                                                                                                       |
-| -------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `when.check-not-for-owner` | error | My rules start when something happens, like "‹rule›", so I can't wait for a check to come true. The script that changes it can send a trigger, and a rule here can start with that trigger's name. |
-| `when.chance`              | error | A chance can't start a rule. Try "every 3 seconds", then "if a 1 in 3 chance" under it.                                                                                                            |
-| `when.missing`             | error | Start it with "when", like "when ‹line›".                                                                                                                                                          |
-| `when.no-trigger-meant`    | tip   | No script sends trigger "‹name›". Did you mean "‹better›"?                                                                                                                                         |
-| `when.no-trigger`          | tip   | No script sends trigger "‹name›" yet, so this never happens.                                                                                                                                       |
+| Code                       | Kind  | What it says                                                                                                                                                                                            |
+| -------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `when.check-not-for-owner` | error | My rules start when something happens, like "‹rule›", so I can't wait for a check to come true. The script that changes it can broadcast a message, and a rule here can start with that message's name. |
+| `when.chance`              | error | A chance can't start a rule. Try "every 3 seconds", then "if a 1 in 3 chance" under it.                                                                                                                 |
+| `when.missing`             | error | Start it with "when", like "when ‹line›".                                                                                                                                                               |
+| `when.no-broadcast-meant`  | tip   | No script sends broadcast "‹name›". Did you mean "‹better›"?                                                                                                                                            |
+| `when.no-broadcast`        | tip   | No script sends broadcast "‹name›" yet, so this never happens.                                                                                                                                          |
 
 ### `every`
 
@@ -679,30 +679,51 @@ the same name.
 | `words.function-plain` | tip   | "(‹code›)" shows just as it's written. To show its answer, keep it in a @variable first, like "@answer = ‹code›", and write "(@answer)" here. For a plain "(", write \\(. |
 | `words.path-plain`     | tip   | "‹path›" shows all of ‹variable›, and then "‹rest›". To show what is inside it, put round brackets around it: "(‹path›)".                                                 |
 
-### Triggers
+### Broadcasting
 
-| Code                                 | Kind  | What it says                                                                                            |
-| ------------------------------------ | ----- | ------------------------------------------------------------------------------------------------------- |
-| `trigger.brought-only-like`          | error | "trigger ‹thing›" only works in a rule that brings it, like ‹rules›.                                    |
-| `trigger.brought-only`               | error | "trigger ‹thing›" only works in a rule that brings it.                                                  |
-| `trigger.read-only`                  | error | "‹shown›" can be read, not changed. Keep it in a @variable of your own: @value = ‹shown›.               |
-| `trigger.needs-name`                 | error | Name the trigger in quotes, like trigger "alarm".                                                       |
-| `trigger.name-one-line`              | error | A trigger's name goes on one line, like "alarm".                                                        |
-| `trigger.values-named`               | error | Give every value its name, like "@count = 5", or give them all in order with no names.                  |
-| `trigger.values-after-with`          | error | After the name comes "with" and the values, like trigger "‹name›" with @count = 5.                      |
-| `trigger.id-outside-heard`           | error | {trigger id} only works in a "when" with a name, like when "alarm".                                     |
-| `trigger.value-outside-heard-brings` | error | This rule's trigger brings ‹brings›. "‹written›" only works in a "when" with a name, like when "alarm". |
-| `trigger.value-outside-heard`        | error | "‹written›" only works in a "when" with a name, like when "alarm".                                      |
-| `trigger.no-when-meant`              | tip   | No script has a when "‹name›". Did you mean "‹better›"?                                                 |
-| `trigger.no-when`                    | tip   | No script has a when "‹name›" yet, so nothing hears this.                                               |
-| `trigger.value-not-sent-meant`       | tip   | No trigger sends @‹name› here. Did you mean trigger @‹better›?                                          |
-| `trigger.value-not-sent`             | tip   | No trigger sends @‹name› here, so trigger @‹name› is nothing.                                           |
+| Code                          | Kind  | What it says                                                                           |
+| ----------------------------- | ----- | -------------------------------------------------------------------------------------- |
+| `broadcast.needs-name`        | error | Name the message in quotes, like broadcast "alarm".                                    |
+| `broadcast.name-one-line`     | error | A message's name goes on one line, like "alarm".                                       |
+| `broadcast.values-named`      | error | Give every value its name, like "@count = 5", or give them all in order with no names. |
+| `broadcast.values-after-with` | error | After the name comes "with" and the values, like broadcast "‹name›" with @count = 5.   |
+| `broadcast.no-when-meant`     | tip   | No script has a when "‹name›". Did you mean "‹better›"?                                |
+| `broadcast.no-when`           | tip   | No script has a when "‹name›" yet, so nothing hears this.                              |
 
-### `stop triggering`
+### What a message brought
 
-| Code                            | Kind  | What it says                                                            |
-| ------------------------------- | ----- | ----------------------------------------------------------------------- |
-| `stop-triggering.outside-heard` | error | "stop triggering" only goes in a "when" with a name, like when "alarm". |
+| Code                          | Kind  | What it says                                                                                                                   |
+| ----------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `message.brought-only-like`   | error | "message ‹thing›" only works in a rule that brings it, like ‹rules›.                                                           |
+| `message.brought-only`        | error | "message ‹thing›" only works in a rule that brings it.                                                                         |
+| `message.read-only`           | error | "‹shown›" can be read, not changed. Keep it in a @variable of your own: @value = ‹shown›.                                      |
+| `message.in-function`         | error | "‹written›" only works in a rule, not in a function. Give it to the function as a value.                                       |
+| `message.target-outside-like` | error | {message target} only works in a rule like "‹example›", where the game says which one it happened to.                          |
+| `message.target-outside`      | error | {message target} only works in a rule the game starts at one thing.                                                            |
+| `message.target-needs-braces` | error | Put it in braces: {message target}.                                                                                            |
+| `message.not-sent-meant`      | tip   | No message brings @‹name› here. Did you mean message @‹better›?                                                                |
+| `message.not-sent`            | tip   | No message brings @‹name› here, so message @‹name› is nothing. To say the word "message" in front of @‹name›, write \\message. |
+
+### The sender
+
+| Code                 | Kind  | What it says                                                                          |
+| -------------------- | ----- | ------------------------------------------------------------------------------------- |
+| `sender.in-function` | error | {sender} only works in a rule, not in a function. Give it to the function as a value. |
+
+### `stop the message`
+
+| Code                         | Kind  | What it says                                                             |
+| ---------------------------- | ----- | ------------------------------------------------------------------------ |
+| `stop-message.outside-heard` | error | "stop the message" only goes in a "when" with a name, like when "alarm". |
+
+### Starting a rule
+
+| Code            | Kind  | What it says                                                                                       |
+| --------------- | ----- | -------------------------------------------------------------------------------------------------- |
+| `do.needs-rule` | error | After "do" comes a rule's first line, like "do ‹rule›".                                            |
+| `do.no-rule`    | error | This script has no rule that begins "‹rule›". "do" runs a rule you wrote, found by its first line. |
+| `do.rule-test`  | error | The rules for testing start on their own. Nothing else can start one.                              |
+| `do.and-go`     | error | A rule started this way is always waited for. Take off "and go".                                   |
 
 ### Telling others
 
@@ -724,22 +745,32 @@ the same name.
 
 ### Families
 
-| Code                   | Kind  | What it says                                                                     |
-| ---------------------- | ----- | -------------------------------------------------------------------------------- |
-| `family.and-go`        | error | "trigger my family" always waits for the family's steps. Take off "and go".      |
-| `family.whole-line`    | error | "trigger my family" is a whole line on its own.                                  |
-| `family.not-for-owner` | error | "trigger my family" is for characters in a family.                               |
-| `family.is-family`     | error | A family has no family above it, so "trigger my family" has nothing to run here. |
-| `family.only-in-when`  | error | "trigger my family" only goes in a "when" rule.                                  |
-| `family.none-yet`      | tip   | This isn't in a family yet, so "trigger my family" does nothing.                 |
-| `family.no-rule-named` | tip   | The {‹family›} family has no "‹rule›", so "trigger my family" does nothing here. |
-| `family.no-rule`       | tip   | The family has no "‹rule›", so "trigger my family" does nothing here.            |
+| Code                   | Kind  | What it says                                                                                |
+| ---------------------- | ----- | ------------------------------------------------------------------------------------------- |
+| `family.and-go`        | error | "parent" always waits for the family's steps. Take off "and go".                            |
+| `family.whole-line`    | error | After "parent" comes nothing, a rule's first line, or one of the family's functions.        |
+| `family.not-for-owner` | error | "parent", {Family} and {Siblings} are for things in a family.                               |
+| `family.is-family`     | error | This is the family's own script, so it has no parent.                                       |
+| `family.only-in-when`  | error | "parent" on its own only goes in a "when" rule. Here, say which rule, like "parent ‹rule›". |
+| `family.none-yet`      | tip   | This isn't in a family yet, so ‹written› does nothing here.                                 |
+| `family.no-rule-named` | tip   | The {‹family›} family has no "‹rule›", so this does nothing here.                           |
+| `family.use-parent`    | error | To run the family's steps, write "parent", like "‹now›".                                    |
+| `family.not-a-list`    | error | {Family} is not a list. For the others in the family, write {Siblings}.                     |
+| `family.not-a-value`   | error | {Family} can't be kept, compared or changed. It only goes after "is in".                    |
+| `family.no-rule`       | tip   | The family has no "‹rule›", so this does nothing here.                                      |
+
+### The family's functions
+
+| Code                    | Kind  | What it says                                                         |
+| ----------------------- | ----- | -------------------------------------------------------------------- |
+| `parent.not-a-function` | error | "parent" runs one of the family's functions, and "‹said›" isn't one. |
 
 ### IDs
 
 | Code                    | Kind  | What it says                                                                                               |
 | ----------------------- | ----- | ---------------------------------------------------------------------------------------------------------- |
 | `id.me-taken`           | error | {me} now means this exact script owner. Rename the thing whose Script ID is "me" before using this script. |
+| `id.family-taken`       | error | {‹id›} now means something in every script. Rename the thing whose ID is "‹id›" before using this script.  |
 | `id.no-part`            | error | {‹id›} has no part called "‹part›". It has ‹parts›.                                                        |
 | `id.no-parts`           | error | {‹id›} has no parts.                                                                                       |
 | `id.shared`             | error | More than one thing is called {‹id›}: ‹where›. Give each its own ID.                                       |

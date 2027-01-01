@@ -192,15 +192,15 @@ class BlockMaker {
     kinds: readonly ScriptWordKind[],
   ): string | undefined {
     if (read.broken || !read.tokens.length) return undefined;
-    // `trigger "alarm" with @count = 5 and go`: values and "and go" are
-    // the trigger's own, past what its pattern says.
+    // `broadcast "alarm" with @count = 5 and go`: values and "and go" are
+    // the message's own, past what its pattern says.
     if (
       kinds.includes("step") &&
       read.tokens[0]?.type === "word" &&
-      read.tokens[0].value === "trigger" &&
+      read.tokens[0].value === "broadcast" &&
       read.tokens[1]?.type === "text"
     )
-      return "trigger";
+      return "broadcast";
     // "test if …" and `test "A name" if …`.
     if (
       kinds.includes("step") &&

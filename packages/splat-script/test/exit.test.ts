@@ -92,7 +92,7 @@ test("it ends at once: no line after it runs, and no other script", () => {
 test("a rule that starts in the same turn does nothing after it", () => {
   const { lines } = play(
     `${start("exit")}\n\nwhen "alarm"\n  log "never"\nend`,
-    start('trigger "alarm"'),
+    start('broadcast "alarm"'),
   );
   assert.deepEqual(lines, []);
 });

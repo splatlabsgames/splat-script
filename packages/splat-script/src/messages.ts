@@ -303,10 +303,10 @@ export const SCRIPT_MESSAGES = {
   "my-line.and": "Put each setting on its own line, using =.",
   "my-line.part-unread":
     '"${part}" doesn\'t read as a "${lead}" line. Put each setting on its own line, using =.',
-  "trigger.brought-only-like":
-    '"trigger ${thing}" only works in a rule that brings it, like ${rules}.',
-  "trigger.brought-only":
-    '"trigger ${thing}" only works in a rule that brings it.',
+  "message.brought-only-like":
+    '"message ${thing}" only works in a rule that brings it, like ${rules}.',
+  "message.brought-only":
+    '"message ${thing}" only works in a rule that brings it.',
 
   // Steps: checks kept as values, functions and filters, a family's rules.
   "whether.needs-check":
@@ -326,9 +326,9 @@ export const SCRIPT_MESSAGES = {
   "spy.no-function":
     'This script has no function called "${name}". After "spy on" comes a function\'s name, or the first line of a rule, like "${rule}".',
   "spy.function-values":
-    'A spy is on the function, not on one use of it. Leave the values out here, and give them when you start it: "trigger ${variable} with ${values}".',
-  "spy.trigger-alone":
-    'To start a spy, write "trigger ${variable}", or "trigger ${variable} with" and the values for it. A spy is always waited for, so "and go" can\'t come after it.',
+    'A spy is on the function, not on one use of it. Leave the values out here, and give them when you start it: "do ${variable} with ${values}".',
+  "spy.do-alone":
+    'To start a spy, write "do ${variable}", and what it is given after "with". A spy is always waited for.',
   "call.needs-with":
     'After a function\'s name comes "with" and its values, like "(double with 2)".',
   "call.unknown-function":
@@ -357,36 +357,56 @@ export const SCRIPT_MESSAGES = {
   "call.needs-values":
     '"${name}" needs ${things}: ${values}. Write ${usage} with values in their place.',
   "family.and-go":
-    '"trigger my family" always waits for the family\'s steps. Take off "and go".',
-  "family.whole-line": '"trigger my family" is a whole line on its own.',
-  "family.not-for-owner": '"trigger my family" is for characters in a family.',
-  "family.is-family":
-    'A family has no family above it, so "trigger my family" has nothing to run here.',
-  "family.only-in-when": '"trigger my family" only goes in a "when" rule.',
+    '"parent" always waits for the family\'s steps. Take off "and go".',
+  "family.whole-line":
+    "After \"parent\" comes nothing, a rule's first line, or one of the family's functions.",
+  "family.not-for-owner":
+    '"parent", {Family} and {Siblings} are for things in a family.',
+  "family.is-family": "This is the family's own script, so it has no parent.",
+  "family.only-in-when":
+    '"parent" on its own only goes in a "when" rule. Here, say which rule, like "parent ${rule}".',
   "family.none-yet":
-    'This isn\'t in a family yet, so "trigger my family" does nothing.',
+    "This isn't in a family yet, so ${written} does nothing here.",
   "family.no-rule-named":
-    'The {${family}} family has no "${rule}", so "trigger my family" does nothing here.',
-  "family.no-rule":
-    'The family has no "${rule}", so "trigger my family" does nothing here.',
+    'The {${family}} family has no "${rule}", so this does nothing here.',
+  "family.use-parent":
+    'To run the family\'s steps, write "parent", like "${now}".',
+  "family.not-a-list":
+    "{Family} is not a list. For the others in the family, write {Siblings}.",
+  "family.not-a-value":
+    '{Family} can\'t be kept, compared or changed. It only goes after "is in".',
+  "parent.not-a-function":
+    '"parent" runs one of the family\'s functions, and "${said}" isn\'t one.',
+  "do.needs-rule": 'After "do" comes a rule\'s first line, like "do ${rule}".',
+  "do.no-rule":
+    'This script has no rule that begins "${rule}". "do" runs a rule you wrote, found by its first line.',
+  "do.rule-test":
+    "The rules for testing start on their own. Nothing else can start one.",
+  "do.and-go":
+    'A rule started this way is always waited for. Take off "and go".',
+  "family.no-rule": 'The family has no "${rule}", so this does nothing here.',
 
-  // Rules, repeats, ifs, triggers and tellings.
-  "trigger.read-only":
+  // Rules, repeats, ifs, messages and tellings.
+  "message.read-only":
     '"${shown}" can be read, not changed. Keep it in a @variable of your own: @value = ${shown}.',
-  "trigger.needs-name": 'Name the trigger in quotes, like trigger "alarm".',
-  "trigger.name-one-line": 'A trigger\'s name goes on one line, like "alarm".',
-  "trigger.values-named":
+  "broadcast.needs-name": 'Name the message in quotes, like broadcast "alarm".',
+  "broadcast.name-one-line":
+    'A message\'s name goes on one line, like "alarm".',
+  "broadcast.values-named":
     'Give every value its name, like "@count = 5", or give them all in order with no names.',
-  "trigger.values-after-with":
-    'After the name comes "with" and the values, like trigger "${name}" with @count = 5.',
+  "broadcast.values-after-with":
+    'After the name comes "with" and the values, like broadcast "${name}" with @count = 5.',
   "each.outside-repeat":
     '{${id}} only works inside a "repeat all", like "repeat all ${group}".',
-  "trigger.id-outside-heard":
-    '{trigger id} only works in a "when" with a name, like when "alarm".',
-  "trigger.value-outside-heard-brings":
-    'This rule\'s trigger brings ${brings}. "${written}" only works in a "when" with a name, like when "alarm".',
-  "trigger.value-outside-heard":
-    '"${written}" only works in a "when" with a name, like when "alarm".',
+  "sender.in-function":
+    "{sender} only works in a rule, not in a function. Give it to the function as a value.",
+  "message.in-function":
+    '"${written}" only works in a rule, not in a function. Give it to the function as a value.',
+  "message.target-outside-like":
+    '{message target} only works in a rule like "${example}", where the game says which one it happened to.',
+  "message.target-outside":
+    "{message target} only works in a rule the game starts at one thing.",
+  "message.target-needs-braces": "Put it in braces: {message target}.",
   "tell.needs-step-like":
     '${who} needs something to do, like "${who} ${step}".',
   "tell.one-at-a-time":
@@ -456,7 +476,7 @@ export const SCRIPT_MESSAGES = {
     "Functions and filters can't go in a line at the top of a script. Put this line in a rule.",
   "rule.empty": 'Nothing happens "${rule}" yet. Add steps under it.',
   "when.check-not-for-owner":
-    "My rules start when something happens, like \"${rule}\", so I can't wait for a check to come true. The script that changes it can send a trigger, and a rule here can start with that trigger's name.",
+    "My rules start when something happens, like \"${rule}\", so I can't wait for a check to come true. The script that changes it can broadcast a message, and a rule here can start with that message's name.",
   "when.chance":
     'A chance can\'t start a rule. Try "every 3 seconds", then "if a 1 in 3 chance" under it.',
   "every.only-and":
@@ -467,8 +487,8 @@ export const SCRIPT_MESSAGES = {
   "block.still-inside":
     'This line is still inside the "${word}" on line ${line}. If it shouldn\'t be, add an "end" line above it.',
   "break.outside-repeat": '"stop repeating" only goes inside a "repeat".',
-  "stop-triggering.outside-heard":
-    '"stop triggering" only goes in a "when" with a name, like when "alarm".',
+  "stop-message.outside-heard":
+    '"stop the message" only goes in a "when" with a name, like when "alarm".',
   "tell.rushed":
     'Take off "and go", or ${who} won\'t finish this before the next line.',
   "call.family-secret":
@@ -578,20 +598,22 @@ export const SCRIPT_MESSAGES = {
     '"${name}" ends up calling itself, so it would never finish. A function can\'t use itself, even through another function.',
   "call.gives-nothing":
     '"${name}" doesn\'t give anything back, so this gets nothing. Add a "give back" line to it.',
-  "trigger.no-when-meant":
+  "broadcast.no-when-meant":
     'No script has a when "${name}". Did you mean "${better}"?',
-  "trigger.no-when":
+  "broadcast.no-when":
     'No script has a when "${name}" yet, so nothing hears this.',
-  "when.no-trigger-meant":
-    'No script sends trigger "${name}". Did you mean "${better}"?',
-  "when.no-trigger":
-    'No script sends trigger "${name}" yet, so this never happens.',
-  "trigger.value-not-sent-meant":
-    "No trigger sends @${name} here. Did you mean trigger @${better}?",
-  "trigger.value-not-sent":
-    "No trigger sends @${name} here, so trigger @${name} is nothing.",
+  "when.no-broadcast-meant":
+    'No script sends broadcast "${name}". Did you mean "${better}"?',
+  "when.no-broadcast":
+    'No script sends broadcast "${name}" yet, so this never happens.',
+  "message.not-sent-meant":
+    "No message brings @${name} here. Did you mean message @${better}?",
+  "message.not-sent":
+    'No message brings @${name} here, so message @${name} is nothing. To say the word "message" in front of @${name}, write \\message.',
   "id.me-taken":
     '{me} now means this exact script owner. Rename the thing whose Script ID is "me" before using this script.',
+  "id.family-taken":
+    '{${id}} now means something in every script. Rename the thing whose ID is "${id}" before using this script.',
   "id.no-part": '{${id}} has no part called "${part}". It has ${parts}.',
   "id.no-parts": "{${id}} has no parts.",
   "id.shared":

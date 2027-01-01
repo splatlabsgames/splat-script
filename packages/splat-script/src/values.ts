@@ -10,7 +10,7 @@
  */
 
 /**
- * A thing an ID in braces names, as placed: `{Slime King}`, `{trigger id}`,
+ * A thing an ID in braces names, as placed: `{Slime King}`, `{sender}`,
  * `{this one}`. It points at the thing on the map, not one life of it, so
  * it still works after Try again and a respawn.
  */

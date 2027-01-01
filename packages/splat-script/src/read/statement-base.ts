@@ -8,7 +8,7 @@ import type {
   ScriptLearned,
   ScriptOwnWord,
   ScriptStatement,
-  ScriptTrigger,
+  ScriptBroadcast,
 } from "../ast";
 import { SCRIPT_TEST_RULES } from "../core-words";
 import type { SplatScript } from "../language";
@@ -54,8 +54,15 @@ export type ReaderContext = {
    * can't make one with the same name.
    */
   taken?: readonly ScriptLearned[];
-  /** The family's rules (scriptRuleKey) and name, when the owner has a family. */
-  family?: { rules: ReadonlySet<string>; name?: string };
+  /**
+   * The family's rules (scriptRuleKey), its name, and its functions that
+   * aren't secret, when the owner has a family.
+   */
+  family?: {
+    rules: ReadonlySet<string>;
+    name?: string;
+    words?: readonly ScriptLearned[];
+  };
   /** The script being read is a family's own. */
   isFamily?: boolean;
   /** Its functions are every script's to call: a step in one may be any owner's. */
@@ -94,16 +101,36 @@ export abstract class StatementReader {
   protected repeatDepth = 0;
   /** How many "repeat all {…}"s: the "each" entity only goes inside one. */
   protected eachDepth = 0;
-  /** Reading a `when "alarm"` rule: it can read `trigger @count`. */
+  /** Reading a `when "alarm"` rule: a broadcast starts it. */
   protected inHeard = false;
-  /** The trigger the `when` being read hears (scriptTriggerKey). */
+  /** The message the `when` being read hears (scriptMessageKey). */
   protected heardKey = "";
-  /** Reading a rule the game starts: what its trigger brings ("power-up"). */
+  /** Reading a rule the game starts: what its message brings ("power-up"). */
   protected brings: readonly string[] | undefined;
-  /** This script's triggers, for the tips (triggerTips). */
-  readonly triggerSends: { trigger: ScriptTrigger; line: ScriptLine }[] = [];
-  readonly triggerHears: { name: string; line: ScriptLine }[] = [];
-  readonly triggerReads: { key: string; name: string; line: ScriptLine }[] = [];
+  /** This script's messages, for the tips (messageTips). */
+  readonly broadcastSends: { broadcast: ScriptBroadcast; line: ScriptLine }[] =
+    [];
+  readonly messageHears: { name: string; line: ScriptLine }[] = [];
+  readonly messageReads: { key: string; name: string; line: ScriptLine }[] = [];
+  /**
+   * The rules this script's lines start, with `do` or `parent`
+   * (scriptRuleKey), and the names of the values each gives its rule. Null:
+   * they are given in order, so their names aren't known.
+   */
+  protected readonly ruleStarts: {
+    key: string;
+    written: string;
+    names: readonly string[] | null;
+    /** `parent when …`: the family's rule, not the script's own. */
+    family: boolean;
+    line: ScriptLine;
+  }[] = [];
+  /** `message @count` read in a rule no broadcast starts, by the rule's key. */
+  protected readonly ruleReads: {
+    key: string;
+    name: string;
+    line: ScriptLine;
+  }[] = [];
   /** Reading a function every script can call: any owner's steps will do. */
   protected inSharedWord = false;
   /** Reading a function's steps: "give back" can go here. */
@@ -125,7 +152,10 @@ export abstract class StatementReader {
     written: string;
     line: ScriptLine;
   }[] = [];
-  /** Reading a rule that happens at one thing among the owner's: `{trigger id}` is that thing. */
+  /**
+   * Reading a rule that happens at one thing among the owner's:
+   * `{message target}` is that thing.
+   */
   protected inTarget = false;
   /** The lines whose functions were read (see expandCalls), by number. */
   readonly expanded = new Set<number>();
@@ -311,6 +341,26 @@ export abstract class StatementReader {
     });
   }
 
+  /**
+   * Whether this script's owner can use `parent`, `{Family}` or
+   * `{Siblings}`, written as `written`: false when it can't have a family
+   * (reported). With no family yet, a tip says the line does nothing.
+   */
+  protected familyWordFits(line: ScriptLine, written: string): boolean {
+    const rules = this.splat.vocabulary.familyRules;
+    if (ownerIsAny(this.owner, rules?.notFor)) {
+      this.error(line, this.say("family.not-for-owner"));
+      return false;
+    }
+    if (
+      !this.context.family &&
+      !this.context.isFamily &&
+      !ownerIsAny(this.owner, rules?.noTip)
+    )
+      this.tip(line, this.say("family.none-yet", { written }));
+    return true;
+  }
+
   /** Whether a function is one of two libraries', after saying so. */
   protected inTwoLibraries(name: string, line: ScriptLine): boolean {
     const [first, second] = this.context.imported?.get(name) ?? [];
@@ -326,7 +376,7 @@ export abstract class StatementReader {
     );
   }
 
-  /** Where `trigger power-up` (`thing`) works: the rules that bring it. */
+  /** Where `message power-up` (`thing`) works: the rules that bring it. */
   protected broughtOnly(thing: string): ScriptSaid {
     const rules = scriptListedWords(this.splat).filter((word) =>
       word.brings?.includes(thing),
@@ -338,11 +388,11 @@ export abstract class StatementReader {
       (word) => `"${word.example}"`,
     );
     return shown.length
-      ? this.say("trigger.brought-only-like", {
+      ? this.say("message.brought-only-like", {
           thing,
           rules: shown.join(" or "),
         })
-      : this.say("trigger.brought-only", { thing });
+      : this.say("message.brought-only", { thing });
   }
 
   /** Reads some of the tree's statements; see Parser. */

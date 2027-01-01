@@ -650,6 +650,22 @@ const vocabulary = (windowed: boolean) =>
         }
       : {}),
     everyRule: [{ traits: { kind: ["game", "hero", "level"] } }],
+    // Only a thing in a level can be in a family.
+    familyRules: {
+      notFor: [
+        {
+          traits: {
+            kind: [
+              "script",
+              "game",
+              "hero",
+              "level",
+              ...(windowed ? (["window"] as const) : []),
+            ],
+          },
+        },
+      ],
+    },
     examples: {
       check: "the {Hero} has at least 3 coins",
       group: "{Levels}",

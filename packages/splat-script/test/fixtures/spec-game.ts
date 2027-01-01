@@ -119,6 +119,26 @@ export const SPEC_GAME = defineVocabulary({
       owners: PEOPLE,
     },
     {
+      // One ID can be several people's, who share its script: the village
+      // says which of them was visited.
+      id: "when_visited",
+      kind: "event",
+      patterns: ["when someone visits me"],
+      example: "when someone visits me",
+      help: "When a person visits me, or one of us who share my ID.",
+      owners: PEOPLE,
+      target: true,
+    },
+    {
+      id: "visit",
+      kind: "step",
+      patterns: ["visit {id}"],
+      example: "visit the {Baker}",
+      help: "Visit the nearest person with that ID.",
+      owners: PEOPLE,
+      things: { kinds: ["person"], what: "people are visited" },
+    },
+    {
       id: "say",
       kind: "step",
       patterns: ["say {text}"],
@@ -261,7 +281,13 @@ const THINGS: readonly ScriptIdEntry[] = [
     ],
   },
   { id: "Miller", where: ["the mill"], ...PERSON, words: [], variables: [] },
-  { id: "Twin", where: ["the bakery", "the mill"], ...PERSON, words: [] },
+  // Two people with one ID and one script, on purpose.
+  {
+    id: "Twins",
+    where: ["the bakery and the mill"],
+    ...PERSON,
+    words: [],
+  },
   { id: "Mill door", where: ["the mill"], type: { pointer: "door" } },
   {
     id: "Guards",

@@ -253,7 +253,7 @@ test("what the hero carries", () => {
   );
 });
 
-test("families, triggers and playing online", () => {
+test("families, messages and playing online", () => {
   assert.deepEqual(atom("the remaining {Ghosts} is under 3", ADVENTURE_GAME), {
     kind: "family_left",
     id: "Ghosts",
@@ -271,14 +271,25 @@ test("families, triggers and playing online", () => {
     problem("the number of {Ghosts} is 2", ADVENTURE_GAME).code,
     "splat-labs/check-number-of-heroes-only",
   );
-  assert.deepEqual(atom("trigger is from a boss", ADVENTURE_ENEMY), {
-    kind: "trigger_from",
+  assert.deepEqual(atom("message is from a boss", ADVENTURE_ENEMY), {
+    kind: "message_from",
     from: "boss",
   });
-  assert.deepEqual(atom("trigger is making deals", ADVENTURE_VILLAGER), {
-    kind: "trigger_from",
+  assert.deepEqual(atom("sender is making deals", ADVENTURE_VILLAGER), {
+    kind: "message_from",
     from: "deals",
   });
+  // A message is from someone, and it is its sender who makes deals.
+  for (const mixed of ["message is making deals", "sender is from a boss"]) {
+    assert.equal(
+      problem(mixed, ADVENTURE_VILLAGER).code,
+      "splat-labs/check-message-from",
+    );
+  }
+  assert.equal(
+    problem("message is not from me", ADVENTURE_ENEMY).code,
+    "splat-labs/check-message-not",
+  );
   assert.deepEqual(atom("the game is offline", PLATFORMER_GAME), {
     kind: "online",
     not: true,

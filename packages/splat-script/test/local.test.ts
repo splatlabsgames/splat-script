@@ -250,7 +250,7 @@ test("a local variable in a rule is the rule's, and gone after it", () => {
   assert.deepEqual(
     logs(`when I start
   @line = 1
-  trigger "alarm"
+  broadcast "alarm"
   log "after @line"
 end
 
@@ -266,8 +266,8 @@ end`),
 test("a rule's local starts afresh each time the rule starts", () => {
   assert.deepEqual(
     logs(`when I start
-  trigger "alarm"
-  trigger "alarm"
+  broadcast "alarm"
+  broadcast "alarm"
 end
 
 when "alarm"

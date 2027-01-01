@@ -46,10 +46,12 @@ game-step  = ( ( WORD - reserved ) { piece } [ ending ]
            | "stop" piece { piece }
            | VARIABLE "=" WORD { piece } ) - own-line
 own-line   = own-start { piece }
-own-start  = "wait" | "trigger" | "test" | "log" | "debug" | "dump" | "exit"
+own-start  = "wait" | "test" | "log" | "debug" | "dump" | "exit"
+           | "broadcast" | "parent"
+           | "do" ( "when" | "every" | "after" | "before" | VARIABLE )
            | "write" "json" "of"
            | ( "give" | "gives" ) "back"
-           | "stop" ( "repeating" | "triggering" )
+           | "stop" ( "repeating" | "message" )
            | VARIABLE "=" ( "whether" | "random" "number" | "spy" "on" )
 setting-step = ( "my" | "i" | ID ) { piece }
              | "secret" ( piece - "learn" ) { piece }
@@ -57,7 +59,7 @@ game-words = piece { piece }
 piece      = WORD | NUMBER | PERCENT | TEXT | variable | ID | SIGN
 reserved   = "when" | "every" | "after" | "before" | "if" | "else" | "end"
            | "repeat" | "stop" | "learn" | "secret" | "my" | "not" | "and"
-           | "or"
+           | "or" | "broadcast" | "parent"
 
 list       = "[" [ value { "," value } [ "," ] ] "]"
 empty-list = "empty" "list" [ "of" WORD { WORD } ] | "list" "of" WORD { WORD }
@@ -78,7 +80,8 @@ sum      = product { ( "+" | "-" ) product }
 product  = number { ( "*" | "/" ) number }
 number   = NUMBER | "-" number | variable | property | brought
          | "(" value ")"
-brought  = "trigger" ( VARIABLE | NUMBER "value" | WORD { WORD } )
+brought  = "message" ( VARIABLE | NUMBER "value" | WORD { WORD } )
+         | "sender" ( "name" | "id" )
 
 call     = built-in | name [ "with" given ]
 built-in = "date" | "day" [ "of" "week" ] | "month" | "year" | "hour"
@@ -131,13 +134,15 @@ own-step = "wait" [ "for" ] duration
          | "remove" variable
          | "set" "item" value "of" variable "to" value
          | ( "give" | "gives" ) "back" value
-         | "stop" ( "repeating" | "triggering" )
+         | "stop" ( "repeating" | "message" )
          | ( "log" | "debug" ) ( TEXT | variable | property | brought )
          | "dump" value
          | "test" [ TEXT ] "if" check
          | "write" "json" "of" value "to" TEXT
          | exit
-         | send
+         | broadcast
+         | do
+         | parent
 exit     = "exit" [ TEXT | [ ( TEXT | variable ) "," ] sum ]
 duration = sum [ "to" sum ] [ unit ]
          | [ ( "half" | "quarter" ) [ "of" ] ] unit
@@ -155,9 +160,10 @@ file     = ( "json" | "text" | "lines" ) "of" value
 
 tell     = [ "all" ] ( ID | VARIABLE ) ( WORD - ( "is" | "goes" ) ) { piece }
 
-send     = "trigger" TEXT [ "with" given ] [ "and" "go" ]
-         | "trigger" "my" "family"
-         | "trigger" variable [ "with" given ]
+parent = "parent" [ event [ "with" given ] | call ]
+
+broadcast = "broadcast" TEXT [ "with" given ] [ "and" "go" ]
+do        = "do" ( event | variable ) [ "with" given ]
 
 timing   = "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out"
          | "cubic-bezier" "(" NUMBER "," NUMBER "," NUMBER "," NUMBER ")"
@@ -233,7 +239,10 @@ What a player must allow in one tick is in [chapter 9](09-running.md#limits).
 **These shape a script**, so no function's name can start with one:
 
 `when`, `every`, `after`, `before`, `if`, `else`, `end`, `repeat`, `stop`, `learn`,
-`secret`, `my`, `not`, `and`, `or`
+`secret`, `my`, `not`, `and`, `or`, `broadcast`, `parent`
+
+Nor can it be `do` alone, or start with `do` and a word a rule starts with: those
+lines [start a rule](07-messages.md#starting-a-rule-with-do).
 
 A function's name also can't start with the words of a
 [built-in function](04-math-and-functions.md#built-in-functions), or be
@@ -248,10 +257,15 @@ same as the name without: `the`, `a`, `an`. [Chapter
 
 **These IDs** mean the same in every game:
 
-| ID             | Is                                                           |
-| -------------- | ------------------------------------------------------------ |
-| `{me}`         | The script's owner                                           |
-| `{trigger id}` | Who sent the [trigger](07-triggers.md) that started the rule |
+| ID                 | Is                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `{me}`             | The script's owner                                                                   |
+| `{sender}`         | Who sent the [message](07-messages.md#every-rule-has-a-sender) that started the rule |
+| `{message target}` | The one thing [the rule happened at](07-messages.md#the-thing-a-rule-happened-at)    |
+| `{Family}`         | The owner's [family](06-steps.md#families), after `is in`                            |
+| `{Siblings}`       | The other things in the owner's family                                               |
+
+Nothing in a game can have one of these as its own ID.
 
 A game can add its own, like the village's `{Hero}`.
 

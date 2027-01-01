@@ -59,7 +59,7 @@ export type {
   PropertyStepDef,
   ScriptLimits,
   ThingKindDef,
-  TriggerValueDef,
+  MessageValueDef,
   Vocabulary,
   VocabularyHooks,
 } from "./vocabulary";
@@ -228,7 +228,7 @@ export {
   propertyVariable,
   readPropertyVariable,
   readTheirVariable,
-  readTriggerVariable,
+  readMessageVariable,
   sameScriptWho,
   SCRIPT_PLAIN_AT,
   SCRIPT_PLAIN_BRACKET,
@@ -243,7 +243,7 @@ export {
   scriptPropertyShown,
   scriptQuotedParts,
   scriptQuotedText,
-  scriptTriggerValues,
+  scriptMessageValues,
   scriptVariableShown,
   scriptWhoOfId,
   scriptWhoShown,
@@ -252,13 +252,18 @@ export {
   THEIR_VARIABLE,
   THEIR_VARIABLE_IN_WORDS,
   theirVariable,
-  TRIGGER_ID_KEY,
-  TRIGGER_VARIABLE,
-  triggerOwnOf,
-  triggerOwnRead,
-  triggerOwnSource,
-  triggerValueOf,
-  triggerVariableShown,
+  SENDER_ID_KEY,
+  MESSAGE_TARGET_KEY,
+  FAMILY_ID_KEY,
+  SIBLINGS_ID_KEY,
+  SCRIPT_TAKEN_IDS,
+  MESSAGE_VARIABLE,
+  messageOwnOf,
+  messageOwnRead,
+  messageWrittenRead,
+  messageWrittenSource,
+  messageValueOf,
+  messageVariableShown,
 } from "./lexer";
 export type {
   ScriptLexed,
@@ -415,6 +420,8 @@ export type {
   ScriptCommand,
   ScriptCounter,
   ScriptFamilyRule,
+  ScriptOwnRule,
+  ScriptRuleStart,
   ScriptIf,
   ScriptLearned,
   ScriptLinePart,
@@ -426,9 +433,9 @@ export type {
   ScriptReturn,
   ScriptRule,
   ScriptStatement,
-  ScriptStopTriggering,
+  ScriptStopMessage,
   ScriptTell,
-  ScriptTrigger,
+  ScriptBroadcast,
 } from "./ast";
 
 export type {
@@ -444,7 +451,7 @@ export type {
   ScriptScopes,
   ScriptTold,
   ScriptToldRead,
-  ScriptTriggerIndex,
+  ScriptMessageIndex,
 } from "./reading";
 
 export { scriptTestLines, scriptTestText } from "./test-text";
@@ -459,11 +466,11 @@ export {
 export {
   scriptLineParts,
   scriptRuleKey,
-  scriptTriggerKey,
+  scriptMessageKey,
   valuesByName,
 } from "./read/statement-helpers";
 
-export { parseScript, scriptOwnVariables, scriptTriggerIndex } from "./parse";
+export { parseScript, scriptOwnVariables, scriptMessageIndex } from "./parse";
 export {
   scriptOwnVariableTypes,
   scriptTypeProblems,
@@ -481,7 +488,7 @@ export type {
 } from "./type-check";
 
 export { scriptEntityOf } from "./check/names";
-export type { ScriptOwnTriggers } from "./check/names";
+export type { ScriptOwnMessages } from "./check/names";
 export { eachScriptStatement } from "./check/steps";
 
 export type { ScriptRedLines } from "./red-lines";

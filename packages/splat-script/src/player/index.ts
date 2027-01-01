@@ -63,8 +63,8 @@ export type {
   ScriptTold,
   ScriptToldStatus,
   ScriptTrack,
-  ScriptTriggerEffect,
-  ScriptTriggering,
+  ScriptBroadcastEffect,
+  ScriptBroadcasting,
   ScriptValueOf,
   ScriptVariables,
   ScriptWorld,
@@ -97,7 +97,7 @@ export { scriptGlideValue } from "./glide";
 export type { ScriptGlide } from "./glide";
 
 export { scriptAllToldStatus } from "./run";
-export { SCRIPT_TRIGGER_DEPTH } from "./execute";
+export { SCRIPT_MESSAGE_DEPTH } from "./execute";
 export { SCRIPT_SPY_ERRORS, SCRIPT_SPY_SECONDS } from "./spies";
 export {
   idOfWho,

@@ -64,6 +64,8 @@ const mathAndTiming = `
     'when "go"\\n  @count is 1\\nend',
     'when "go"\\n  @count = 1',
     'when "go"\\n  if @count is 1\\n    wait 1 second\\n  end\\nend',
+    'when "go"\\n  trigger "alarm"\\nend',
+    'when "go"\\n  stop triggering\\nend',
   ]) {
     if (!toy.parse(retired, { owner: { traits: {} } }).problems.length)
       throw new Error("the default packed parser accepted retired syntax");
@@ -77,13 +79,20 @@ const migration = `
   const manifestUrl = import.meta.resolve("@splatlabsgames/splat-script/package.json");
   const manifest = JSON.parse(readFileSync(fileURLToPath(manifestUrl), "utf8"));
   const executable = fileURLToPath(new URL(manifest.bin["splat-script-migrate"], manifestUrl));
-  const migrationRun = spawnSync(process.execPath, [executable, "--json"], {
-    input: 'when "go"\\n  @count is 1', encoding: "utf8", timeout: 10000,
-  });
-  assert.equal(migrationRun.status, 0, migrationRun.stderr);
-  const migrationReport = JSON.parse(migrationRun.stdout);
-  assert.equal(migrationReport.verified, true);
-  assert.equal(migrationReport.converted, 'when "go"\\n  @count = 1\\nend');
+  // A script of the first syntax gets both steps, and one of the second
+  // only the new words.
+  for (const [from, input, converted] of [
+    ["1", 'when "go"\\n  @count is 1\\n  trigger "alarm"', 'when "go"\\n  @count = 1\\n  broadcast "alarm"\\nend'],
+    ["2", 'when "go"\\n  stop triggering\\nend', 'when "go"\\n  stop the message\\nend'],
+  ]) {
+    const migrationRun = spawnSync(process.execPath, [executable, "--from", from, "--json"], {
+      input, encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(migrationRun.status, 0, migrationRun.stderr);
+    const migrationReport = JSON.parse(migrationRun.stdout);
+    assert.equal(migrationReport.verified, true);
+    assert.equal(migrationReport.converted, converted);
+  }
 `;
 
 /** The specification, as a game's tests get it. */
