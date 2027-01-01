@@ -607,9 +607,9 @@ export const SCRIPT_MESSAGES = {
   "broadcast.no-when":
     'No script has a when "${name}" yet, so nothing hears this.',
   "when.no-broadcast-meant":
-    'No script sends broadcast "${name}". Did you mean "${better}"?',
+    'No script broadcasts "${name}". Did you mean "${better}"?',
   "when.no-broadcast":
-    'No script sends broadcast "${name}" yet, so this never happens.',
+    'No script broadcasts "${name}" yet, so this never happens.',
   "message.not-sent-meant":
     "No message brings @${name} here. Did you mean message @${better}?",
   "message.not-sent":

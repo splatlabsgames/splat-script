@@ -505,8 +505,8 @@ the same name.
 | `when.check-not-for-owner` | error | My rules start when something happens, like "‹rule›", so I can't wait for a check to come true. The script that changes it can broadcast a message, and a rule here can start with that message's name. |
 | `when.chance`              | error | A chance can't start a rule. Try "every 3 seconds", then "if a 1 in 3 chance" under it.                                                                                                                 |
 | `when.missing`             | error | Start it with "when", like "when ‹line›".                                                                                                                                                               |
-| `when.no-broadcast-meant`  | tip   | No script sends broadcast "‹name›". Did you mean "‹better›"?                                                                                                                                            |
-| `when.no-broadcast`        | tip   | No script sends broadcast "‹name›" yet, so this never happens.                                                                                                                                          |
+| `when.no-broadcast-meant`  | tip   | No script broadcasts "‹name›". Did you mean "‹better›"?                                                                                                                                                 |
+| `when.no-broadcast`        | tip   | No script broadcasts "‹name›" yet, so this never happens.                                                                                                                                               |
 
 ### `every`
 
