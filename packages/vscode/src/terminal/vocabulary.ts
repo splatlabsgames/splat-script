@@ -21,7 +21,7 @@ import {
   vocabularyData,
   wordAt,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { ALL_COLORS, COLOR_HOOKS } from "./colors";
 

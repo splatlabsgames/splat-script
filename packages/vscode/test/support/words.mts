@@ -1,8 +1,5 @@
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import {
-  scriptChecksFor,
-  type SplatScript,
-} from "@splatlabsgames/splat-script";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
+import { scriptChecksFor, type SplatScript } from "@splatscript/language";
 
 import { ANYONE, splatFor } from "../../src/language";
 

@@ -2,11 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import {
-  createSplatScript,
-  SCRIPT_FEATURES,
-} from "@splatlabsgames/splat-script";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
+import { createSplatScript, SCRIPT_FEATURES } from "@splatscript/language";
 
 import {
   grammar,

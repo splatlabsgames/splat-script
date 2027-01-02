@@ -30,7 +30,7 @@ const run = (command, args) =>
   execFileSync(command, args, { cwd: root, encoding: "utf8" });
 
 try {
-  const vsix = path.join(temp, "splat-script.vsix");
+  const vsix = path.join(temp, "splatscript.vsix");
   run("pnpm", ["exec", "vsce", "package", "--no-dependencies", "--out", vsix]);
   run("unzip", ["-q", vsix, "-d", temp]);
   const inside = path.join(temp, "extension");

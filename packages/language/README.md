@@ -13,7 +13,7 @@ It was made for [Splat Labs](https://splatlabs.games), where kids use it to
 say what their enemies, villagers, levels and heroes do. This package is the
 language on its own, so any game can host it. Learn the language at
 [splatscript.com](https://splatscript.com). Its
-[specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/README.md)
+[specification](https://github.com/splatlabsgames/splatscript-language/blob/main/packages/language/spec/README.md)
 says exactly how a script is read and what it does when it runs.
 
 The language knows how a script is written: rules that start with `when`,
@@ -33,14 +33,14 @@ Splat Labs games run on.
 ## Install
 
 ```bash
-npm install @splatlabsgames/splat-script
+npm install @splatscript/language
 ```
 
 It has no dependencies, and runs anywhere JavaScript does: Node 20 or newer, a
 browser, or a worker. It is an ES module, with TypeScript types included.
 
 To read the scripts of the Splat Labs games, add
-[`@splatlabsgames/splat-labs-vocabulary`](https://www.npmjs.com/package/@splatlabsgames/splat-labs-vocabulary).
+[`@splatscript/splat-labs-vocabulary`](https://www.npmjs.com/package/@splatscript/splat-labs-vocabulary).
 
 ## Quick start
 
@@ -53,7 +53,7 @@ import {
   createSplatScript,
   defineVocabulary,
   vocabularyData,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 const ROBOTS = defineVocabulary({
   name: "robots",
@@ -291,14 +291,14 @@ A game with a window turns on `window`, and its vocabulary says which script is 
 window's. The language then has the window's words, the same in every game. The
 window's own script sets `my title = "Warehouse"` and has rules like `when I resize`.
 Any other script names it: `{Window} title = "Night shift"`.
-[Chapter 13](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/13-windows.md)
+[Chapter 13](https://github.com/splatlabsgames/splatscript-language/blob/main/packages/language/spec/13-windows.md)
 of the specification has them all.
 
 ```ts
 import {
   SCRIPT_WINDOW_EVENTS,
   scriptWindowOpening,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 const SCREENED = defineVocabulary({
   ...ROBOTS,
@@ -405,7 +405,7 @@ language's: the order rules start in, `wait`, `repeat`, `if`, functions,
 your own words do.
 
 ```ts
-import { createScriptPlayer } from "@splatlabsgames/splat-script/player";
+import { createScriptPlayer } from "@splatscript/language/player";
 
 // What is the robots' own, for TypeScript. Leave out what you have none of.
 type Robots = {
@@ -515,7 +515,7 @@ happened;
 ```
 
 `broadcast` waited for Lou to be done before Rosie rolled back. That is the
-language's doing, as [the specification](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/09-running.md)
+language's doing, as [the specification](https://github.com/splatlabsgames/splatscript-language/blob/main/packages/language/spec/09-running.md)
 says it.
 
 ### Steps that take time
@@ -534,7 +534,7 @@ says it.
   has nothing to ask this time, and
   `asks.answer(turn, args, answer)` does what the player's answer would do, and
   returns false for an answer that won't do. In a run that a
-  [spy](https://github.com/splatlabsgames/splat-script/blob/main/packages/splat-script/spec/06-steps.md#answers)
+  [spy](https://github.com/splatlabsgames/splatscript-language/blob/main/packages/language/spec/06-steps.md#answers)
   started, the player calls those and doesn't start the step.
 
 A check on the line after a step sees the world as it was when the turn began. When
@@ -548,7 +548,7 @@ and the player's `checks` says whether it's true. A **thing** with no script, li
 gate, is found by `things`, and then a `@variable` can hold it.
 
 ```ts
-import { scriptIdKey, scriptPointer } from "@splatlabsgames/splat-script";
+import { scriptIdKey, scriptPointer } from "@splatscript/language";
 
 const yard = createSplatScript({
   ...ROBOTS,
@@ -855,7 +855,7 @@ With them, a script that names `{Old well}` is told when no such thing
 exists, and a broadcast nobody hears gets a tip.
 
 ```ts
-import { scriptMessageIndex } from "@splatlabsgames/splat-script";
+import { scriptMessageIndex } from "@splatscript/language";
 
 // Every ID by its scriptIdKey, and where it is: messages say that.
 const ids = new Map(
@@ -915,7 +915,7 @@ There have been three syntaxes, and `SCRIPT_SYNTAX_VERSION` is 3:
 and then does both steps. A script with none of the old words is left as it is.
 
 ```ts
-import { convertScript } from "@splatlabsgames/splat-script/migration";
+import { convertScript } from "@splatscript/language/migration";
 
 const oldSource = "when I power on\n  roll forward 1 metre";
 const result = convertScript(oldSource, {
@@ -977,19 +977,19 @@ means the command failed. `--json` includes both source texts and diagnostics.
 
 ## Working on it
 
-In the [repository](https://github.com/splatlabsgames/splat-script), packages
+In the [repository](https://github.com/splatlabsgames/splatscript-language), packages
 use each other's TypeScript source directly (`exports` in `package.json`). npm
 gets the built `dist` folder instead (`publishConfig`).
 
 ```bash
-pnpm --filter @splatlabsgames/splat-script test    # unit tests
-pnpm --filter @splatlabsgames/splat-script build   # dist/
-pnpm --filter @splatlabsgames/splat-script smoke   # packs it, installs the
+pnpm --filter @splatscript/language test    # unit tests
+pnpm --filter @splatscript/language build   # dist/
+pnpm --filter @splatscript/language smoke   # packs it, installs the
                                                   # tarball and uses it
 ```
 
 Releases are made by a GitHub workflow. See
-[CONTRIBUTING.md](https://github.com/splatlabsgames/splat-script/blob/main/CONTRIBUTING.md).
+[CONTRIBUTING.md](https://github.com/splatlabsgames/splatscript-language/blob/main/CONTRIBUTING.md).
 
 The smoke check runs the `ts` code blocks of this README, in order, as one
 program, and checks what they make. Keep them that way: each block may use

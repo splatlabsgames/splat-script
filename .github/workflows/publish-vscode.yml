@@ -55,12 +55,12 @@ jobs:
           package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vsce package --no-dependencies --out "$RUNNER_TEMP/splat-script.vsix"
+      - run: pnpm exec vsce package --no-dependencies --out "$RUNNER_TEMP/splatscript.vsix"
         working-directory: packages/vscode
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: splat-script-vsix
-          path: ${{ runner.temp }}/splat-script.vsix
+          name: splatscript-vsix
+          path: ${{ runner.temp }}/splatscript.vsix
           if-no-files-found: error
 
   # These two publish that same file, and neither waits for the other. Safe to
@@ -86,13 +86,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: splat-script-vsix
+          name: splatscript-vsix
           path: ${{ runner.temp }}
       - name: Publish
         working-directory: packages/vscode
         run: |
-          pnpm exec vsce publish --oidc --skip-duplicate --packagePath "$RUNNER_TEMP/splat-script.vsix"
-          echo "Published [Splat Script](https://marketplace.visualstudio.com/items?itemName=splatlabsgames.splat-script)" >> "$GITHUB_STEP_SUMMARY"
+          pnpm exec vsce publish --oidc --skip-duplicate --packagePath "$RUNNER_TEMP/splatscript.vsix"
+          echo "Published [Splat Script](https://marketplace.visualstudio.com/items?itemName=splatlabsgames.splatscript)" >> "$GITHUB_STEP_SUMMARY"
 
   open-vsx:
     needs: [prepare, package]
@@ -115,10 +115,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: splat-script-vsix
+          name: splatscript-vsix
           path: ${{ runner.temp }}
       - name: Publish
         working-directory: packages/vscode
         run: |
-          pnpm exec ovsx publish --trusted-publishing --skip-duplicate --packagePath "$RUNNER_TEMP/splat-script.vsix"
-          echo "Published [Splat Script](https://open-vsx.org/extension/splatlabsgames/splat-script)" >> "$GITHUB_STEP_SUMMARY"
+          pnpm exec ovsx publish --trusted-publishing --skip-duplicate --packagePath "$RUNNER_TEMP/splatscript.vsix"
+          echo "Published [Splat Script](https://open-vsx.org/extension/splatlabsgames/splatscript)" >> "$GITHUB_STEP_SUMMARY"

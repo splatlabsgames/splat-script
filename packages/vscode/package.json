@@ -1,5 +1,5 @@
 {
-  "name": "splat-script",
+  "name": "splatscript",
   "displayName": "Splat Script",
   "version": "0.14.1",
   "private": true,
@@ -9,10 +9,10 @@
   "homepage": "https://splatscript.com",
   "repository": {
     "type": "git",
-    "url": "https://github.com/splatlabsgames/splat-script.git",
+    "url": "https://github.com/splatlabsgames/splatscript-language.git",
     "directory": "packages/vscode"
   },
-  "bugs": "https://github.com/splatlabsgames/splat-script/issues",
+  "bugs": "https://github.com/splatlabsgames/splatscript-language/issues",
   "icon": "icon.png",
   "galleryBanner": {
     "color": "#1b1b3a",
@@ -175,7 +175,7 @@
           "type": "string",
           "default": "splat",
           "scope": "machine-overridable",
-          "markdownDescription": "Where the `splat` command is, which **Run** and **Test** use. The name alone finds it in your `PATH`. A path like `bin/splat` starts at the project's folder. [How to install it](https://github.com/splatlabsgames/cli#install)"
+          "markdownDescription": "Where the `splat` command is, which **Run** and **Test** use. The name alone finds it in your `PATH`. A path like `bin/splat` starts at the project's folder. [How to install it](https://github.com/splatlabsgames/splatscript#install)"
         }
       }
     },
@@ -380,9 +380,9 @@
     "vscode:prepublish": "tsdown"
   },
   "devDependencies": {
-    "@splatlabsgames/splat-labs-vocabulary": "workspace:*",
-    "@splatlabsgames/splat-script": "workspace:*",
-    "@splatlabsgames/splat-script-highlight": "workspace:*",
+    "@splatscript/splat-labs-vocabulary": "workspace:*",
+    "@splatscript/language": "workspace:*",
+    "@splatscript/highlight": "workspace:*",
     "@types/node": "^20",
     "@types/vscode": "1.100.0",
     "@vscode/vsce": "4.1.1",

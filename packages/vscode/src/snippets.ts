@@ -4,7 +4,7 @@ import {
   type PhraseToken,
   type SplatScript,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { ANYONE } from "./language";
 import { lineTokens } from "./words";

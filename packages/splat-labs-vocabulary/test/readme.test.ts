@@ -3,9 +3,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { ParsedScript, ScriptProblem } from "@splatlabsgames/splat-script";
+import type { ParsedScript, ScriptProblem } from "@splatscript/language";
 
-import { runReadme } from "../../splat-script/test/support/readme";
+import { runReadme } from "../../language/test/support/readme";
 
 // The README's code is run, so what it shows is what happens (the smoke
 // check runs the same program against the packages as npm gets them).
@@ -16,14 +16,8 @@ test("the README's code does what the README says", async () => {
   const made = (await runReadme(
     path.join(HERE, "../README.md"),
     {
-      "@splatlabsgames/splat-script": path.join(
-        HERE,
-        "../../splat-script/src/index.ts",
-      ),
-      "@splatlabsgames/splat-labs-vocabulary": path.join(
-        HERE,
-        "../src/index.ts",
-      ),
+      "@splatscript/language": path.join(HERE, "../../language/src/index.ts"),
+      "@splatscript/splat-labs-vocabulary": path.join(HERE, "../src/index.ts"),
     },
     ["read", "tidy", "forVillager", "forEnemy", "boxerNotes", "words"],
   )) as {

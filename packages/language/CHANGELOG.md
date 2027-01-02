@@ -1,9 +1,11 @@
 # Changelog
 
-All notable changes to `@splatlabsgames/splat-script` are listed here. While the
+All notable changes to `@splatscript/language` are listed here. While the
 version starts with `0.`, any release may change the API.
 
 ## Unreleased
+
+- **The package has a new name: `@splatscript/language`.** It was `@splatlabsgames/splat-script`, which gets no more versions. Install the new name and change the imports to it. Everything it exports is the same, and so are its `./migration`, `./player` and `./spec` paths.
 
 ## 0.16.1 (2027-01-01)
 

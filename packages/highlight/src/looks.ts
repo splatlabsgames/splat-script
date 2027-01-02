@@ -1,4 +1,4 @@
-import type { ScriptPartRole } from "@splatlabsgames/splat-script";
+import type { ScriptPartRole } from "@splatscript/language";
 
 /** A part that gets a color: every role but plain text. */
 export type ColoredRole = Exclude<ScriptPartRole, "plain">;

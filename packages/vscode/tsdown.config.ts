@@ -9,7 +9,10 @@ export default defineConfig({
   format: "cjs",
   platform: "neutral",
   target: "es2022",
-  deps: { neverBundle: ["vscode"], alwaysBundle: [/^@splatlabsgames\//] },
+  deps: {
+    neverBundle: ["vscode"],
+    alwaysBundle: [/^@splatlabsgames\//, /^@splatscript\//],
+  },
   outExtensions: () => ({ js: ".js" }),
   dts: false,
   sourcemap: false,

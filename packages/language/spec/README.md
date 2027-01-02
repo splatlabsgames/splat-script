@@ -9,7 +9,7 @@ game that runs it, or want to settle what a line means. To learn the language,
 start at [splatscript.com](https://splatscript.com).
 
 **Status: draft, version 0.** It describes the language as the
-[`@splatlabsgames/splat-script`](https://github.com/splatlabsgames/splat-script/tree/main/packages/splat-script)
+[`@splatscript/language`](https://github.com/splatlabsgames/splatscript-language/tree/main/packages/language)
 package reads it and as Splat Labs runs it. Until version 1 the language can
 still change, and this changes with it.
 

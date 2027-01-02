@@ -12,7 +12,7 @@ import {
   type ScriptPropertyValue,
   type ScriptSaid,
   type SplatScript,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   isPlaceOwner,

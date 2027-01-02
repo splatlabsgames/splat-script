@@ -3,7 +3,7 @@
  * word is checked against them: whose script it is (an enemy's, the
  * game's), what kind of object it is on, and which game it is in.
  */
-import type { OwnerTraitDef } from "@splatlabsgames/splat-script";
+import type { OwnerTraitDef } from "@splatscript/language";
 
 import {
   SCRIPT_GAME_NAMES,

@@ -8,10 +8,7 @@
  * still writes one gets a red note with the new wording, and a one-click
  * fix.
  */
-import type {
-  RetiredWording,
-  RetiredWords,
-} from "@splatlabsgames/splat-script";
+import type { RetiredWording, RetiredWords } from "@splatscript/language";
 
 import { heroScriptMoved } from "./hero-moves";
 

@@ -4,7 +4,7 @@
  * writes one gets a red note saying where it went, with the `when any
  * {Heroes} …` form when there is one.
  */
-import type { ScriptProblemData } from "@splatlabsgames/splat-script";
+import type { ScriptProblemData } from "@splatscript/language";
 
 import type { SplatLabsCharacter } from "./owners";
 

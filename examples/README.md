@@ -7,8 +7,8 @@ guard and a dog, each with [a script](./castle/scripts). It plays in a terminal,
 no two nights are the same.
 
 ```bash
-git clone https://github.com/splatlabsgames/splat-script
-cd splat-script
+git clone https://github.com/splatlabsgames/splatscript-language
+cd splatscript-language
 corepack enable
 pnpm install
 pnpm castle          # or: pnpm castle --fast

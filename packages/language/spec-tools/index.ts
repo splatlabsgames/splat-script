@@ -1,6 +1,6 @@
 /**
  * The specification, for a game that checks its own player against it:
- * `@splatlabsgames/splat-script/spec`. It reads the pages from the disk, so
+ * `@splatscript/language/spec`. It reads the pages from the disk, so
  * it is for tests in Node, and is no part of the language itself.
  */
 import { fileURLToPath } from "node:url";

@@ -1,4 +1,4 @@
-import type { ScriptSources, SplatScript } from "@splatlabsgames/splat-script";
+import type { ScriptSources, SplatScript } from "@splatscript/language";
 
 import { plainLineEnds } from "./language";
 

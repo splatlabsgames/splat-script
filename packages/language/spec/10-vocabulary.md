@@ -3,7 +3,7 @@
 A game's **vocabulary** is the list of the words it adds. This chapter says what
 one can hold, and how a line is matched to a word. How a vocabulary is written
 down, as data for a program, is up to the reader. The
-[package's own](https://github.com/splatlabsgames/splat-script/tree/main/packages/splat-script#readme)
+[package's own](https://github.com/splatlabsgames/splatscript-language/tree/main/packages/language#readme)
 is one way.
 
 ## Words

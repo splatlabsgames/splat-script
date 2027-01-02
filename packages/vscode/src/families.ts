@@ -5,7 +5,7 @@ import {
   type ScriptScopes,
   type ScriptSources,
   type SplatScript,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { ANYONE, plainLineEnds } from "./language";
 

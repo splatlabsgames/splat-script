@@ -2,15 +2,12 @@
  * Uses the highlighter as npm would give it: the README's own program, with
  * highlight.js and Shiki as this workspace has them.
  *
- *   pnpm --filter @splatlabsgames/splat-script-highlight smoke
+ *   pnpm --filter @splatscript/highlight smoke
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  readmeProgram,
-  smokePacked,
-} from "../../splat-script/scripts/packed.mjs";
+import { readmeProgram, smokePacked } from "../../language/scripts/packed.mjs";
 
 const packageDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -47,7 +44,7 @@ const readmeChecks = `
   }
   for (const entry of ["highlightjs", "shiki"]) {
     const files = loads(
-      import.meta.resolve("@splatlabsgames/splat-script-highlight/" + entry),
+      import.meta.resolve("@splatscript/highlight/" + entry),
     );
     assert.ok(files.size > 1, "it found the files " + entry + " loads");
     const size = [...files].reduce(
@@ -59,9 +56,9 @@ const readmeChecks = `
 `;
 
 const required = `
-  const splatscript = require("@splatlabsgames/splat-script-highlight/highlightjs").default;
-  const grammar = require("@splatlabsgames/splat-script-highlight/shiki").default;
-  const { ROLE_LOOKS } = require("@splatlabsgames/splat-script-highlight");
+  const splatscript = require("@splatscript/highlight/highlightjs").default;
+  const grammar = require("@splatscript/highlight/shiki").default;
+  const { ROLE_LOOKS } = require("@splatscript/highlight");
   if (splatscript().name !== "Splat Script" || grammar.name !== "splatscript")
     throw new Error("the languages aren't there");
   if (ROLE_LOOKS.step.highlightjs !== "title.function.step")
@@ -70,7 +67,7 @@ const required = `
 
 smokePacked({
   packageDir,
-  withPackages: [path.resolve(packageDir, "../splat-script")],
+  withPackages: [path.resolve(packageDir, "../language")],
   esm: `${readme}\n${readmeChecks}`,
   cjs: required,
   types: `
@@ -81,9 +78,9 @@ import {
   type ColoredRole,
   type HighlightjsLanguageFn,
   type ShikiLanguage,
-} from "@splatlabsgames/splat-script-highlight";
-import splatscript from "@splatlabsgames/splat-script-highlight/highlightjs";
-import grammar from "@splatlabsgames/splat-script-highlight/shiki";
+} from "@splatscript/highlight";
+import splatscript from "@splatscript/highlight/highlightjs";
+import grammar from "@splatscript/highlight/shiki";
 const role: ColoredRole = "step";
 const name: string = ROLE_LOOKS[role].highlightjs;
 const own: HighlightjsLanguageFn = highlightjsLanguage({ name });

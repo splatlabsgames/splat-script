@@ -27,7 +27,7 @@ import {
   type ScriptTold,
   type ScriptToldRead,
   type ScriptWordKind,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   readDealSide,

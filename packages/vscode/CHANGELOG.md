@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+- **The extension has a new id: `splatlabsgames.splatscript`.** It was `splatlabsgames.splat-script`, which gets no more versions. Install this one and remove the old one.
+
 ## 0.14.1 (2027-01-01)
 
 - Read a script with its family's, in a game for the `splat` command. `my family = {goblins}` finds `families/goblins.splatscript`, so a spy on one of the family's rules, or a step that uses one of its functions, is no longer an error.

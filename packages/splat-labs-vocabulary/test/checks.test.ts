@@ -10,7 +10,7 @@ import {
   scriptChecksFor,
   vocabularyData,
   type ScriptProblem,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   ADVENTURE_ENEMY,

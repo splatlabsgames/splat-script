@@ -9,7 +9,7 @@ import {
   type ScriptArgLimits,
   type ScriptWordKind,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import type { ScriptArgKind } from "./arg-kinds";
 import {

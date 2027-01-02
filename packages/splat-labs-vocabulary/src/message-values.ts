@@ -4,7 +4,7 @@
  * what a rule the game starts by itself brings, like an event's kind in
  * JavaScript (`KeyboardEvent` adds `key`).
  */
-import type { MessageValueDef } from "@splatlabsgames/splat-script";
+import type { MessageValueDef } from "@splatscript/language";
 
 /**
  * What a rule the game starts by itself can bring its message: the words

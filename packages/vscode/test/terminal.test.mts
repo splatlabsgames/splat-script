@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 
 import { splatFor } from "../src/language";
 import { fileProblems } from "../src/problems";

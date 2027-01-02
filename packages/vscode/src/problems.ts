@@ -3,7 +3,7 @@ import type {
   ScriptProblem,
   ScriptSources,
   SplatScript,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { type Family, familyNamed } from "./families";
 import { ANYONE, ownersOf, plainLineEnds } from "./language";

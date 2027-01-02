@@ -9,7 +9,7 @@ import {
   type PhraseToken,
   type ScriptSaid,
   type SplatScript,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { SCRIPT_ARG_LIMITS } from "./arg-kinds";
 import type { ScriptItemId } from "./checks";

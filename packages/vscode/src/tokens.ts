@@ -1,5 +1,5 @@
-import type { ScriptPartRole, SplatScript } from "@splatlabsgames/splat-script";
-import type { ColoredRole } from "@splatlabsgames/splat-script-highlight";
+import type { ScriptPartRole, SplatScript } from "@splatscript/language";
+import type { ColoredRole } from "@splatscript/highlight";
 
 /** Letters beside each other that are the same part of a script. */
 export type RoleToken = {

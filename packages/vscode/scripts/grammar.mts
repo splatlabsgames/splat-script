@@ -10,11 +10,8 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import {
-  ROLE_LOOKS,
-  shikiLanguage,
-} from "@splatlabsgames/splat-script-highlight";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
+import { ROLE_LOOKS, shikiLanguage } from "@splatscript/highlight";
 
 import { COLORED_ROLES, tokenTypeOf } from "../src/roles";
 

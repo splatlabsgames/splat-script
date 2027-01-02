@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import * as labs from "@splatlabsgames/splat-labs-vocabulary";
-import { createSplatScript } from "@splatlabsgames/splat-script";
+import * as labs from "@splatscript/splat-labs-vocabulary";
+import { createSplatScript } from "@splatscript/language";
 
 const OWNERS = {
   PLATFORMER_ENEMY: labs.PLATFORMER_ENEMY,

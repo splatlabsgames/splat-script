@@ -1,4 +1,4 @@
-import type { ScriptPartRole } from "@splatlabsgames/splat-script";
+import type { ScriptPartRole } from "@splatscript/language";
 import hljs from "highlight.js/lib/core";
 import { createHighlighterCoreSync } from "shiki/core";
 import { createOnigurumaEngine } from "shiki/engine/oniguruma";

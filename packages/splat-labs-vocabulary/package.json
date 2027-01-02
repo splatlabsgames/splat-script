@@ -1,5 +1,5 @@
 {
-  "name": "@splatlabsgames/splat-labs-vocabulary",
+  "name": "@splatscript/splat-labs-vocabulary",
   "version": "0.14.0",
   "description": "The words of the Splat Labs games, for Splat Script.",
   "keywords": [
@@ -12,10 +12,10 @@
   "homepage": "https://splatscript.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/splatlabsgames/splat-script.git",
+    "url": "git+https://github.com/splatlabsgames/splatscript-language.git",
     "directory": "packages/splat-labs-vocabulary"
   },
-  "bugs": "https://github.com/splatlabsgames/splat-script/issues",
+  "bugs": "https://github.com/splatlabsgames/splatscript-language/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -47,7 +47,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
-    "@splatlabsgames/splat-script": "workspace:^"
+    "@splatscript/language": "workspace:^"
   },
   "devDependencies": {
     "@splatlabsgames/splat-labs-vocabulary-2": "npm:@splatlabsgames/splat-labs-vocabulary@0.13.0",

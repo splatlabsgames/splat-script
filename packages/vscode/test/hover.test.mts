@@ -5,7 +5,7 @@ import {
   SCRIPT_BUILTINS,
   SCRIPT_FILE_BUILTINS,
   SCRIPT_FILTERS,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { hoverAt } from "../src/hover";
 import { helpMarkdown } from "../src/words";

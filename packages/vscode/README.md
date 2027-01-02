@@ -14,7 +14,7 @@ when I see the {Hero} within 5 blocks
 end
 ```
 
-![A guard's script, colored in VS Code's dark theme](https://raw.githubusercontent.com/splatlabsgames/splat-script/main/packages/vscode/images/example.png)
+![A guard's script, colored in VS Code's dark theme](https://raw.githubusercontent.com/splatlabsgames/splatscript-language/main/packages/vscode/images/example.png)
 
 ## What it does
 
@@ -39,7 +39,7 @@ your computer.
 
 ## Run and Test
 
-Install the [`splat` command](https://github.com/splatlabsgames/cli#install):
+Install the [`splat` command](https://github.com/splatlabsgames/splatscript#install):
 
 ```bash
 npm install --global splatscript
@@ -90,12 +90,12 @@ To choose for yourself, as for a script you run without a game around it, set
 ## Scripts for another game
 
 For a game with
-[words of its own](https://github.com/splatlabsgames/splat-script/tree/main/packages/splat-script#host-your-own-game),
+[words of its own](https://github.com/splatlabsgames/splatscript-language/tree/main/packages/language#host-your-own-game),
 save its vocabulary as a JSON file:
 
 ```js
 import { writeFileSync } from "node:fs";
-import { vocabularyData } from "@splatlabsgames/splat-script";
+import { vocabularyData } from "@splatscript/language";
 
 writeFileSync("vocabulary.json", JSON.stringify(vocabularyData(MY_GAME)));
 ```
@@ -112,7 +112,7 @@ hook can read is an error here. Colors in Markdown stay those of Splat Labs.
 ## Something looks wrong?
 
 Tell us in the
-[issues](https://github.com/splatlabsgames/splat-script/issues), with the line
+[issues](https://github.com/splatlabsgames/splatscript-language/issues), with the line
 that has the wrong color, or an error it shouldn't have.
 
 ## License

@@ -7,7 +7,7 @@
  * counted once. These names, and `{Boss}` (a boss's own body in its
  * scripts), can't be an ID or a family's name.
  */
-import { scriptIdKey, type EntityDef } from "@splatlabsgames/splat-script";
+import { scriptIdKey, type EntityDef } from "@splatscript/language";
 
 /** How scripts write the built-in IDs. */
 export const HERO_SCRIPT_ID = "Hero";

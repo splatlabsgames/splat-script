@@ -1,9 +1,11 @@
 # Changelog
 
-All notable changes to `@splatlabsgames/splat-labs-vocabulary` are listed here.
+All notable changes to `@splatscript/splat-labs-vocabulary` are listed here.
 While the version starts with `0.`, any release may change the API.
 
 ## Unreleased
+
+- **The package has a new name: `@splatscript/splat-labs-vocabulary`.** It was `@splatlabsgames/splat-labs-vocabulary`, which gets no more versions. Install the new name and change the imports to it. It uses `@splatscript/language`, the language's new name.
 
 ## 0.14.0 (2027-01-01)
 

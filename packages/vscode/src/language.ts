@@ -9,7 +9,7 @@ import {
   type ScriptSources,
   type SplatScript,
   type Vocabulary,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 /** Whoever's script it is: every word is theirs. A file doesn't say. */
 export const ANYONE: ScriptOwner = { traits: {} };

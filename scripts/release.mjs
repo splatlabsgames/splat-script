@@ -12,9 +12,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 /** In the order they are published: the vocabulary needs the language. */
-const LANGUAGE = "splat-script";
+const LANGUAGE = "language";
 const VOCABULARY = "splat-labs-vocabulary";
-const HIGHLIGHT = "splat-script-highlight";
+const HIGHLIGHT = "highlight";
 const VSCODE = "vscode";
 const CHOICES = {
   both: [LANGUAGE, VOCABULARY],

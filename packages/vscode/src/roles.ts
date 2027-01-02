@@ -1,7 +1,4 @@
-import {
-  ROLE_LOOKS,
-  type ColoredRole,
-} from "@splatlabsgames/splat-script-highlight";
+import { ROLE_LOOKS, type ColoredRole } from "@splatscript/highlight";
 
 export const COLORED_ROLES = Object.keys(ROLE_LOOKS) as ColoredRole[];
 

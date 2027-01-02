@@ -3,7 +3,7 @@
  * parser with it; the ready-made languages in `/highlightjs` and `/shiki`
  * don't.
  */
-import type { Vocabulary } from "@splatlabsgames/splat-script";
+import type { Vocabulary } from "@splatscript/language";
 
 import { highlightRules } from "./rules";
 import { toHighlightjs, type HighlightjsLanguageFn } from "./to-highlightjs";

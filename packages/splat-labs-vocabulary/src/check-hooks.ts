@@ -22,7 +22,7 @@ import {
   type PhraseToken,
   type ScriptCompare,
   type ScriptProblemData,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   SCRIPT_HERO_NEAR_BLOCKS,

@@ -14,7 +14,7 @@ export default [
         {
           patterns: [
             {
-              group: ["@splatlabsgames/splat-labs-vocabulary"],
+              group: ["@splatscript/splat-labs-vocabulary"],
               message:
                 "src gets a game's words from its caller, and those of Splat Labs from src/splat-labs.ts.",
             },

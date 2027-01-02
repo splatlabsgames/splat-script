@@ -9,7 +9,7 @@ import {
   type PhraseToken,
   SCRIPT_RESULT_MARK,
   scriptValueText,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import type { Line, Part } from "./messages";
 

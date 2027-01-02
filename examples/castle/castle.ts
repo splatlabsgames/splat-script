@@ -18,11 +18,11 @@ import {
   scriptPointer,
   scriptMessageIndex,
   type ScriptIds,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 import {
   createScriptPlayer,
   type ScriptStageSave,
-} from "@splatlabsgames/splat-script/player";
+} from "@splatscript/language/player";
 
 // 1. The words.
 

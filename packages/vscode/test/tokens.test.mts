@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 import {
   createSplatScript,
   SCRIPT_FEATURES,
   type ScriptPartRole,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { COLORED_ROLES } from "../src/roles";
 import { roleTokens } from "../src/tokens";

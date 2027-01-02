@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { convertScript } from "@splatlabsgames/splat-script/migration";
-import { createSplatScript } from "@splatlabsgames/splat-script";
+import { convertScript } from "@splatscript/language/migration";
+import { createSplatScript } from "@splatscript/language";
 import { SPLAT_LABS as SPLAT_LABS_2 } from "@splatlabsgames/splat-labs-vocabulary-2";
 import { SPLAT_LABS, splatLabsOwner } from "../src/index";
 

@@ -13,7 +13,7 @@ import {
   type PropertyStepDef,
   type ScriptPropertyValue,
   type ScriptWho as AnyScriptWho,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   isScriptBuilderSetting,

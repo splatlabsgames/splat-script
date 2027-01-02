@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 
 const examples = fs.readFileSync(
   new URL("../../../../examples/README.md", import.meta.url),

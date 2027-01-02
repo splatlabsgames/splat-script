@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 import {
   createSplatScript,
   defineVocabulary,
   SCRIPT_FEATURES,
   type ScriptPartRole,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 import hljs from "highlight.js";
 import { createHighlighter } from "shiki";
 

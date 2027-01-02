@@ -12,7 +12,7 @@ import {
   type ScriptTreeNode,
   type SplatScript,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   ANYONE,

@@ -18,7 +18,7 @@ import {
   type ScriptReview,
   type ScriptSaid,
   type ScriptStatement,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { isHeroKey } from "./entities";
 import { VILLAGER_ASKS, VILLAGER_TALK_RULES } from "./line-hooks";

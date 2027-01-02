@@ -2,15 +2,12 @@
  * Uses the Splat Labs vocabulary as npm would give it, beside Splat Script
  * as npm would give that: the README's own program.
  *
- *   pnpm --filter @splatlabsgames/splat-labs-vocabulary smoke
+ *   pnpm --filter @splatscript/splat-labs-vocabulary smoke
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  readmeProgram,
-  smokePacked,
-} from "../../splat-script/scripts/packed.mjs";
+import { readmeProgram, smokePacked } from "../../language/scripts/packed.mjs";
 
 const packageDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -35,8 +32,8 @@ const readmeChecks = `
 `;
 
 const required = `
-  const { createSplatScript } = require("@splatlabsgames/splat-script");
-  const labs = require("@splatlabsgames/splat-labs-vocabulary");
+  const { createSplatScript } = require("@splatscript/language");
+  const labs = require("@splatscript/splat-labs-vocabulary");
   const splat = createSplatScript(labs.SPLAT_LABS);
   const read = splat.parse('when I start\\n  patrol\\nend', {
     owner: labs.splatLabsOwner(labs.ADVENTURE_ENEMY),
@@ -47,12 +44,12 @@ const required = `
 
 smokePacked({
   packageDir,
-  withPackages: [path.resolve(packageDir, "../splat-script")],
+  withPackages: [path.resolve(packageDir, "../language")],
   esm: `${readme}\n${readmeChecks}`,
   cjs: required,
   types: [
     readme,
-    `import type { SplatLabsOwner } from "@splatlabsgames/splat-labs-vocabulary";`,
+    `import type { SplatLabsOwner } from "@splatscript/splat-labs-vocabulary";`,
     `const door: SplatLabsOwner = { game: "adventure", character: "object", objectKind: "door" };`,
     `// @ts-expect-error a Splat Labs owner isn't Splat Script's until splatLabsOwner makes it one`,
     `splat.parse("", { owner: door });`,

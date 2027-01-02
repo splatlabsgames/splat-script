@@ -7,7 +7,7 @@ import {
   type ColorsDef,
   type PartsDef,
   type ThingKindDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { SPLAT_LABS_ARG_KINDS } from "./arg-kinds";
 import { SPLAT_LABS_CHECK_HOOKS } from "./check-hooks";

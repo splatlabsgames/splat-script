@@ -1,4 +1,4 @@
-import type { SplatScript } from "@splatlabsgames/splat-script";
+import type { SplatScript } from "@splatscript/language";
 import * as vscode from "vscode";
 
 import { jobFor } from "./command-line";

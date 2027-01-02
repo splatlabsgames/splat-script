@@ -14,7 +14,7 @@ import {
   type ScriptSources,
   type SplatScript,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { ANYONE, functionsOf, plainLineEnds } from "./language";
 import { SHAPES } from "./shapes";

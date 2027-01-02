@@ -12,7 +12,7 @@ const NOTES =
   "# Changelog\n\n## Unreleased\n\n- New.\n\n## 0.2.0 (then)\n\n- Old.\n";
 const NO_NOTES = "# Changelog\n\n## Unreleased\n\n## 0.1.0 (then)\n\n- Old.\n";
 
-/** A throwaway repo of both packages, with splat-script's release tagged. */
+/** A throwaway repo of both packages, with language's release tagged. */
 function repo(t, { language = NOTES, vocabulary = NOTES } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "release-test-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -26,27 +26,24 @@ function repo(t, { language = NOTES, vocabulary = NOTES } = {}) {
   const read = (file) => fs.readFileSync(at(file), "utf8");
   const manifest = (name, version) =>
     `{\n  "name": "@x/${name}",\n  "version": "${version}"\n}\n`;
-  write("splat-script/package.json", manifest("splat-script", "0.2.0"));
-  write("splat-script/CHANGELOG.md", language);
-  write("splat-script/src/index.ts", "export {};\n");
+  write("language/package.json", manifest("language", "0.2.0"));
+  write("language/CHANGELOG.md", language);
+  write("language/src/index.ts", "export {};\n");
   write(
     "splat-labs-vocabulary/package.json",
     manifest("splat-labs-vocabulary", "0.1.0"),
   );
   write("splat-labs-vocabulary/CHANGELOG.md", vocabulary);
-  write(
-    "splat-script-highlight/package.json",
-    manifest("splat-script-highlight", "0.1.0"),
-  );
-  write("splat-script-highlight/CHANGELOG.md", NOTES);
-  write("vscode/package.json", manifest("splat-script", "0.0.0"));
+  write("highlight/package.json", manifest("highlight", "0.1.0"));
+  write("highlight/CHANGELOG.md", NOTES);
+  write("vscode/package.json", manifest("splatscript", "0.0.0"));
   write("vscode/CHANGELOG.md", NOTES);
   git("init", "-q");
   git("config", "user.email", "test@example.test");
   git("config", "user.name", "Test");
   git("add", ".");
   git("commit", "-q", "-m", "start");
-  git("tag", "splat-script@0.2.0");
+  git("tag", "language@0.2.0");
   return {
     read,
     write,
@@ -84,30 +81,30 @@ test("both: the vocabulary without notes says which Splat Script it uses", (t) =
   const { read, release } = repo(t, { vocabulary: NO_NOTES });
   assert.deepEqual(
     release("both", "minor").releases.map((each) => each.tag),
-    ["splat-script@0.3.0", "splat-labs-vocabulary@0.2.0"],
+    ["language@0.3.0", "splat-labs-vocabulary@0.2.0"],
   );
-  assert.match(read("splat-script/package.json"), /"version": "0\.3\.0"/);
+  assert.match(read("language/package.json"), /"version": "0\.3\.0"/);
   assert.match(
     read("splat-labs-vocabulary/CHANGELOG.md"),
-    /## 0\.2\.0 \(2027-01-02\)\n\n- Uses `@x\/splat-script` 0\.3\.0\.\n\n## 0\.1\.0/,
+    /## 0\.2\.0 \(2027-01-02\)\n\n- Uses `@x\/language` 0\.3\.0\.\n\n## 0\.1\.0/,
   );
 });
 
 test("no notes stops the release, and nothing is changed", (t) => {
   const { read, release } = repo(t, { language: NO_NOTES });
   assert.throws(() => release("both", "patch"), /no notes under/);
-  assert.match(read("splat-script/package.json"), /0\.2\.0/);
+  assert.match(read("language/package.json"), /0\.2\.0/);
   assert.match(read("splat-labs-vocabulary/package.json"), /0\.1\.0/);
 });
 
 test("the vocabulary alone waits for Splat Script's own changes", (t) => {
   const { write, release } = repo(t);
-  write("splat-script/src/index.ts", "export const added = 1;\n");
+  write("language/src/index.ts", "export const added = 1;\n");
   assert.throws(
     () => release("splat-labs-vocabulary", "patch"),
     /Release both/,
   );
-  write("splat-script/src/index.ts", "export {};\n");
+  write("language/src/index.ts", "export {};\n");
   assert.equal(
     release("splat-labs-vocabulary", "patch").releases[0].version,
     "0.1.1",
@@ -116,15 +113,12 @@ test("the vocabulary alone waits for Splat Script's own changes", (t) => {
 
 test("the highlighter waits for Splat Script's own changes too", (t) => {
   const { write, release } = repo(t);
-  write("splat-script/src/index.ts", "export const added = 1;\n");
-  assert.throws(
-    () => release("splat-script-highlight", "patch"),
-    /Release splat-script first/,
-  );
-  write("splat-script/src/index.ts", "export {};\n");
+  write("language/src/index.ts", "export const added = 1;\n");
+  assert.throws(() => release("highlight", "patch"), /Release language first/);
+  write("language/src/index.ts", "export {};\n");
   assert.deepEqual(
-    release("splat-script-highlight", "minor").releases.map((each) => each.tag),
-    ["splat-script-highlight@0.2.0"],
+    release("highlight", "minor").releases.map((each) => each.tag),
+    ["highlight@0.2.0"],
   );
 });
 
@@ -133,12 +127,12 @@ test("a new Splat Script warns of each package left behind", (t) => {
     repo(t)
       .release(choice, bump)
       .warnings.map((warning) => /^The (\S+)/.exec(warning)[1]);
-  assert.deepEqual(warnings("splat-script", "patch"), []);
-  assert.deepEqual(warnings("splat-script", "minor"), [
+  assert.deepEqual(warnings("language", "patch"), []);
+  assert.deepEqual(warnings("language", "minor"), [
     "splat-labs-vocabulary",
-    "splat-script-highlight",
+    "highlight",
   ]);
-  assert.deepEqual(warnings("both", "minor"), ["splat-script-highlight"]);
+  assert.deepEqual(warnings("both", "minor"), ["highlight"]);
   assert.throws(() => repo(t).release("everything", "patch"), /isn't one of/);
 });
 
@@ -155,5 +149,5 @@ test("the VS Code extension is released on its own", (t) => {
     ],
     warnings: [],
   });
-  assert.match(read("splat-script/package.json"), /0\.2\.0/);
+  assert.match(read("language/package.json"), /0\.2\.0/);
 });

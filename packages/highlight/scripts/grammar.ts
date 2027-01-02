@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 
 import { highlightRules } from "../src/rules";
 

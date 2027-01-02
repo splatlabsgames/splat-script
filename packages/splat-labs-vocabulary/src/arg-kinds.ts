@@ -10,7 +10,7 @@ import {
   type ArgKindDef,
   type ScriptArgLimits,
   type ScriptCoreArgKind,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { SCRIPT_ITEM_NAMES } from "./names";
 

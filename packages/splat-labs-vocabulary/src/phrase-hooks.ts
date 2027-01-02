@@ -20,7 +20,7 @@ import {
   type PhraseHookProblem,
   type PhraseHooks,
   type PhraseToken,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import { SPLAT_LABS_ARG_KINDS } from "./arg-kinds";
 import { isGameKey } from "./entities";

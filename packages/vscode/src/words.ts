@@ -7,7 +7,7 @@ import {
   type ScriptBuiltinWord,
   type SplatScript,
   type WordDef,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import type { KnownFunction } from "./language";
 import type { Shape } from "./shapes";

@@ -11,7 +11,7 @@ pnpm check    # format, lint, types, tests, and each package as it is published
 
 ## Good to know
 
-- **The language knows no game.** Nothing in `packages/splat-script/src` may
+- **The language knows no game.** Nothing in `packages/language/src` may
   name a Splat Labs word or import from outside `src`. What a game can say
   belongs in its vocabulary. Tests check both.
 - **Problems talk to kids.** A message says what is wrong in short, plain
@@ -19,10 +19,10 @@ pnpm check    # format, lint, types, tests, and each package as it is published
   released.
 - **The specification comes along.** When you change what a script means, how
   it is read or how it runs, change its page in
-  [`packages/splat-script/spec`](packages/splat-script/spec/README.md) in the same
+  [`packages/language/spec`](packages/language/spec/README.md) in the same
   pull request. Every script on the pages is read by the tests: the comment
   above one says which problems it gives, and what it logs when it runs.
-  `pnpm spec:tables`, run in `packages/splat-script`, writes the tables from the code,
+  `pnpm spec:tables`, run in `packages/language`, writes the tables from the code,
   and what each script gives from its comment.
 - **READMEs run.** The `ts` blocks of a package's README are one program,
   which the tests run. The scripts in `examples` are checked too.
@@ -39,9 +39,9 @@ back the same way.
 These all know the language, so look at each one before a release. The first
 four are here:
 
-- [ ] The specification, and `packages/splat-script/README.md`.
+- [ ] The specification, and `packages/language/README.md`.
 - [ ] The vocabulary's words and limits, if they changed.
-- [ ] The colors: add new words to `packages/splat-script-highlight`, in
+- [ ] The colors: add new words to `packages/highlight`, in
       `src/rules.ts` and the tests' `TOUR`, and run `pnpm grammar`. See
       [The colors](#the-colors).
 - [ ] The VS Code extension, which has the parser inside it. It needs a release
@@ -82,15 +82,15 @@ or on the Trusted Publishing page of the other two.
 
 ### Publishing to npm by hand
 
-From an up-to-date `main`, signed in with `npm login`. For `splat-script`:
+From an up-to-date `main`, signed in with `npm login`. For `language`:
 
 ```bash
-node scripts/release.mjs --package splat-script --bump patch
+node scripts/release.mjs --package language --bump patch
 pnpm check
-git commit -am "Release @splatlabsgames/splat-script 0.3.1"
-git tag splat-script@0.3.1
-git push origin main splat-script@0.3.1
-cd packages/splat-script
+git commit -am "Release @splatscript/language 0.3.1"
+git tag language@0.3.1
+git push origin main language@0.3.1
+cd packages/language
 pnpm publish
 ```
 
@@ -108,7 +108,7 @@ them.
 
 ## The colors
 
-`packages/splat-script-highlight` has the rules that color a script without the
+`packages/highlight` has the rules that color a script without the
 parser, in `src/rules.ts`, and what each part asks a theme for, in
 `src/looks.ts`. The highlight.js language, the Shiki grammar and the VS Code
 extension's grammar are all made from them. After changing those files, or any
@@ -121,7 +121,7 @@ It is in `packages/vscode`. To try it, open that folder in VS Code, run
 `pnpm build`, and press F5.
 
 `src/terminal` is a copy of the words of the
-[`splat` command](https://github.com/splatlabsgames/cli), for the scripts it runs. When
+[`splat` command](https://github.com/splatlabsgames/splatscript), for the scripts it runs. When
 they change there, run `pnpm words` in `packages/vscode`, with that repository beside
 this one, and commit what it writes. The copy has to fit the language here: after a
 change to the language that the command needs changing for, change the command first.

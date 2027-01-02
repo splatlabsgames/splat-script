@@ -1,7 +1,4 @@
-import {
-  SCRIPT_CORE_WORDS,
-  type SplatScript,
-} from "@splatlabsgames/splat-script";
+import { SCRIPT_CORE_WORDS, type SplatScript } from "@splatscript/language";
 
 /** A test in a script: its rules for `when testing` with one name. */
 export type FoundTest = {

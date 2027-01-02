@@ -1,5 +1,5 @@
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
-import type { SplatScript } from "@splatlabsgames/splat-script";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
+import type { SplatScript } from "@splatscript/language";
 import * as vscode from "vscode";
 
 import { Games } from "./games";

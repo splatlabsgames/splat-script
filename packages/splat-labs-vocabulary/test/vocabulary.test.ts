@@ -17,7 +17,7 @@ import {
   vocabularyProblems,
   type ScriptProblem,
   type ScriptWordKind,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import {
   ADVENTURE_ENEMY,

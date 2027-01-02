@@ -8,12 +8,12 @@ importers:
 
   .:
     devDependencies:
-      '@splatlabsgames/splat-labs-vocabulary':
+      '@splatscript/language':
+        specifier: workspace:*
+        version: link:packages/language
+      '@splatscript/splat-labs-vocabulary':
         specifier: workspace:*
         version: link:packages/splat-labs-vocabulary
-      '@splatlabsgames/splat-script':
-        specifier: workspace:*
-        version: link:packages/splat-script
       '@types/node':
         specifier: ^20.19.43
         version: 20.19.43
@@ -27,15 +27,15 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
-  packages/splat-labs-vocabulary:
+  packages/highlight:
     dependencies:
-      '@splatlabsgames/splat-script':
+      '@splatscript/language':
         specifier: workspace:^
-        version: link:../splat-script
+        version: link:../language
     devDependencies:
-      '@splatlabsgames/splat-labs-vocabulary-2':
-        specifier: npm:@splatlabsgames/splat-labs-vocabulary@0.13.0
-        version: '@splatlabsgames/splat-labs-vocabulary@0.13.0'
+      '@splatscript/splat-labs-vocabulary':
+        specifier: workspace:*
+        version: link:../splat-labs-vocabulary
       '@types/node':
         specifier: ^20
         version: 20.19.43
@@ -48,6 +48,12 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.2.0(eslint@9.39.5)
+      highlight.js:
+        specifier: 11.13.0
+        version: 11.13.0
+      shiki:
+        specifier: 4.8.2
+        version: 4.8.2
       tsdown:
         specifier: 0.21.10
         version: 0.21.10(typescript@5.9.3)
@@ -58,7 +64,7 @@ importers:
         specifier: ^5
         version: 5.9.3
 
-  packages/splat-script:
+  packages/language:
     devDependencies:
       '@splatlabsgames/splat-script-2':
         specifier: npm:@splatlabsgames/splat-script@0.15.0
@@ -88,15 +94,15 @@ importers:
         specifier: ^5
         version: 5.9.3
 
-  packages/splat-script-highlight:
+  packages/splat-labs-vocabulary:
     dependencies:
-      '@splatlabsgames/splat-script':
+      '@splatscript/language':
         specifier: workspace:^
-        version: link:../splat-script
+        version: link:../language
     devDependencies:
-      '@splatlabsgames/splat-labs-vocabulary':
-        specifier: workspace:*
-        version: link:../splat-labs-vocabulary
+      '@splatlabsgames/splat-labs-vocabulary-2':
+        specifier: npm:@splatlabsgames/splat-labs-vocabulary@0.13.0
+        version: '@splatlabsgames/splat-labs-vocabulary@0.13.0'
       '@types/node':
         specifier: ^20
         version: 20.19.43
@@ -109,12 +115,6 @@ importers:
       eslint-config-prettier:
         specifier: ^10.1.8
         version: 10.2.0(eslint@9.39.5)
-      highlight.js:
-        specifier: 11.13.0
-        version: 11.13.0
-      shiki:
-        specifier: 4.8.2
-        version: 4.8.2
       tsdown:
         specifier: 0.21.10
         version: 0.21.10(typescript@5.9.3)
@@ -127,15 +127,15 @@ importers:
 
   packages/vscode:
     devDependencies:
-      '@splatlabsgames/splat-labs-vocabulary':
+      '@splatscript/highlight':
+        specifier: workspace:*
+        version: link:../highlight
+      '@splatscript/language':
+        specifier: workspace:*
+        version: link:../language
+      '@splatscript/splat-labs-vocabulary':
         specifier: workspace:*
         version: link:../splat-labs-vocabulary
-      '@splatlabsgames/splat-script':
-        specifier: workspace:*
-        version: link:../splat-script
-      '@splatlabsgames/splat-script-highlight':
-        specifier: workspace:*
-        version: link:../splat-script-highlight
       '@types/node':
         specifier: ^20
         version: 20.19.43
@@ -4514,7 +4514,7 @@ snapshots:
       eslint: 9.39.5
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5)
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5)
       eslint-plugin-react: 7.37.5(eslint@9.39.5)
       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5)
@@ -4575,7 +4575,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5)
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5)
     transitivePeerDependencies:
       - supports-color
 
@@ -4615,7 +4615,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint@9.39.5))(eslint@9.39.5))(eslint@9.39.5):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5)(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.1

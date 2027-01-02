@@ -4,7 +4,7 @@
  * (SplatLabsOwner); splatLabsOwner turns that into the traits, tags and names
  * Splat Script reads words by.
  */
-import type { ScriptOwner as LanguageOwner } from "@splatlabsgames/splat-script";
+import type { ScriptOwner as LanguageOwner } from "@splatscript/language";
 
 /**
  * Who a script belongs to: a character, the game or one of its levels, the

@@ -6,11 +6,7 @@
  * word list and help, and the words that shape an "if". The code that
  * reads them is in check-hooks.ts.
  */
-import type {
-  CheckDef,
-  OwnerTest,
-  ScriptCompare,
-} from "@splatlabsgames/splat-script";
+import type { CheckDef, OwnerTest, ScriptCompare } from "@splatscript/language";
 
 import type { SCRIPT_ITEM_NAMES } from "./names";
 import type { SplatLabsCharacter, SplatLabsGame } from "./owners";

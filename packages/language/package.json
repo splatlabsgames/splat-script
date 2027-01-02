@@ -1,5 +1,5 @@
 {
-  "name": "@splatlabsgames/splat-script",
+  "name": "@splatscript/language",
   "version": "0.16.1",
   "description": "Splat Script: a plain-words scripting language for games.",
   "keywords": [
@@ -13,10 +13,10 @@
   "homepage": "https://splatscript.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/splatlabsgames/splat-script.git",
-    "directory": "packages/splat-script"
+    "url": "git+https://github.com/splatlabsgames/splatscript-language.git",
+    "directory": "packages/language"
   },
-  "bugs": "https://github.com/splatlabsgames/splat-script/issues",
+  "bugs": "https://github.com/splatlabsgames/splatscript-language/issues",
   "type": "module",
   "sideEffects": false,
   "engines": {

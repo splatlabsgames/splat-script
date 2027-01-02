@@ -1,10 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
-import {
-  ROLE_LOOKS,
-  type ColoredRole,
-} from "@splatlabsgames/splat-script-highlight";
+import { ROLE_LOOKS, type ColoredRole } from "@splatscript/highlight";
 import oniguruma from "vscode-oniguruma";
 import textmate from "vscode-textmate";
 

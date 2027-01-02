@@ -10,7 +10,7 @@ import {
 } from "./command-line";
 import { namesIn } from "./games";
 
-const INSTALL = "https://github.com/splatlabsgames/cli#install";
+const INSTALL = "https://github.com/splatlabsgames/splatscript#install";
 const SOURCE = "Splat Script";
 
 /** Run and Test, which hand a script to the splat command in a terminal. */

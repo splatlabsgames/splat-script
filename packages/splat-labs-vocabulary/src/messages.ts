@@ -4,7 +4,7 @@
  * no "/"), and the games' own messages ("splat-labs/…"). "${name}" is
  * filled in from the problem's data.
  */
-import type { ScriptMessages } from "@splatlabsgames/splat-script";
+import type { ScriptMessages } from "@splatscript/language";
 
 export const SPLAT_LABS_MESSAGES = {
   // Splat Script's own messages, naming the games' words.

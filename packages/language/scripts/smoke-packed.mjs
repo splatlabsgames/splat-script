@@ -2,7 +2,7 @@
  * Uses Splat Script as npm would give it (see packed.mjs): the README's
  * own program, and the math and timing that need no vocabulary.
  *
- *   pnpm --filter @splatlabsgames/splat-script smoke
+ *   pnpm --filter @splatscript/language smoke
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +13,8 @@ const packageDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const NAME = JSON.stringify("@splatlabsgames/splat-script");
-const PLAYER = JSON.stringify("@splatlabsgames/splat-script/player");
+const NAME = JSON.stringify("@splatscript/language");
+const PLAYER = JSON.stringify("@splatscript/language/player");
 const readme = readmeProgram(packageDir);
 
 /** What the README says its program makes. */
@@ -76,7 +76,7 @@ const migration = `
   import { spawnSync } from "node:child_process";
   import { fileURLToPath } from "node:url";
   import { readFileSync } from "node:fs";
-  const manifestUrl = import.meta.resolve("@splatlabsgames/splat-script/package.json");
+  const manifestUrl = import.meta.resolve("@splatscript/language/package.json");
   const manifest = JSON.parse(readFileSync(fileURLToPath(manifestUrl), "utf8"));
   const executable = fileURLToPath(new URL(manifest.bin["splat-script-migrate"], manifestUrl));
   // A script of the first syntax gets both steps, and one of the second
@@ -98,7 +98,7 @@ const migration = `
 /** The specification, as a game's tests get it. */
 const specification = `
   {
-    const spec = await import("@splatlabsgames/splat-script/spec");
+    const spec = await import("@splatscript/language/spec");
     const pages = spec.specPages(spec.SPEC_FOLDER);
     if (pages.size < 10)
       throw new Error("the specification's pages weren't published");

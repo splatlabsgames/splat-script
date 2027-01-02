@@ -16,7 +16,7 @@ import {
   type ScriptBuiltinWord,
   type ScriptPartRole,
   type Vocabulary,
-} from "@splatlabsgames/splat-script";
+} from "@splatscript/language";
 
 import type { ColoredRole } from "./looks";
 

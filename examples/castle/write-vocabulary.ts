@@ -6,7 +6,7 @@
  */
 import fs from "node:fs";
 
-import { vocabularyData } from "@splatlabsgames/splat-script";
+import { vocabularyData } from "@splatscript/language";
 
 import { castleScript } from "./castle";
 

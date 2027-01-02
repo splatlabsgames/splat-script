@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import { SPLAT_LABS } from "@splatlabsgames/splat-labs-vocabulary";
+import { SPLAT_LABS } from "@splatscript/splat-labs-vocabulary";
 
 const read = (file: string) =>
   fs.readFileSync(new URL(`../../../../${file}`, import.meta.url), "utf8");
@@ -10,7 +10,7 @@ const scriptsIn = (page: string) =>
     (match) => match[1]!,
   );
 
-const SPEC = "packages/splat-script/spec";
+const SPEC = "packages/language/spec";
 const chapters = fs
   .readdirSync(new URL(`../../../../${SPEC}`, import.meta.url))
   .filter((file) => file.endsWith(".md"));

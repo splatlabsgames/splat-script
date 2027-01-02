@@ -7,7 +7,7 @@ import {
   assertHasSource,
   assertImportsStayInside,
   assertNoPrivatePlans,
-} from "../../splat-script/test/support/package-rules";
+} from "../../language/test/support/package-rules";
 
 /** The rules that keep the vocabulary public (see README.md). */
 const SRC = path.resolve(
@@ -20,7 +20,7 @@ test("the package has source files to check", () => {
 });
 
 test("src imports only its own files and Splat Script", () => {
-  assertImportsStayInside(SRC, ["@splatlabsgames/splat-script"]);
+  assertImportsStayInside(SRC, ["@splatscript/language"]);
 });
 
 test("no comment in src points at a plan that isn't published", () => {

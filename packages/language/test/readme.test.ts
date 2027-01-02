@@ -21,12 +21,9 @@ test("the README's code does what the README says", async () => {
   const made = (await runReadme(
     path.join(HERE, "../README.md"),
     {
-      "@splatlabsgames/splat-script": path.join(HERE, "../src/index.ts"),
-      "@splatlabsgames/splat-script/player": path.join(
-        HERE,
-        "../src/player/index.ts",
-      ),
-      "@splatlabsgames/splat-script/migration": path.join(
+      "@splatscript/language": path.join(HERE, "../src/index.ts"),
+      "@splatscript/language/player": path.join(HERE, "../src/player/index.ts"),
+      "@splatscript/language/migration": path.join(
         HERE,
         "../src/migration/index.ts",
       ),

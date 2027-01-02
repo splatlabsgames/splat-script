@@ -19,7 +19,7 @@ game: in an editor extension, a linter, or a tool of your own.
 ## Install
 
 ```bash
-npm install @splatlabsgames/splat-script @splatlabsgames/splat-labs-vocabulary
+npm install @splatscript/language @splatscript/splat-labs-vocabulary
 ```
 
 ## Use
@@ -28,13 +28,13 @@ The code blocks in this README run one after another as one program, and the
 release check runs them against the package as npm gets it.
 
 ```ts
-import { createSplatScript } from "@splatlabsgames/splat-script";
+import { createSplatScript } from "@splatscript/language";
 import {
   ADVENTURE_VILLAGER,
   PLATFORMER_ENEMY,
   SPLAT_LABS,
   splatLabsOwner,
-} from "@splatlabsgames/splat-labs-vocabulary";
+} from "@splatscript/splat-labs-vocabulary";
 
 const splat = createSplatScript(SPLAT_LABS);
 
@@ -119,17 +119,17 @@ its things have, its pictures and its sounds. Pass what you know of them to
 
 ## Working on it
 
-The package lives beside `@splatlabsgames/splat-script` in
-[one repository](https://github.com/splatlabsgames/splat-script), and is built
+The package lives beside `@splatscript/language` in
+[one repository](https://github.com/splatlabsgames/splatscript-language), and is built
 and released the same way (see that package's README).
 
 ```bash
-pnpm --filter @splatlabsgames/splat-labs-vocabulary test
-pnpm --filter @splatlabsgames/splat-labs-vocabulary smoke
+pnpm --filter @splatscript/splat-labs-vocabulary test
+pnpm --filter @splatscript/splat-labs-vocabulary smoke
 ```
 
 One rule keeps it public, and a test holds it: nothing in `src` imports from
-anywhere but `src` and `@splatlabsgames/splat-script`.
+anywhere but `src` and `@splatscript/language`.
 
 The game engine's own names for what a script says (its weapons, items and
 weather) are tied to the names here by a test in the engine, so the two

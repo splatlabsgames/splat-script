@@ -1,4 +1,4 @@
-import type { ScriptSources, SplatScript } from "@splatlabsgames/splat-script";
+import type { ScriptSources, SplatScript } from "@splatscript/language";
 import * as vscode from "vscode";
 
 import { gameAround } from "./command-line";
