@@ -4,6 +4,8 @@ All notable changes to the Splat Script extension for VS Code are listed here.
 
 ## Unreleased
 
+## 0.15.0 (2027-01-02)
+
 - **The extension has a new id: `splatlabsgames.splatscript`.** It was `splatlabsgames.splat-script`, which gets no more versions. Install this one and remove the old one.
 
 ## 0.14.1 (2027-01-01)
