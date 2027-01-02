@@ -3,8 +3,8 @@
  * edited here: `pnpm words`. They are code as well as data, so the file that
  * `splat words --json` writes isn't enough.
  *
- *   pnpm words                       # from ../splatscript-cli, beside this repository
- *   pnpm words ~/code/splatscript-cli
+ *   pnpm words                       # from ../splatscript, beside this repository
+ *   pnpm words ~/code/splatscript
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +14,7 @@ const FILES = ["colors.ts", "messages.ts", "vocabulary.ts"];
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const command = path.resolve(
-  process.argv[2] ?? path.join(here, "../../../../splatscript-cli"),
+  process.argv[2] ?? path.join(here, "../../../../splatscript"),
 );
 const to = path.join(here, "../src/terminal");
 
