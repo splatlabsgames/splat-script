@@ -5,6 +5,8 @@ version starts with `0.`, any release may change the API.
 
 ## Unreleased
 
+- Nothing in the package changed. This is the first version published from GitHub since the repository was renamed `splatscript-language`.
+
 ## 0.17.0 (2027-01-02)
 
 - **The package has a new name: `@splatscript/language`.** It was `@splatlabsgames/splat-script`, which gets no more versions. Install the new name and change the imports to it. Everything it exports is the same, and so are its `./migration`, `./player` and `./spec` paths.

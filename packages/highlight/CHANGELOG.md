@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Nothing in the package changed. This is the first version published from GitHub since the repository was renamed `splatscript-language`.
+
 ## 0.15.0 (2027-01-02)
 
 - **The package has a new name: `@splatscript/highlight`.** It was `@splatlabsgames/splat-script-highlight`, which gets no more versions. Install the new name and change the imports to it. It uses `@splatscript/language`, the language's new name.
